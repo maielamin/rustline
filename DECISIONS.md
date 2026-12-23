@@ -79,7 +79,6 @@ Dragging only previews. One drag makes one save and one undo step.
 - **Verified:** Zed's own [inspector](https://github.com/zed-industries/zed/blob/main/crates/inspector_ui/README.md) can change a style in a running app. Its README lists saving that change to the source as a future idea.
 - **Hypothesis:** saving to the code is a feature others will add. Making it feel right for designers is the part worth owning.
 - **Verified:** [gpui-devtools](https://github.com/joris-gallot/gpui-devtools) lists live editing on its roadmap. [Swift Live Edit](https://github.com/danarocha-br/swift-live-edit) already suggests design tokens and shows where a value comes from. Those features are the bar, not the edge.
-- **Hypothesis:** the edge is a tool made for designers first, on GPUI, that never needs an AI to make the edit.
 
 ### Test the need as well as the tool
 
