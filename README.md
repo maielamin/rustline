@@ -1,0 +1,93 @@
+# Rustline
+
+**The designer draws the line. Rust holds it.**
+
+Nudge a button in a real app, and the code changes to match.
+
+> Status: an early experiment. There is no app here yet. This repo holds the idea, the decisions, the safety rules and the tests it has to pass.
+
+## The problem
+
+A designer spots that a button needs a little more space. Today they write it up, an engineer finds the right line, changes one number, and sends it back to be checked.
+
+On the web, tools already let designers make that change themselves. Some desktop apps are now drawn entirely in Rust, and we have not found a tool that does the same for them.
+
+## The idea
+
+1. Open the real app, not a picture of it.
+2. Click a button.
+3. Drag its spacing until it looks right.
+4. The number in the source code changes, and nothing else does.
+5. An engineer reviews a one line change.
+
+## Hypothesis
+
+> If a designer can adjust a real Rust app directly, and the result is a small, safe code change, then fine details get fixed sooner and engineers spend less time on them.
+
+We have not tested this.
+
+## What we found
+
+Desk research from 23 and 24 December 2026. No interviews yet. **Verified** means we opened the page. **Second hand** means another page reported it.
+
+| Finding | Strength | Source |
+|---|---|---|
+| Shopify is moving its mobile apps back to native and says AI changed the cost. It uses Swift and Kotlin. The post does not mention Rust. | Verified, one company | [Shopify](https://shopify.engineering/back-to-native) |
+| Some desktop apps now draw their interface in Rust, including Unity Hub 4 and OpenCode 2.6. Discord is testing it. | Verified on a tracker | [Are we over Electron yet?](https://areweoverelectronyet.com/) |
+| It is early. 161 of 197 tracked apps are still on Electron. | Verified on the same tracker | [Are we over Electron yet?](https://areweoverelectronyet.com/) |
+| 91% of developers and 92% of designers think handoff could be improved. This covers handoff in general, not Rust. | Second hand, from Figma's 2025 report | [OverlayQA](https://overlayqa.com/blog/what-is-design-qa/) |
+
+### What already exists
+
+| Tool | What it does | What is different here |
+|---|---|---|
+| [Mode Inspect](https://modeinspect.com/blog/designers-ship-frontend-pull-requests) | Designers change a running web app and open a pull request | Its page covers web frameworks only |
+| [Swift Live Edit](https://github.com/danarocha-br/swift-live-edit) | Click a view in a running Mac app, change a value, and the Swift source changes | The closest match to this idea, for SwiftUI instead of Rust |
+| [Zed's inspector](https://github.com/zed-industries/zed/blob/main/crates/inspector_ui/README.md) | Changes styles in a running GPUI app, temporarily | Editing the original code is listed as a future idea |
+| [hot-ui](https://github.com/Jccorzo/hot-ui) | Shows code changes in a running GPUI app without a rebuild | Goes from code to app, not from app to code |
+| [Slint](https://slint.dev/) | A Rust friendly UI kit with a Figma plugin and live preview | A different kit from GPUI |
+
+### What we do not know
+
+- **Whether designers want this.** We found engineers describing slow changes in Rust apps, and no designers.
+- **Whether we missed a rival.** We searched the web for about a dozen phrases. That is not proof that nothing exists.
+- **What Reddit says.** Our search tool could not read it.
+- **Whether the gap will last.** Zed could add saving to its own inspector.
+
+## The first test
+
+One small Rust app, with one button and one spacing value. If that does not feel good, we stop or change direction before building more.
+
+It will use [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), the Rust UI kit made by the team behind the Zed editor.
+
+## What this is not
+
+- A replacement for Figma.
+- A way to skip an engineer's review.
+- A tool for web apps. Good ones exist.
+
+## Find your way around
+
+| File | What it tells you |
+|---|---|
+| [DECISIONS.md](DECISIONS.md) | How the idea has changed, what we chose, and why |
+| [SECURITY.md](SECURITY.md) | What Rustline may touch, and how this repo stays clean |
+| [AGENTS.md](AGENTS.md) | How we work, for people and AI agents |
+| [evals/README.md](evals/README.md) | The tests, with pass marks set before the first run |
+
+## Run the checks
+
+You need Python 3 and Git. From this folder:
+
+```sh
+git config core.hooksPath .githooks
+./scripts/verify.sh
+```
+
+The first line turns on the check that runs before every commit.
+
+## Licence
+
+[MIT](LICENSE)
+
+Rustline is an independent project. It is not affiliated with or endorsed by the Rust Project or the Rust Foundation.
