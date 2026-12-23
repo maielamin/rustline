@@ -86,6 +86,12 @@ Dragging only previews. One drag makes one save and one undo step.
 
 - **Unknown:** whether designers feel this problem in Rust apps. Our searches found engineers complaining about slow changes, and no designers. Reddit could not be searched.
 
+### Write the session script before the sessions
+
+- **Unknown:** whether designers want this is still the biggest gap. A fixed script stops us leading people towards a yes.
+- We ask about a real past change before showing the app, so the answer is not shaped by the demo.
+- **Left alone:** recruiting, payment and recording tools. We will choose them when we book the first session.
+
 ### Keep the research in the README
 
 People should see the evidence, its strength and the gaps before they see the pitch. We reopened each source before writing it down and dropped one: a job advert suggesting Zed hires designers who learn Rust. The page no longer shows that role.
