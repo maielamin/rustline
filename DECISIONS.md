@@ -18,7 +18,7 @@ We add to this as the project moves.
 
 8. **The button works.** Click it, drag, let go, and one number changes in the code. We found a closer neighbour on the way: a tool that passes the same kind of change to an AI agent.
 
-9. **The first try found two faults.** The button felt slow and could be squashed to nothing. A tool for fine details has to get its own details right, so we fixed both first.
+9. **The first try found two faults.** The button felt slow and could be squashed to nothing. A tool for fine details has to get its own details right, so we fixed both first. On the second try it worked well.
 
 **Next:** show it to one designer and one engineer.
 

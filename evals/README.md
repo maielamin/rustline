@@ -21,7 +21,7 @@ These ran on one Mac, with one example app. We also planted five mistakes in the
 
 The author, a designer, tried it on 2026-12-24 and reported two things. This is not one of the Part 2 sessions.
 
-- **It felt slow to click.** Each step took under 5 ms, but nothing changed on screen until the mouse was let go. Buttons now change colour on press. Whether that fixes the feeling is not confirmed yet.
+- **It felt slow to click.** Each step took under 5 ms, but nothing changed on screen until the mouse was let go. Buttons now change colour on press. On a second try the same day, the author said it works well.
 - **It allowed a bad button.** The padding could go down to 0. It now stops at 16 px.
 
 Test 1 still uses its first ten values, including 0 and 100, so that the test has not changed. It runs without the app's limits.
