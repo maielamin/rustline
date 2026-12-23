@@ -51,16 +51,17 @@ Desk research from 23 and 24 December 2026. No interviews yet. **Verified** mean
 | Some desktop apps now draw their interface in Rust, including Unity Hub 4 and OpenCode 2.6. Discord is testing it. | Verified on a tracker | [Are we over Electron yet?](https://areweoverelectronyet.com/) |
 | It is early. 161 of 197 tracked apps are still on Electron. | Verified on the same tracker | [Are we over Electron yet?](https://areweoverelectronyet.com/) |
 | 91% of developers and 92% of designers think handoff could be improved. This covers handoff in general, not Rust. | Second hand, from Figma's 2025 report | [OverlayQA](https://overlayqa.com/blog/what-is-design-qa/) |
+| GPUI now has its own repository and crate. Apps such as Cap, Quiet.md and GitComet use it. | Verified on GPUI's site | [GPUI](https://gpui.rs/) |
 
 ### What already exists
 
 | Tool | What it does | What is different here |
 |---|---|---|
 | [Mode Inspect](https://modeinspect.com/blog/designers-ship-frontend-pull-requests) | Designers change a running web app and open a pull request | Its page covers web frameworks only |
-| [Swift Live Edit](https://github.com/danarocha-br/swift-live-edit) | Click a view in a running Mac app, change a value, and the Swift source changes | The closest match to this idea, for SwiftUI instead of Rust |
+| [Swift Live Edit](https://github.com/danarocha-br/swift-live-edit) | Click a view in a running Mac app, change a value, and the Swift source changes | The closest match to this idea, for SwiftUI. It already suggests design tokens, shows where a value comes from, and lists every change with before and after pictures |
 | [Zed's inspector](https://github.com/zed-industries/zed/blob/main/crates/inspector_ui/README.md) | Changes styles in a running GPUI app, temporarily | Editing the original code is listed as a future idea |
-| [gpui-devtools](https://github.com/joris-gallot/gpui-devtools) | Click something in a running GPUI app, see its source line and try new styles | Edits are temporary. You copy them out by hand |
-| [gpui-agentation](https://github.com/emmanuel-defreitas/gpui-agentation) | Adjust something in a running GPUI app and pass the change to an AI agent | The closest match for GPUI. An agent makes the edit, where Rustline changes the number itself |
+| [gpui-devtools](https://github.com/joris-gallot/gpui-devtools) | Click something in a running GPUI app, see its source line and try new styles | Edits are temporary. You copy them out by hand. Its roadmap lists live editing |
+| [gpui-agentation](https://github.com/emmanuel-defreitas/gpui-agentation) | Adjust something in a running GPUI app and pass the change to an AI agent | The closest match for GPUI. Its sliders change padding and suggest the Rust code, but an agent makes the edit. Rustline changes the number itself |
 | [Shitae](https://github.com/zeo-workspace/shitae) and [KitDesigner](https://github.com/antipro/KitDesigner) | Draw a GPUI screen in a separate design tool | They make new screens from their own files. They do not edit an app's existing code |
 | [hot-ui](https://github.com/Jccorzo/hot-ui) | Shows code changes in a running GPUI app without a rebuild | Goes from code to app, not from app to code |
 | [Slint](https://slint.dev/) | A Rust friendly UI kit with a Figma plugin and live preview | A different kit from GPUI |
@@ -70,13 +71,13 @@ Desk research from 23 and 24 December 2026. No interviews yet. **Verified** mean
 - **Whether designers want this.** We found engineers describing slow changes in Rust apps, and no designers.
 - **Whether we missed a rival.** We searched the web for about a dozen phrases. That is not proof that nothing exists.
 - **What Reddit says.** Our search tool could not read it.
-- **Whether the gap will last.** Zed could add saving to its own inspector.
+- **Whether the gap will last.** Zed could add saving to its own inspector, and gpui-devtools lists live editing on its roadmap.
 
 ## The first test
 
 One small Rust app, with one button and one spacing value. If that does not feel good, we stop or change direction before building more.
 
-It uses [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), the Rust UI kit made by the team behind the Zed editor.
+It uses [GPUI](https://gpui.rs/), the Rust UI kit made by the team behind the Zed editor.
 
 ## What this is not
 
