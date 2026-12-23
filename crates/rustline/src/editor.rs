@@ -3,7 +3,7 @@
 use std::{
     collections::HashMap,
     fmt, fs, io,
-    ops::Range,
+    ops::{Range, RangeInclusive},
     path::{Path, PathBuf},
     time::SystemTime,
 };
@@ -23,6 +23,7 @@ pub enum Error {
     OutsideProject,
     FileChanged,
     NoPadding,
+    OutsideLimits(RangeInclusive<u16>),
     Io(io::Error),
 }
 
@@ -35,6 +36,9 @@ impl fmt::Display for Error {
                 "The code changed since the app was built. Restart the app, then try again."
             ),
             Self::NoPadding => write!(f, "Side padding can't be changed here."),
+            Self::OutsideLimits(limits) => {
+                write!(f, "Choose from {} to {} px.", limits.start(), limits.end())
+            }
             Self::Io(e) => write!(f, "The file could not be opened or saved: {e}"),
         }
     }
@@ -59,19 +63,30 @@ struct Source {
 pub struct Editor {
     root: PathBuf,
     built_at: SystemTime,
+    limits: RangeInclusive<u16>,
     sources: HashMap<PathBuf, Source>,
     undo: Vec<(PathBuf, String)>,
 }
 
 impl Editor {
     /// `built_at` is when the running app was built. Newer files are refused.
-    pub fn new(root: impl AsRef<Path>, built_at: SystemTime) -> io::Result<Self> {
+    /// `limits` is the side padding the design system allows, in pixels.
+    pub fn new(
+        root: impl AsRef<Path>,
+        built_at: SystemTime,
+        limits: RangeInclusive<u16>,
+    ) -> io::Result<Self> {
         Ok(Self {
             root: root.as_ref().canonicalize()?,
             built_at,
+            limits,
             sources: HashMap::new(),
             undo: Vec::new(),
         })
+    }
+
+    pub fn limits(&self) -> RangeInclusive<u16> {
+        self.limits.clone()
     }
 
     /// The side padding written in the source, in pixels.
@@ -83,6 +98,9 @@ impl Editor {
 
     /// Replaces the side padding. Every other byte stays the same.
     pub fn set_side_padding(&mut self, place: &Place, pixels: u16) -> Result<(), Error> {
+        if !self.limits.contains(&pixels) {
+            return Err(Error::OutsideLimits(self.limits.clone()));
+        }
         let (path, number) = self.find(place)?;
         let before = self.sources[&path].current.clone();
         let old = &before[number.clone()];

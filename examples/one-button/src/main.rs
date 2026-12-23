@@ -11,7 +11,8 @@ fn main() {
                 .expect("the app should know when it was built");
             let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
             let editor =
-                rustline::Editor::new(project, built_at).expect("the project folder should exist");
+                rustline::Editor::new(project, built_at, one_button::material::SIDE_PADDING..=48)
+                    .expect("the project folder should exist");
             rustline::init(editor, cx);
         }
         let bounds = Bounds::centered(None, size(px(960.), px(480.)), cx);

@@ -4,7 +4,7 @@
 
 Nudge a button in a real app, and the code changes to match.
 
-> Status: an early experiment. It can change one thing, the side padding of a button, in one small example app on a Mac. No designer or engineer has tried it yet.
+> Status: an early experiment. It can change one thing, the side padding of a button, in one small example app on a Mac. One designer, the author, has tried it. Nobody else has yet.
 
 ## Try it
 
@@ -15,7 +15,7 @@ cargo run -p one-button
 ```
 
 1. Click the **Save changes** button.
-2. Drag the slider. The button changes as you drag.
+2. Drag the slider. The button changes as you drag, from 16 to 48 px.
 3. Let go. The number is saved in `examples/one-button/src/lib.rs`.
 4. Run `git diff` to see the one line that changed.
 

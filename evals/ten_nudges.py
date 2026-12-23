@@ -26,8 +26,8 @@ def main():
         shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns("target", ".git"))
         source = copy / FILE
         lines = source.read_text().splitlines()
-        button = next(i for i, x in enumerate(lines) if '.id("save")' in x)  # the line after div()
         number = next(i for i, x in enumerate(lines) if ".px(px(" in x) + 1
+        button = next(i for i in range(number, 0, -1) if "div()" in lines[i - 1])
         column = lines[button - 1].index("div()") + 1
         old = lines[number - 1].split("px(px(")[1].split(".")[0]
         for new in map(str, VALUES):

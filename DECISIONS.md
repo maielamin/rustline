@@ -18,6 +18,8 @@ We add to this as the project moves.
 
 8. **The button works.** Click it, drag, let go, and one number changes in the code. We found a closer neighbour on the way: a tool that passes the same kind of change to an AI agent.
 
+9. **The first try found two faults.** The button felt slow and could be squashed to nothing. A tool for fine details has to get its own details right, so we fixed both first.
+
 **Next:** show it to one designer and one engineer.
 
 ## 2026-12-24
@@ -46,6 +48,19 @@ We planned to build on [gpui-devtools](https://github.com/joris-gallot/gpui-devt
 ### Change the number directly, with no AI
 
 [gpui-agentation](https://github.com/emmanuel-defreitas/gpui-agentation) hands the change to an AI agent. Rustline finds the exact number and replaces it, so the same drag always gives the same edit. The cost is that it refuses anything it does not recognise.
+
+### Follow Material Design 3, and hold to its limits
+
+The first button was made up. It now uses Google's values for a small button: 40 px tall, 16 px side padding, a 14 px label and fully round ends. The area you can press is 48 px tall.
+
+Rustline refuses side padding outside the limits an app sets. The example allows 16 to 48 px. 16 is Material's value for this size. 48 is our own choice.
+
+- **Verified:** the sizes come from Google's code for [small buttons](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonSmallTokens.kt), and the hover and press strengths from [Material Web](https://github.com/material-components/material-web/blob/main/tokens/versions/v0_192/_md-sys-state.scss).
+- **Left as it is:** the colours are our own, not a Material theme.
+
+### Show a press straight away
+
+The controls acted on release and showed nothing on press, which felt like a delay. Every button now has a hover colour and a darker press colour.
 
 ### Save when the person lets go
 
@@ -109,4 +124,5 @@ Rustline edits a local file. It never commits, pushes or merges.
 
 ## Still open
 
+- **Design tokens:** real design systems keep a size in one named place, such as `SIDE_PADDING`. Rustline refuses those today, because changing one would change every button that uses it. This may be the most important thing to solve next.
 - **How well this works in a real app:** GPUI points to the exact line and column that made an element, and that was enough here. Bigger apps often build buttons from shared parts, where one number changes many buttons. That is unknown.

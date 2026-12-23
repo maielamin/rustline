@@ -1,6 +1,6 @@
 //! The panel beside the app. Built on GPUI's own inspector.
 
-use std::{cell::RefCell, path::Path, rc::Rc};
+use std::{cell::RefCell, ops::RangeInclusive, path::Path, rc::Rc};
 
 use gpui::{
     AnyElement, App, Bounds, Context, Div, DivInspectorState, Inspector, InspectorElementId,
@@ -15,7 +15,11 @@ const QUIET: u32 = 0x5f5f66;
 const LINE: u32 = 0xd8d8dd;
 const SURFACE: u32 = 0xffffff;
 const RUST: u32 = 0xb7410e;
-const SLIDER_MAX: f32 = 48.;
+const HOVER: u32 = 0xededed;
+const PRESSED: u32 = 0xe4e4e4;
+/// Material Design 3: the smallest area to press, and the height of a small button.
+const TARGET: f32 = 48.;
+const BUTTON: f32 = 40.;
 
 struct Session {
     editor: Editor,
@@ -108,7 +112,9 @@ fn element_controls(
         preview(id.clone(), value, window, cx);
     }
 
+    let limits = session.borrow().editor.limits();
     let whole = value.round() as u16;
+    let allowed = |to: Option<u16>| to.filter(|to| limits.contains(to));
     let step = |name: &'static str, label: &'static str, to: Option<u16>| {
         let (session, place) = (session.clone(), place.clone());
         button(name, label, to.is_some()).on_click(move |_, window, _| {
@@ -131,6 +137,8 @@ fn element_controls(
     };
     let file = Path::new(location.file()).file_name().unwrap_or_default().to_string_lossy();
     let status = message.unwrap_or_else(|| match dragging {
+        _ if whole == *limits.start() => format!("{whole} px is the smallest this design allows."),
+        _ if whole == *limits.end() => format!("{whole} px is the largest this design allows."),
         Some(_) => "Let go to save.".into(),
         None if can_undo => format!("Saved in {file}."),
         None => "Drag to change it.".into(),
@@ -148,13 +156,13 @@ fn element_controls(
                 .child(heading("Side padding"))
                 .child(div().text_2xl().child(format!("{value} px"))),
         )
-        .child(slider(id, value, place.clone(), session.clone()))
+        .child(slider(id, value, limits.clone(), place.clone(), session.clone()))
         .child(
             div()
                 .flex()
                 .gap_2()
-                .child(step("less", "Less", whole.checked_sub(1)))
-                .child(step("more", "More", whole.checked_add(1)))
+                .child(step("less", "Less", allowed(whole.checked_sub(1))))
+                .child(step("more", "More", allowed(whole.checked_add(1))))
                 .child(undo),
         )
         .child(note(status))
@@ -181,12 +189,19 @@ fn preview(id: InspectorElementId, value: f32, window: &mut Window, cx: &mut App
     });
 }
 
-fn slider(id: InspectorElementId, value: f32, place: Place, session: Shared) -> impl IntoElement {
-    let filled = relative((value / SLIDER_MAX).clamp(0., 1.));
+fn slider(
+    id: InspectorElementId,
+    value: f32,
+    limits: RangeInclusive<u16>,
+    place: Place,
+    session: Shared,
+) -> impl IntoElement {
+    let (min, max) = (f32::from(*limits.start()), f32::from(*limits.end()));
+    let filled = relative(((value - min) / (max - min)).clamp(0., 1.));
     let track: Rc<RefCell<Bounds<Pixels>>> = Rc::default();
-    let at = |x: Pixels, track: &Bounds<Pixels>| {
+    let at = move |x: Pixels, track: &Bounds<Pixels>| {
         let along = (x - track.origin.x) / track.size.width;
-        (along.clamp(0., 1.) * SLIDER_MAX).round() as u16
+        (min + along.clamp(0., 1.) * (max - min)).round() as u16
     };
     let start = {
         let (session, track) = (session.clone(), track.clone());
@@ -224,7 +239,7 @@ fn slider(id: InspectorElementId, value: f32, place: Place, session: Shared) -> 
     div()
         .id("slider")
         .relative()
-        .h(px(44.))
+        .h(px(TARGET))
         .flex()
         .items_center()
         .cursor_pointer()
@@ -245,18 +260,35 @@ fn note(text: impl Into<gpui::SharedString>) -> Div {
     div().text_color(rgb(QUIET)).child(text.into())
 }
 
+/// The area you can press is taller than the button you can see.
 fn button(name: &'static str, label: &'static str, enabled: bool) -> Stateful<Div> {
-    div()
-        .id(name)
-        .h(px(44.))
+    let face = div()
+        .id("face")
+        .flex_1()
+        .h(px(BUTTON))
         .px_4()
         .flex()
         .items_center()
         .justify_center()
-        .rounded_lg()
+        .rounded_full()
         .border_1()
         .border_color(rgb(LINE))
-        .text_color(rgb(if enabled { INK } else { QUIET }))
-        .when(enabled, |button| button.cursor_pointer().hover(|style| style.border_color(rgb(INK))))
-        .child(label)
+        .text_size(px(14.))
+        .line_height(px(20.))
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .child(label);
+    let face = if enabled {
+        face.group_hover(name, |style| style.bg(rgb(HOVER)))
+            .group_active(name, |style| style.bg(rgb(PRESSED)))
+    } else {
+        face.opacity(0.38)
+    };
+    div()
+        .id(name)
+        .group(name)
+        .h(px(TARGET))
+        .flex()
+        .items_center()
+        .when(enabled, |target| target.cursor_pointer())
+        .child(face)
 }

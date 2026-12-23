@@ -17,7 +17,7 @@ impl Project {
         Self(root)
     }
     fn editor(&self) -> Editor {
-        Editor::new(self.0.join("app"), SystemTime::now()).unwrap()
+        Editor::new(self.0.join("app"), SystemTime::now(), 0..=100).unwrap()
     }
     fn text(&self) -> String {
         fs::read_to_string(self.0.join("app/main.rs")).unwrap()
@@ -82,9 +82,24 @@ fn refuses_after_a_hand_edit() {
 }
 
 #[test]
+fn refuses_sizes_outside_the_design_limits() {
+    let project = Project::new("limits", APP);
+    let mut editor = Editor::new(project.0.join("app"), SystemTime::now(), 16..=48).unwrap();
+    let button = place("main.rs", 2, 5);
+    for pixels in [0, 15, 49] {
+        let result = editor.set_side_padding(&button, pixels);
+        assert!(matches!(result, Err(Error::OutsideLimits(_))), "{pixels}: {result:?}");
+        assert_eq!(project.text(), APP);
+    }
+    for pixels in [16, 48] {
+        editor.set_side_padding(&button, pixels).unwrap();
+    }
+}
+
+#[test]
 fn refuses_code_newer_than_the_app() {
     let project = Project::new("newer", APP);
-    let mut editor = Editor::new(project.0.join("app"), SystemTime::UNIX_EPOCH).unwrap();
+    let mut editor = Editor::new(project.0.join("app"), SystemTime::UNIX_EPOCH, 0..=100).unwrap();
     let result = editor.set_side_padding(&place("main.rs", 2, 5), 16);
     assert!(matches!(result, Err(Error::FileChanged)));
     assert_eq!(project.text(), APP);

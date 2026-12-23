@@ -11,6 +11,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("expected PROJECT FILE LINE COLUMN PIXELS".into());
     };
     let place = rustline::Place { file: file.into(), line: line.parse()?, column: column.parse()? };
-    let mut editor = rustline::Editor::new(project, std::time::SystemTime::now())?;
+    let mut editor = rustline::Editor::new(project, std::time::SystemTime::now(), 0..=u16::MAX)?;
     Ok(editor.set_side_padding(&place, pixels.parse()?)?)
 }
