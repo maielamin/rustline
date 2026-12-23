@@ -88,6 +88,6 @@ The first line turns on the check that runs before every commit.
 
 ## Licence
 
-[MIT](LICENSE)
+[Functional Source License 1.1, Apache 2.0 future licence](LICENSE). You can use, change and share Rustline for anything except selling a competing product. Each version becomes Apache 2.0 two years after it is released. Versions published before this change stay under MIT.
 
 Rustline is an independent project. It is not affiliated with or endorsed by the Rust Project or the Rust Foundation.
