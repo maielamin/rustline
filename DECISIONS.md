@@ -85,6 +85,7 @@ Dragging only previews. One drag makes one save and one undo step.
 ### Test the need as well as the tool
 
 - **Unknown:** whether designers feel this problem in Rust apps. Our searches found engineers complaining about slow changes, and no designers. Reddit could not be searched.
+- **Hypothesis:** the founder is a designer and has felt this problem. That is one person, and the person building the tool, so it does not count as a Part 2 session.
 
 ### Write the session script before the sessions
 
