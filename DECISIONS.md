@@ -20,6 +20,8 @@ We add to this as the project moves.
 
 9. **The first try found two faults.** The button felt slow and could be squashed to nothing. A tool for fine details has to get its own details right, so we fixed both first. On the second try it worked well.
 
+10. **We checked the neighbours again.** Two GPUI tools are moving towards editing, and Swift Live Edit already does much of what we planned. The edge has to be the designer's experience.
+
 **Next:** show it to one designer and one engineer.
 
 ## 2026-12-24
@@ -76,6 +78,8 @@ Dragging only previews. One drag makes one save and one undo step.
 
 - **Verified:** Zed's own [inspector](https://github.com/zed-industries/zed/blob/main/crates/inspector_ui/README.md) can change a style in a running app. Its README lists saving that change to the source as a future idea.
 - **Hypothesis:** saving to the code is a feature others will add. Making it feel right for designers is the part worth owning.
+- **Verified:** [gpui-devtools](https://github.com/joris-gallot/gpui-devtools) lists live editing on its roadmap. [Swift Live Edit](https://github.com/danarocha-br/swift-live-edit) already suggests design tokens and shows where a value comes from. Those features are the bar, not the edge.
+- **Hypothesis:** the edge is a tool made for designers first, on GPUI, that never needs an AI to make the edit.
 
 ### Test the need as well as the tool
 
@@ -124,5 +128,5 @@ Rustline edits a local file. It never commits, pushes or merges.
 
 ## Still open
 
-- **Design tokens:** real design systems keep a size in one named place, such as `SIDE_PADDING`. Rustline refuses those today, because changing one would change every button that uses it. This may be the most important thing to solve next.
+- **Design tokens:** real design systems keep a size in one named place, such as `SIDE_PADDING`. Rustline refuses those today, because changing one would change every button that uses it. This may be the most important thing to solve next. GPUI's own spacing methods, such as `.px_3()`, already form a scale, which may be a simpler place to start.
 - **How well this works in a real app:** GPUI points to the exact line and column that made an element, and that was enough here. Bigger apps often build buttons from shared parts, where one number changes many buttons. That is unknown.
