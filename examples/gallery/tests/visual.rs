@@ -148,7 +148,9 @@ fn main() {
         }
         // Both windows are HEIGHT tall. The gallery is WIDTH wide; the panel, if shown, is to its right.
         let scale = image.height() as f32 / HEIGHT;
-        Picture { width: (WIDTH * scale) as u32, image, scale }
+        // Stop short of the edge: the panel's border sits exactly on it, and on a non-Retina
+        // screen it lands inside the gallery's last column.
+        Picture { width: ((WIDTH - 16.) * scale) as u32, image, scale }
     };
     let want = button_small::CONTAINER_HEIGHT;
     let padding_ok = |(left, right): (f32, f32)| {
@@ -160,7 +162,14 @@ fn main() {
     // The five fixed states.
     let shot = picture(&mut cx, window, "gallery");
     let bands = shot.bands(want);
-    assert_eq!(bands.len(), 2, "two rows of buttons about {want} px tall: {bands:?}");
+    assert_eq!(
+        bands.len(),
+        2,
+        "two rows of buttons about {want} px tall: {bands:?}; picture {}x{} at scale {}",
+        shot.image.width(),
+        shot.image.height(),
+        shot.scale
+    );
     let fixed = shot.boxes(bands[0]);
     assert_eq!(fixed.len(), 5, "five states, five buttons: {fixed:?}");
     let height = shot.logical(bands[0].1 - bands[0].0);
