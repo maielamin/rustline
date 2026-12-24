@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
     types: [opened, edited, synchronize, reopened]
+# One run at a time per pull request. A new push cancels the run it replaces. A description edit
+# is its own group, so it never cancels a build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'edited' && 'description' || 'code' }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -17,6 +22,9 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: python3 scripts/check_pr.py --event
   app:
+    # A description edit changes no code, so it does not queue a Mac. GitHub counts a skipped
+    # required check as passed.
+    if: github.event.action != 'edited'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:

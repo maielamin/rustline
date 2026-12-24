@@ -22,7 +22,9 @@ We add to this as the project moves.
 
 10. **We checked the neighbours again.** Two GPUI tools are moving towards editing, and Swift Live Edit already does much of what we planned. The edge has to be the designer's experience.
 
-**Next:** show it to one designer and one engineer.
+11. **We check components one at a time, with a designer's eyes.** A gallery app shows each component in every Material state, a test measures it from the picture, and a designer reviews it on screen before its row counts. Alphabetical order, so the list is easy to follow.
+
+**Next:** work down the component list, and show the tool to one designer and one engineer.
 
 ## 2026-12-24
 
@@ -71,6 +73,17 @@ Rustline refuses side padding outside the limits an app sets. The example allows
 - **Unknown:** the example's press colour uses 12% from Material Web. The newer Compose files say 10%. We have not yet chosen which to follow.
 - **Left as it is:** the example and the panel do not use the crate yet. Rustline refuses named values, so moving to tokens waits for the design token question under "Still open".
 - **Left as it is:** no component gets a Material name or a parts list until its Google token file has been read. A first draft mapped all 60 from memory; we took that out, because an unchecked anatomy looks the same as a checked one.
+
+### Review every component on screen, in alphabetical order
+
+Tests can prove a value matches Google's file. Only a person can say the component looks right. `examples/gallery` builds each component from its tokens in every state Material defines: enabled, hovered, focused, pressed and disabled, and under them a playground: one live copy that reacts to the mouse and the keyboard, so a designer can feel the press and type a longer label to see how much copy fits, with the Rustline panel beside it to drag the padding, as in the one-button app. The page reads top down: the component's name, the states, the playground. The playground gives no instructions; it is there to be tried. A test draws it in a hidden window and measures height, side padding, corner shape and state colours from the picture, then hovers, presses and types into the live one.
+
+- **Verified:** a Material 3 button really does change shape when pressed. Google's `ButtonSmallTokens` sets the pressed container shape to `CornerSmall`, 8 px, against fully round at rest, and Compose animates between them. COMPONENTS.md has a **Reviewed by** column that a designer fills in after looking, and the list is worked through in alphabetical order so the queue is obvious.
+
+- **Verified:** the filled button's disabled strengths, 10% for the container and 38% for the label, come from Google's `FilledButtonTokens`, version 41.1.19.
+- **Left as it is:** the playground's side padding is written as a plain `16.`, not the token, because the editor refuses named values and what a drag should do to a token is still open below. The five fixed states use the token. When that question is settled, the playground moves to the token too.
+- **Left as it is:** the focused state shows only Material's 10% state layer. Material also draws a focus ring, whose tokens are not in the crate yet.
+- **Left as it is:** letter spacing. The type scale carries it, and GPUI has no simple way to set it, so the label is drawn without it.
 
 ### Show a press straight away
 
@@ -123,6 +136,13 @@ These come from the same author's earlier projects. Most are private, so there a
 | Numbered pull requests with before and after pictures, pass marks set before the first run, and checks that are proven to fail | mai-playbook |
 
 **Left out on purpose:** rules about particular hardware, design tokens and app builds. We will add what we need when there is an app.
+
+### Run the checks once per push
+
+GitHub ran the workflow twice for every change, once for the push and once for the description edit, and its Mac queue gives up on a job that waits fifteen minutes. Two Mac jobs per change doubled the wait and left cancelled runs that blocked the merge button. Now a new push cancels the run it replaces, and a description edit runs only the Ubuntu checks, because it changes no code.
+
+- **Verified:** the cancelled jobs had zero steps and were dropped after fifteen minutes in the queue, on pull request 7, 2026-12-24.
+- **Left as it is:** the Mac check stays required. A skipped job counts as passed, so a description edit does not block a merge.
 
 ### Make the pull request format a check
 
