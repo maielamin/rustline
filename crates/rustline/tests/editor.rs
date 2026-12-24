@@ -108,7 +108,6 @@ fn refuses_code_newer_than_the_app() {
 #[test]
 fn refuses_what_it_cannot_change_safely() {
     for code in [
-        "div().px(px(GAP))",
         "div().px(px(4. + 4.))",
         "div().px_2()",
         "div().px(px(8.)).px(px(9.))",
@@ -150,4 +149,104 @@ fn keeps_comments_and_spacing_and_drags_back_exactly() {
     assert_eq!(project.text(), text.replace("px( px(8.0) )", "px( px(24.0) )"));
     editor.set_side_padding(&button, 8).unwrap();
     assert_eq!(project.text(), text);
+}
+
+const TOKENS: &str = concat!(
+    "//! Spacing tokens.\n",
+    "pub const SPACE_200: f32 = 16.;\n",
+    "pub mod button_small {\n",
+    "    pub const LEADING_SPACE: f32 = super::SPACE_200;\n",
+    "}\n",
+);
+const TOKEN_APP: &str = concat!(
+    "mod tokens;\n",
+    "fn view() {\n",
+    "    div()\n",
+    "        .px(px(tokens::button_small::LEADING_SPACE))\n",
+    "        .py(px(8.));\n",
+    "}\n",
+);
+
+fn token_project(name: &str) -> Project {
+    let project = Project::new(name, TOKEN_APP);
+    fs::write(project.0.join("app/tokens.rs"), TOKENS).unwrap();
+    project
+}
+
+#[test]
+fn reads_a_padding_through_a_token() {
+    let project = token_project("read");
+    let mut editor = project.editor();
+    let button = place("main.rs", 3, 5);
+    assert_eq!(editor.side_padding(&button).unwrap(), 16.);
+    let token = editor.token(&button).unwrap().unwrap();
+    assert_eq!(token.name, "tokens::button_small::LEADING_SPACE");
+    assert_eq!(token.file, PathBuf::from("tokens.rs"));
+    assert_eq!(token.value, 16.);
+    let result = editor.set_side_padding(&button, 24);
+    assert!(matches!(result, Err(Error::Token(_))), "a token needs a choice first: {result:?}");
+    assert_eq!(project.text(), TOKEN_APP);
+}
+
+#[test]
+fn detaches_a_token_for_one_element() {
+    let project = token_project("detach");
+    let mut editor = project.editor();
+    let button = place("main.rs", 3, 5);
+    editor.detach(&button, 24).unwrap();
+    let detached = TOKEN_APP.replace("px(tokens::button_small::LEADING_SPACE)", "px(24.)");
+    assert_eq!(project.text(), detached);
+    assert_eq!(fs::read_to_string(project.0.join("app/tokens.rs")).unwrap(), TOKENS);
+    assert_eq!(editor.token(&button).unwrap(), None, "a number now, not a token");
+    editor.set_side_padding(&button, 25).unwrap();
+    editor.undo().unwrap();
+    editor.undo().unwrap();
+    assert_eq!(project.text(), TOKEN_APP);
+}
+
+#[test]
+fn sets_a_token_for_every_element() {
+    let project = token_project("set");
+    let mut editor = project.editor();
+    let button = place("main.rs", 3, 5);
+    editor.set_token(&button, 24).unwrap();
+    assert_eq!(project.text(), TOKEN_APP, "the element still reads the token");
+    let tokens = fs::read_to_string(project.0.join("app/tokens.rs")).unwrap();
+    assert_eq!(
+        tokens,
+        TOKENS.replace("= super::SPACE_200;", "= 24.;"),
+        "the token holds the number"
+    );
+    assert_eq!(editor.side_padding(&button).unwrap(), 24.);
+    editor.set_token(&button, 20).unwrap();
+    let tokens = fs::read_to_string(project.0.join("app/tokens.rs")).unwrap();
+    assert_eq!(tokens, TOKENS.replace("= super::SPACE_200;", "= 20.;"));
+    editor.undo().unwrap();
+    editor.undo().unwrap();
+    assert_eq!(fs::read_to_string(project.0.join("app/tokens.rs")).unwrap(), TOKENS);
+}
+
+#[test]
+fn refuses_a_token_it_cannot_follow() {
+    let project = token_project("unknown");
+    let mut editor = project.editor();
+    let button = place("main.rs", 3, 5);
+    let sum = TOKENS.replace("SPACE_200: f32 = 16.", "SPACE_200: f32 = 8. * 2.");
+    fs::write(project.0.join("app/tokens.rs"), &sum).unwrap();
+    assert!(matches!(editor.set_token(&button, 24), Err(Error::UnknownToken(_))));
+    let mut strict = Editor::new(project.0.join("app"), SystemTime::now(), 16..=48).unwrap();
+    assert!(matches!(strict.detach(&button, 8), Err(Error::OutsideLimits(_))), "limits hold");
+    assert!(matches!(strict.set_token(&button, 49), Err(Error::OutsideLimits(_))));
+    assert_eq!(project.text(), TOKEN_APP);
+    assert_eq!(fs::read_to_string(project.0.join("app/tokens.rs")).unwrap(), sum);
+
+    // Written short, as after a `use`, the name could mean either of two definitions.
+    let short = TOKEN_APP.replace("tokens::button_small::LEADING_SPACE", "LEADING_SPACE");
+    let project = Project::new("many", &short);
+    let two = TOKENS.replace("//! Spacing tokens.", "pub const LEADING_SPACE: f32 = 8.;");
+    fs::write(project.0.join("app/tokens.rs"), &two).unwrap();
+    let mut editor = project.editor();
+    assert!(matches!(editor.set_token(&button, 24), Err(Error::ManyTokens(_))));
+    assert!(matches!(editor.side_padding(&button), Err(Error::ManyTokens(_))));
+    assert_eq!(project.text(), short);
 }

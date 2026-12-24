@@ -17,3 +17,7 @@ gpui_platform = { version = "0.3", features = ["test-support"] }
 [[test]]
 name = "visual"
 harness = false
+
+[[test]]
+name = "token"
+harness = false

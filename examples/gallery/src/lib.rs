@@ -167,13 +167,13 @@ impl Gallery {
     }
 
     /// The playground: a small filled button that reacts to the mouse and the keyboard like a
-    /// real one. Its side padding is written as a plain number, so the Rustline panel can change
-    /// it. Everything else comes from the tokens.
+    /// real one. Everything comes from the tokens. Drag its side padding in the Rustline panel and
+    /// it asks whether the change is for this button or for every small button.
     fn playground(&self, cx: &mut Context<Self>) -> Div {
         let container = div()
             .id("playground")
             .h(px(button_small::CONTAINER_HEIGHT))
-            .px(px(16.))
+            .px(px(button_small::LEADING_SPACE))
             .flex()
             .items_center()
             .justify_center()
