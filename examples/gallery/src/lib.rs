@@ -227,14 +227,14 @@ pub fn has_page(name: &str) -> bool {
     name == "Button"
 }
 
-/// The gallery's own files, for the one icon it draws.
+/// The gallery's own files, for the one icon it draws: a grid, for the library of components.
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         Ok(match path {
-            "icons/library_books.svg" => {
-                Some(include_bytes!("../assets/icons/library_books.svg").as_slice().into())
+            "icons/grid_view.svg" => {
+                Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
             }
             _ => None,
         })
@@ -369,7 +369,7 @@ impl Gallery {
                 this.page = None;
                 cx.notify();
             }))
-            .child(svg().path("icons/library_books.svg").size(px(24.)).text_color(rgb(INK)));
+            .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
             .flex_col()
