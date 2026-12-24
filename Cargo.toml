@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/rustline", "crates/rustline-design", "examples/one-button"]
+members = ["crates/rustline", "crates/rustline-design", "examples/gallery", "examples/one-button"]
 resolver = "3"
 
 [workspace.package]
