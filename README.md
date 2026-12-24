@@ -68,9 +68,27 @@ Desk research from 23 and 24 December 2026. No interviews yet. **Verified** mean
 | [hot-ui](https://github.com/Jccorzo/hot-ui) | Shows code changes in a running GPUI app without a rebuild | Goes from code to app, not from app to code |
 | [Slint](https://slint.dev/) | A Rust friendly UI kit with a Figma plugin and live preview | A different kit from GPUI |
 
+### What people say about the pain
+
+Searched on 24 December 2026 for people describing the problem in their own words. We wanted Reddit, where designers talk to each other, and could not reach it from the tools we had: the search tool refuses the domain and the fetch tool refuses the site. What follows is from Hacker News, the Figma forum and tool documentation instead, and it is thin. **Read** means we opened the thread. **Snippet** means we saw only a search result. No person is named.
+
+| What was said | Who | Strength | Source |
+|---|---|---|---|
+| Wrong or inconsistent padding and margins, and the back and forth over small fixes, are a common complaint when designers and developers work together. | Engineers and designers | Read, one thread, 2022 | [Hacker News](https://news.ycombinator.com/item?id=32125466) |
+| Edits made in the browser's inspector are not written to the project, so they are redone by hand, slowly and with mistakes. | A web developer | Read, 2012 | [Hacker News](https://news.ycombinator.com/item?id=4606341) |
+| Copying inspector edits back into source files is likely the biggest time sink, and a refresh can wipe them. | A web developer | Read, 2013 | [Hacker News](https://news.ycombinator.com/item?id=5325794) |
+| Dev Mode's seat cost makes it hard to let developers check spacing. | A designer | Read, 2024 | [Figma forum](https://forum.figma.com/ask-the-community-7/design-to-dev-handoff-process-not-dev-mode-8500) |
+| A padding value was shown under a corner radius variable's name because the numbers matched. | A designer | Read, 2023 | [Figma forum](https://forum.figma.com/ask-the-community-7/dev-mode-is-showing-variable-names-instead-of-absolute-values-where-variables-are-not-applied-28998) |
+| Fixing spacing means switching between Dev Mode and design mode. | A designer | Snippet | [Figma forum](https://forum.figma.com/t/designers-need-inspect-mode-too/45769) |
+| Spacer tokens often went unused in code, with 4px typed in directly. | Figma's own design system team | Snippet, vendor page | [Figma](https://www.figma.com/best-practices/how-figma-uses-dev-mode/) |
+| Resizing padding or gap with the canvas handles breaks the variable binding without warning. | Figma's own guidance | Snippet, vendor page | [Figma](https://www.figma.com/resource-library/how-to-use-design-tokens-in-figma/) |
+| Flutter's source-writing Property Editor handles strings, numbers, booleans and enums, and not padding, text style or colour. | Flutter's documentation | Read | [Flutter](https://github.com/flutter/website/blob/main/sites/docs/src/content/tools/property-editor.md) |
+
+What this supports: small spacing mismatches cause real back and forth, and a tweak that does not get back into the source is a known pain for web developers. What it does not support: that designers ask to make the change in the running app themselves. We found no thread where one does. What it says about which properties matter: nothing reliable. Spacing and padding came up most, but those were the words we searched for.
+
 ### What we do not know
 
-- **Whether designers want this.** We found engineers describing slow changes in Rust apps, and no designers.
+- **Whether designers want this.** We found engineers describing slow changes in Rust apps, and no designers. The search above found none either. Reddit, where designers talk among themselves, is still unread.
 - **Whether we missed a rival.** We searched the web for about a dozen phrases. That is not proof that nothing exists.
 - **What Reddit says.** Our search tool could not read it.
 - **Whether the gap will last.** Zed could add saving to its own inspector, and gpui-devtools lists live editing on its roadmap.
