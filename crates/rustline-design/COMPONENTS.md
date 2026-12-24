@@ -8,6 +8,7 @@ Status: **Done** means the tokens are in `src/component.rs` and tested. **Next**
 | --- | --- | --- | --- |
 | Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, state layer | Done (small) |
 | Button | Floating action button | container, icon, label text | Next |
+| Button group | Button group | container, button | Next |
 | Icon button | Icon button | container, icon, state layer | Next |
 | Segmented control | Segmented button | container, segment, label text, icon, outline | Next |
 | Badge | Badge | container, label text | Next |
@@ -21,7 +22,11 @@ Status: **Done** means the tokens are in `src/component.rs` and tested. **Next**
 | Text input | Text field (filled, outlined) | container, label text, input text, supporting text, leading icon, trailing icon, active indicator, outline | Next |
 | Search input | Search bar | container, leading icon, supporting text, trailing icon | Next |
 | Select | Menu | container, list item, label text, leading icon, trailing icon | Next |
+| Dropdown menu | Menu | container, list item, label text, leading icon, trailing icon | Next |
+| Combobox | Exposed dropdown menu | text field, menu | Next |
+| Textarea | Text field, multi-line | container, label text, input text, supporting text, active indicator, outline | Next |
 | Date picker | Date picker | container, headline, weekday label, date, selected date, today marker | Next |
+| Date input | Date picker, input mode | text field, headline | Next |
 | Time picker | Time picker | container, clock dial, selector, period selector, time input | Next |
 | Modal | Dialog | container, icon, headline, supporting text, actions | Next |
 | Drawer | Navigation drawer | container, headline, active indicator, label text, icon, badge | Next |
@@ -40,4 +45,4 @@ Status: **Done** means the tokens are in `src/component.rs` and tested. **Next**
 
 ## Not in Material 3
 
-The Component Gallery lists these, but Material publishes no tokens for them: accordion, alert, avatar, breadcrumbs, empty state, file upload, form, heading, hero, image, label, link, pagination, popover, quote, rating, rich text editor, skeleton, skip link, stack, table, tree view, video and visually hidden. We won't invent names for them. Each one will get a decision in DECISIONS.md when Rustline needs it.
+The Component Gallery lists these, but Material publishes no tokens for them: accordion, alert, avatar, breadcrumbs, color picker, empty state, fieldset, file, file upload, form, heading, hero, icon, image, label, link, pagination, popover, progress indicator (steps), quote, rating, rich text editor, skeleton, skip link, stack, stepper (counter), table, tree view, video and visually hidden. We won't invent names for them. Each one will get a decision in DECISIONS.md when Rustline needs it.
