@@ -10,9 +10,7 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use std::time::SystemTime;
-
-    use gallery::{Gallery, HEIGHT, PANEL, PAPER, WIDTH};
+    use gallery::{Gallery, HEIGHT, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
@@ -113,30 +111,17 @@ fn main() {
     }
 
     let mut cx = VisualTestAppContext::new(gpui_platform::current_platform(false));
-    // The Rustline panel sits beside the gallery, as it does when the app runs. Nothing is
-    // dragged here; the one-button test covers the editor. Until something is chosen, the panel
-    // tints whatever the mouse is over, so the playground is driven in a second window without it.
-    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-    let editor = rustline::Editor::new(project, SystemTime::now(), 16..=48).unwrap();
-    cx.update(|cx| rustline::init(editor, cx));
-    let open = |cx: &mut VisualTestAppContext, panel: bool| -> AnyWindowHandle {
-        let width = if panel { WIDTH + PANEL } else { WIDTH };
-        let window = cx
-            .open_offscreen_window(size(px(width), px(HEIGHT)), |window, cx| {
-                if panel {
-                    rustline::show(window, cx);
-                }
-                cx.new(Gallery::new)
-            })
-            .unwrap()
-            .into();
-        cx.run_until_parked();
-        window
-    };
-    let window = open(&mut cx, true);
+    // No Rustline panel here. GitHub's Mac clamps a hidden window to 1024 px wide, so the 480 px
+    // panel would squeeze the gallery to 544 px and the buttons would overflow under it. The app
+    // shows the panel; the one-button test covers the editor.
+    let window: AnyWindowHandle = cx
+        .open_offscreen_window(size(px(WIDTH), px(HEIGHT)), |_, cx| cx.new(Gallery::new))
+        .unwrap()
+        .into();
+    cx.run_until_parked();
 
     let pictures = std::env::var_os("RUSTLINE_PICTURES").map(PathBuf::from);
-    let picture = |cx: &mut VisualTestAppContext, window: AnyWindowHandle, name: &str| {
+    let picture = |cx: &mut VisualTestAppContext, name: &str| {
         // A hidden window has no screen to redraw for, so ask for each frame.
         for _ in 0..2 {
             cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
@@ -146,11 +131,8 @@ fn main() {
         if let Some(folder) = &pictures {
             image.save(folder.join(format!("{name}.png"))).unwrap();
         }
-        // Both windows are HEIGHT tall. The gallery is WIDTH wide; the panel, if shown, is to its right.
         let scale = image.height() as f32 / HEIGHT;
-        // Stop short of the edge: the panel's border sits exactly on it, and on a non-Retina
-        // screen it lands inside the gallery's last column.
-        Picture { width: ((WIDTH - 16.) * scale) as u32, image, scale }
+        Picture { width: (WIDTH * scale) as u32, image, scale }
     };
     let want = button_small::CONTAINER_HEIGHT;
     let padding_ok = |(left, right): (f32, f32)| {
@@ -160,7 +142,7 @@ fn main() {
     };
 
     // The five fixed states.
-    let shot = picture(&mut cx, window, "gallery");
+    let shot = picture(&mut cx, "gallery");
     let bands = shot.bands(want);
     assert_eq!(
         bands.len(),
@@ -190,11 +172,7 @@ fn main() {
     assert_ne!(hovered, pressed, "press is stronger than hover");
     assert_ne!(enabled, disabled, "disabled shows");
 
-    // The playground: hover, press, and type. A second window, without the panel.
-    let window = open(&mut cx, false);
-    let shot = picture(&mut cx, window, "playground");
-    let bands = shot.bands(want);
-    assert_eq!(bands.len(), 2, "the gallery lays out the same without the panel: {bands:?}");
+    // The playground: hover, press, and type.
     let live = shot.boxes(bands[1]);
     assert_eq!(live.len(), 1, "one live button: {live:?}");
     let live = live[0];
@@ -207,21 +185,21 @@ fn main() {
     let away = point(px(20.), px(20.));
 
     cx.simulate_mouse_move(window, at, None, none);
-    let shot = picture(&mut cx, window, "live-hover");
+    let shot = picture(&mut cx, "live-hover");
     assert_eq!(shot.fill(live), hovered, "the live button hovers like the fixed one");
 
     cx.simulate_mouse_down(window, at, MouseButton::Left, none);
-    let shot = picture(&mut cx, window, "live-pressed");
+    let shot = picture(&mut cx, "live-pressed");
     assert!(shot.square_corner(live), "pressing squares the corners");
     assert_eq!(shot.fill(live), pressed, "the live button presses like the fixed one");
     cx.simulate_mouse_up(window, at, MouseButton::Left, none);
     cx.simulate_mouse_move(window, away, None, none);
-    let shot = picture(&mut cx, window, "live-focused");
+    let shot = picture(&mut cx, "live-focused");
     assert!(!shot.square_corner(live), "letting go rounds the ends again");
     assert_eq!(shot.fill(live), focused, "a click leaves the button focused");
 
     cx.simulate_input(window, " and close");
-    let shot = picture(&mut cx, window, "live-typed");
+    let shot = picture(&mut cx, "live-typed");
     let typed = shot.boxes(shot.bands(want)[1]);
     assert_eq!(typed.len(), 1);
     let typed = typed[0];
@@ -232,7 +210,7 @@ fn main() {
     assert!(padding_ok((left, right)), "padding holds at {left} and {right} px as the label grows");
 
     cx.simulate_keystrokes(window, "backspace backspace backspace backspace backspace backspace backspace backspace backspace backspace");
-    let shot = picture(&mut cx, window, "live-deleted");
+    let shot = picture(&mut cx, "live-deleted");
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
