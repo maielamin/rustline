@@ -132,3 +132,22 @@ fn finds_the_right_element_when_an_edit_moves_the_line() {
     editor.set_side_padding(&place("main.rs", 1, 36), 12).unwrap();
     assert_eq!(project.text(), "fn view() { div().px(px(100.)).child(div().px(px(12.0))); }\n");
 }
+
+#[test]
+fn keeps_comments_and_spacing_and_drags_back_exactly() {
+    let text = concat!(
+        "fn view() {\n",
+        "    // keep this comment\n",
+        "    div() // and this one\n",
+        "        .px( px(8.0) )\n",
+        "        .py(px(8.));\n",
+        "}\n",
+    );
+    let project = Project::new("round-trip", text);
+    let mut editor = project.editor();
+    let button = place("main.rs", 3, 5);
+    editor.set_side_padding(&button, 24).unwrap();
+    assert_eq!(project.text(), text.replace("px( px(8.0) )", "px( px(24.0) )"));
+    editor.set_side_padding(&button, 8).unwrap();
+    assert_eq!(project.text(), text);
+}
