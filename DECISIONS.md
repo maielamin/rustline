@@ -93,6 +93,10 @@ Dragging only previews. One drag makes one save and one undo step.
 - We ask about a real past change before showing the app, so the answer is not shaped by the demo.
 - **Left alone:** recruiting, payment and recording tools. We will choose them when we book the first session.
 
+### Score sessions with written rules
+
+Pass and fail are written down before the first session, with a version number. Two people mark each session, so the result does not depend on one opinion. Automated checks run each case 5 times and must pass every time, because a designer needs the edit to work every time.
+
 ### Keep the research in the README
 
 People should see the evidence, its strength and the gaps before they see the pitch. We reopened each source before writing it down and dropped one: a job advert suggesting Zed hires designers who learn Rust. The page no longer shows that role.
