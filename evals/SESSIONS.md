@@ -60,13 +60,16 @@ Version 1. Change the version number whenever a rule below changes.
 
 After each session, write down every moment the designer got stuck, in their words. After three sessions, group the notes into a few types of failure. Fix the biggest group first.
 
-### Two people mark each session
+### A second person marks the first sessions
 
-Two people mark each session on their own, then compare. If they disagree on more than one session in five, the rules above are too vague. Rewrite them and raise the version.
+A second person marks the first two sessions on their own, then you compare. If you disagree, the rules above are too vague. Tighten them and raise the version.
 
 ## Automated checks
 
-- **Check the end result.** A test passes when the final source file is right. How the tool got there is not graded.
-- **Every time, not once.** Run each drag-to-code case 5 times. It passes only if all 5 pass.
-- **Cheapest first.** Compare the file with the expected file before anything slower.
-- **One gate per check.** Each check in `./scripts/verify.sh` passes or fails on its own, so a broken write-back cannot merge.
+The edit is ordinary code, not AI, so the same input always gives the same output. One run per case is enough.
+
+- **Golden files.** Each case has a source file before and the expected file after. The test compares them exactly.
+- **Only the number changes.** The diff touches one literal on one line. Formatting and comments stay as they were.
+- **Refuse when unsure.** If the value is computed, or comes from a variable or a macro, Rustline makes no edit and says why. This case has its own test.
+- **Round trip.** Dragging back to the original value gives back the original file.
+- **Run in CI.** These run in `./scripts/verify.sh` once the app in PR #1 is merged.
