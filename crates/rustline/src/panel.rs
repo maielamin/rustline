@@ -4,12 +4,15 @@
 //! drag. **Save** writes them. **Reset** puts the files back as they were when the app was built.
 //! If a value comes from a shared token, Save asks whether the change is for this one or all.
 
-use std::{cell::RefCell, collections::HashMap, ops::RangeInclusive, path::Path, rc::Rc};
+use std::{
+    cell::RefCell, collections::HashMap, ops::RangeInclusive, path::Path, rc::Rc, sync::Arc,
+    sync::LazyLock,
+};
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Div, DivInspectorState, Inspector, InspectorElementId,
-    Length, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Stateful, Window, canvas, div,
-    prelude::*, px, relative, rgb,
+    AnyElement, App, Bounds, Context, Div, DivInspectorState, Image, ImageFormat, Inspector,
+    InspectorElementId, Length, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Stateful,
+    Window, canvas, div, img, prelude::*, px, relative, rgb,
 };
 
 use crate::{Editor, Place, Property, Token};
@@ -117,7 +120,7 @@ fn panel(
                 inspector.start_picking();
                 window.refresh();
             }))
-            .child(crosshair());
+            .child(img(GRID_ICON.clone()).size(px(24.)));
         div()
             .flex()
             .flex_col()
@@ -271,18 +274,14 @@ fn element_controls(
     column
 }
 
-/// A small target: a dot with four ticks, drawn without an icon file.
-fn crosshair() -> Div {
-    let tick = || div().absolute().bg(rgb(INK)).rounded(px(1.));
-    div()
-        .relative()
-        .size(px(20.))
-        .child(div().absolute().left(px(7.)).top(px(7.)).size(px(6.)).rounded_full().bg(rgb(INK)))
-        .child(tick().left(px(9.)).top(px(0.)).w(px(2.)).h(px(5.)))
-        .child(tick().left(px(9.)).top(px(15.)).w(px(2.)).h(px(5.)))
-        .child(tick().left(px(0.)).top(px(9.)).w(px(5.)).h(px(2.)))
-        .child(tick().left(px(15.)).top(px(9.)).w(px(5.)).h(px(2.)))
-}
+/// Google's `grid_view` symbol, embedded as bytes: the panel runs inside other people's apps and
+/// cannot count on an icon file being served there. Licence beside the file.
+static GRID_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
+    Arc::new(Image::from_bytes(
+        ImageFormat::Svg,
+        include_bytes!("../assets/grid_view.svg").to_vec(),
+    ))
+});
 
 /// Whether the running app already shows this value for the property.
 fn previewed(style: &gpui::StyleRefinement, property: Property, value: f32) -> bool {

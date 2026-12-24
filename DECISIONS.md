@@ -26,7 +26,7 @@ We add to this as the project moves.
 
 12. **A shared value asks before it changes.** Real apps keep a size in one named token. Drag one and the panel asks: this one only, or all of them? The first writes a number into that line, as a designer detaches one instance. The second changes the token, as they edit the main component. The engineer sees which in one changed line.
 
-13. **The panel says less, the gallery has a library.** On the designer's review the panel lost its line of guidance and its Choose another button. A token's name now sits under its row, and the question sits under the slider it is about. The gallery's Button page has a library icon, top right, that opens every component by name in alphabetical order, so a reviewer can work through them.
+13. **The panel says less, the gallery has a library.** On the designer's review the panel lost its line of guidance and its Choose another button. A token's name now sits under its row, the question sits under the slider it is about, and a grid icon, top left, chooses something else. The gallery's Button page has the same grid icon, top right, that opens every component by name in alphabetical order, so a reviewer can work through them.
 
 **Next:** work down the component list, and show the tool to one designer and one engineer.
 
@@ -117,10 +117,10 @@ Changed the same day, on the designer's review. Letting go saved silently, and L
 
 ### Fewer words in the panel, and a library in the gallery
 
-Changed on the designer's review of the rows. The line under the buttons said what the rows already showed, and Choose another was a third button for a rare act. Now the panel shows text only when it has news: a limit reached, a refusal, or Saved. A token's name sits in small type under its row, and when Save stops at a token the two answers sit under that row's slider. Choosing something else is a crosshair, top left of the panel so it does not sit beside the app's own top right corner, drawn from four rectangles because the panel runs inside other people's apps and cannot count on an icon file being served. The gallery's Button page has a library icon, top right, also 48 px, that opens a list of all 60 components in alphabetical order; the one with a page is in ink and opens, the rest are grey so the queue is visible. The icon is Google's `grid_view` symbol, a grid of four squares as the designer asked, Apache 2.0, kept with its licence beside it.
+Changed on the designer's review of the rows. The line under the buttons said what the rows already showed, and Choose another was a third button for a rare act. Now the panel shows text only when it has news: a limit reached, a refusal, or Saved. A token's name sits in small type under its row, and when Save stops at a token the two answers sit under that row's slider. Choosing something else is a grid icon, top left of the panel so it does not sit beside the app's own top right corner. The panel runs inside other people's apps and cannot count on an icon file being served, so it embeds the SVG's bytes and GPUI draws them as an image. The gallery's Button page has a library icon, top right, also 48 px, that opens a list of all 60 components in alphabetical order; the one with a page is in ink and opens, the rest are grey so the queue is visible. Both icons are Google's `grid_view` symbol, a grid of four squares as the designer asked, Apache 2.0, kept with the licence beside each file.
 
 - **Verified:** `examples/gallery/tests/visual.rs` clicks the icon, sees the states row gone and one name in ink, clicks that name and sees Button's page again. `examples/one-button/tests/visual.rs` and `tests/token.rs` find the sliders and buttons in the picture, since the rows move as captions and questions come and go.
-- **Left as it is:** the crosshair in the panel is not the Material `point_scan` symbol. The panel cannot register an asset source in a host app. Unknown whether GPUI will allow that later. The gallery's library opens one page so far.
+- **Left as it is:** the panel's pick control and the gallery's library use the same grid symbol, the designer's choice. They sit in different corners of different surfaces. Hypothesis: that is enough to tell them apart; a designer session will say.
 
 ### A row per property, as in Figma's panel
 

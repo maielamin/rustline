@@ -21,7 +21,7 @@ cargo run -p one-button
 
 `cargo run -p gallery` shows every component Rustline has tokens for, in every state, for review. The library icon, top right, lists all 60 components in alphabetical order; those with a page open. There the playground has a row for its side padding and one for its height, both from design tokens, so Save asks: this one only, or all of them? The first writes a number into that line. The second changes the token in `crates/rustline-design`.
 
-The panel shows a row for each property the element writes as a number: side padding, height, gap and corner radius. **Reset** puts the files back as they were when the app was built. The new size shows while the button is chosen. The crosshair, top left of the panel, chooses something else; then the old size comes back until you run the app again.
+The panel shows a row for each property the element writes as a number: side padding, height, gap and corner radius. **Reset** puts the files back as they were when the app was built. The new size shows while the button is chosen. The grid icon, top left of the panel, chooses something else; then the old size comes back until you run the app again.
 
 ## The problem
 
