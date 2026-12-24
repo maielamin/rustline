@@ -85,6 +85,17 @@ Dragging only previews. One drag makes one save and one undo step.
 ### Test the need as well as the tool
 
 - **Unknown:** whether designers feel this problem in Rust apps. Our searches found engineers complaining about slow changes, and no designers. Reddit could not be searched.
+- **Hypothesis:** the founder is a designer and has felt this problem. That is one person, and the person building the tool, so it does not count as a Part 2 session.
+
+### Write the session script before the sessions
+
+- **Unknown:** whether designers want this is still the biggest gap. A fixed script stops us leading people towards a yes.
+- We ask about a real past change before showing the app, so the answer is not shaped by the demo.
+- **Left alone:** recruiting, payment and recording tools. We will choose them when we book the first session.
+
+### Score sessions with written rules
+
+Pass and fail are written down before the first session, with a version number. A second person marks the first sessions, so the result does not rest on one opinion. Automated checks compare files exactly, because the edit is deterministic.
 
 ### Keep the research in the README
 
