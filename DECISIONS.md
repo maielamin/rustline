@@ -62,6 +62,16 @@ Rustline refuses side padding outside the limits an app sets. The example allows
 - **Verified:** the sizes come from Google's code for [small buttons](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonSmallTokens.kt), and the hover and press strengths from [Material Web](https://github.com/material-components/material-web/blob/main/tokens/versions/v0_192/_md-sys-state.scss).
 - **Left as it is:** the colours are our own, not a Material theme.
 
+### Keep Material's tokens and names in one crate
+
+`crates/rustline-design` holds Material's spacing, corners, type scale, state strengths and the small button's parts. It keeps Material's three tiers and its names, so a designer can match a value to Google's documentation. COMPONENTS.md has one row, the small button, checked against Google's file. The other 59 Component Gallery components are listed by name only.
+
+- **Verified:** the values come from Google's Jetpack Compose token files, version 41.1.19.
+- **Tested:** the tests check that each space matches its name and that the small button matches the one-button example.
+- **Unknown:** the example's press colour uses 12% from Material Web. The newer Compose files say 10%. We have not yet chosen which to follow.
+- **Left as it is:** the example and the panel do not use the crate yet. Rustline refuses named values, so moving to tokens waits for the design token question under "Still open".
+- **Left as it is:** no component gets a Material name or a parts list until its Google token file has been read. A first draft mapped all 60 from memory; we took that out, because an unchecked anatomy looks the same as a checked one.
+
 ### Show a press straight away
 
 The controls acted on release and showed nothing on press, which felt like a delay. Every button now has a hover colour and a darker press colour.

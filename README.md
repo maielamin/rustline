@@ -90,6 +90,7 @@ It uses [GPUI](https://gpui.rs/), the Rust UI kit made by the team behind the Ze
 | Folder | What is in it |
 |---|---|
 | [crates/rustline](crates/rustline) | The tool: a safe editor and the panel |
+| [crates/rustline-design](crates/rustline-design) | Design tokens that follow Material Design 3, with Google's names |
 | [examples](examples) | Small apps to try it on |
 
 | File | What it tells you |
