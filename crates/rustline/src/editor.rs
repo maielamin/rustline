@@ -180,6 +180,48 @@ impl Editor {
         !self.undo.is_empty()
     }
 
+    /// Whether this element's file, or its token's file, has been changed in this session.
+    pub fn has_changes(&mut self, place: &Place) -> bool {
+        self.files_of(place).iter().any(|file| self.undo.iter().any(|(path, _)| path == file))
+    }
+
+    /// Puts this element's file, and its token's file, back as they were when the app was built.
+    pub fn reset(&mut self, place: &Place) -> Result<(), Error> {
+        for file in self.files_of(place) {
+            let Some(first) = self.undo.iter().position(|(path, _)| *path == file) else {
+                continue;
+            };
+            let before = self.undo[first].1.clone();
+            self.check_unchanged(&file)?;
+            self.write(&file, before)?;
+            self.undo.retain(|(path, _)| *path != file);
+        }
+        Ok(())
+    }
+
+    /// The element's own file, then the file that defines the token it read when the app was
+    /// built, if it read one. The built source is the truth here: after "This one only" the
+    /// element reads a number, but the token's file may still carry an earlier change.
+    fn files_of(&mut self, place: &Place) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        let Ok(path) = self.root.join(&place.file).canonicalize() else { return files };
+        files.push(path.clone());
+        if self.check_unchanged(&path).is_err() {
+            return files;
+        }
+        let built = paddings(&self.sources[&path].built)
+            .into_iter()
+            .find(|p| (p.line, p.column) == (place.line, place.column))
+            .and_then(|p| p.value);
+        if let Some(Value::Token { path, .. }) = built
+            && let Ok((definition, _)) = self.resolve(&path)
+            && !files.contains(&definition.file)
+        {
+            files.push(definition.file);
+        }
+        files
+    }
+
     /// Puts the last changed file back exactly as it was.
     pub fn undo(&mut self) -> Result<(), Error> {
         let Some((path, before)) = self.undo.last().cloned() else {

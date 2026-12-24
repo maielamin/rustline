@@ -167,8 +167,8 @@ impl Gallery {
     }
 
     /// The playground: a small filled button that reacts to the mouse and the keyboard like a
-    /// real one. Everything comes from the tokens. Drag its side padding in the Rustline panel and
-    /// it asks whether the change is for this button or for every small button.
+    /// real one. Everything comes from the tokens. Drag its side padding in the Rustline panel,
+    /// press Save, and it asks whether the change is for this button or for every small button.
     fn playground(&self, cx: &mut Context<Self>) -> Div {
         let container = div()
             .id("playground")

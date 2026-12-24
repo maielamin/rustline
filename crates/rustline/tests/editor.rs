@@ -250,3 +250,20 @@ fn refuses_a_token_it_cannot_follow() {
     assert!(matches!(editor.side_padding(&button), Err(Error::ManyTokens(_))));
     assert_eq!(project.text(), short);
 }
+
+#[test]
+fn reset_returns_the_file_and_the_token_as_built() {
+    let project = token_project("reset");
+    let mut editor = project.editor();
+    let button = place("main.rs", 3, 5);
+    assert!(!editor.has_changes(&button));
+    editor.set_token(&button, 24).unwrap();
+    editor.detach(&button, 30).unwrap();
+    editor.set_side_padding(&button, 32).unwrap();
+    assert!(editor.has_changes(&button));
+    editor.reset(&button).unwrap();
+    assert_eq!(project.text(), TOKEN_APP);
+    assert_eq!(fs::read_to_string(project.0.join("app/tokens.rs")).unwrap(), TOKENS);
+    assert!(!editor.has_changes(&button));
+    assert!(!editor.can_undo());
+}

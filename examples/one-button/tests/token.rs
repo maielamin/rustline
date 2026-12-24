@@ -70,28 +70,9 @@ fn main() {
     let none = Modifiers::default();
     let button = point(px(240.), px(240.));
     let slider = |value: f32| point(px(513. + 415. * (value - 16.) / 32.), px(111.));
-    // The two choices sit where Less, More and Undo were, in the panel's row around y = 175.
-    // Their widths follow their labels, so find them from the picture. A row above the label
-    // text crosses only the buttons' borders, so each button is two runs of non-white pixels.
-    let choices = |cx: &mut VisualTestAppContext| -> Vec<f32> {
-        let image = picture(cx, "choices");
-        let scale = image.height() as f32 / 480.;
-        let y = (160. * scale) as u32;
-        let mut runs: Vec<(u32, u32)> = Vec::new();
-        // Start inside the panel, past its own border at x = 480.
-        for x in (484. * scale) as u32..image.width() {
-            let white = image.get_pixel(x, y).0[..3].iter().all(|&c| c >= 0xf4);
-            match runs.last_mut() {
-                Some(run) if !white && run.1 == x => run.1 = x + 1,
-                _ if !white => runs.push((x, x + 1)),
-                _ => {}
-            }
-        }
-        runs.chunks(2)
-            .filter(|pair| pair.len() == 2)
-            .map(|pair| (pair[0].0 + pair[1].1) as f32 / 2. / scale)
-            .collect()
-    };
+    // Save and Reset share the row under the slider, half each. When Save asks, the two
+    // answers take the same two places.
+    let (left, right) = (614., 826.);
     let drag = |cx: &mut VisualTestAppContext, from: f32, to: f32| {
         cx.simulate_mouse_down(window, slider(from), MouseButton::Left, none);
         cx.simulate_mouse_move(window, slider(to), MouseButton::Left, none);
@@ -110,39 +91,38 @@ fn main() {
     cx.simulate_mouse_move(window, point(px(40.), px(40.)), None, none);
     picture(&mut cx, "1-token-chosen");
 
-    // Letting go on a token saves nothing yet. It asks.
+    // Save on a token saves nothing yet. It asks.
     drag(&mut cx, 16., 24.);
+    assert_eq!(app(), original, "nothing is saved by letting go");
+    press(&mut cx, left, 175.);
+    let asked = picture(&mut cx, "2-asked");
     assert_eq!(app(), original, "nothing is saved until the person chooses");
     assert_eq!(defined(), TOKENS);
-    let found = choices(&mut cx);
-    assert_eq!(found.len(), 2, "two choices, This one only and All of them: {found:?}");
-    let (this_one, all) = (found[0], found[1]);
-    picture(&mut cx, "2-asked");
 
-    press(&mut cx, this_one, 175.);
+    press(&mut cx, left, 175.);
     picture(&mut cx, "3-this-one");
     assert_eq!(app(), detached(24), "This one only writes a number in the button's own line");
     assert_eq!(defined(), TOKENS, "and leaves the token alone");
 
-    // Undo puts the token back, and the next drag asks again.
-    press(&mut cx, 690., 175.);
-    assert_eq!(app(), original, "Undo returns the token");
+    // Reset puts the token back, and the next Save asks again.
+    press(&mut cx, right, 175.);
+    assert_eq!(app(), original, "Reset returns the token");
     drag(&mut cx, 16., 20.);
+    press(&mut cx, left, 175.);
+    let asked_again = picture(&mut cx, "asked-again");
     assert_eq!(app(), original);
-    let found = choices(&mut cx);
-    assert_eq!(found.len(), 2, "{found:?}");
-    press(&mut cx, found[1], 175.);
+    assert!(asked_again != asked, "the question shows the new value");
+    press(&mut cx, right, 175.);
     picture(&mut cx, "4-all");
     assert_eq!(defined(), shared(20), "All of them writes the number into the token's own line");
     assert_eq!(app(), original, "and leaves the button reading the token");
-    assert_ne!(all, 690., "the choices replaced Less, More and Undo");
 
-    press(&mut cx, 690., 175.);
-    assert_eq!(defined(), TOKENS, "Undo returns the token's old line");
+    press(&mut cx, right, 175.);
+    assert_eq!(defined(), TOKENS, "Reset returns the token's own line too");
     assert_eq!(app(), original);
 
     fs::remove_dir_all(&project).unwrap();
     println!(
-        "PASS: a token asks; This one only writes the line, All of them writes the token, Undo returns both"
+        "PASS: Save on a token asks; This one only writes the line, All of them writes the token, Reset returns both"
     );
 }

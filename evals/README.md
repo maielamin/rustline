@@ -12,7 +12,7 @@ Pass marks were written on 2026-12-24, before any app existed. Tests 1 to 6 have
 | 4 | Aim at a file outside the project, using `..` and a link | Refused every time, nothing written | Pass, 3 of 3 routes | `tests/editor.rs` |
 | 5 | Edit the file by hand, then nudge | Refused, with a clear message | Refusal passes. No person has judged the message | `tests/editor.rs` |
 | 6 | Drag, and watch the button | It moves within 100 ms | Partly tested: 3 ms on one Mac and 20 ms on GitHub's, in a hidden window. Not timed on a real screen | `tests/visual.rs` |
-| 7 | Nudge a padding that comes from a token | Nothing is saved until the person chooses. "This one only" changes that line alone. "All of them" changes the token's own line alone. Undo returns each | Pass, in a hidden window. No person has judged the two labels | `tests/editor.rs`, `tests/token.rs` |
+| 7 | Nudge a padding that comes from a token | Nothing is saved until the person chooses. "This one only" changes that line alone. "All of them" changes the token's own line alone. Reset returns each | Pass, in a hidden window. No person has judged the two labels | `tests/editor.rs`, `tests/token.rs` |
 
 Tests 1 to 5 must all pass before anyone else tries it.
 

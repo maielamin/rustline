@@ -58,10 +58,28 @@ fn main() {
         }
         image
     };
+    // The app's half of a picture, without the panel, whose words change as things are saved.
+    let app_side = |image: &image::RgbaImage| {
+        let half = image.width() / 2;
+        image::imageops::crop_imm(image, 0, 0, half, image.height()).to_image()
+    };
     let none = Modifiers::default();
     let button = point(px(240.), px(240.));
     // The slider runs from 16 to 48 px across the panel, which starts at x = 480.
     let slider = |value: f32| point(px(513. + 415. * (value - 16.) / 32.), px(111.));
+    // Save and Reset share the row under the slider, half each.
+    let (save, reset) = (614., 826.);
+    let press = |cx: &mut VisualTestAppContext, x: f32, y: f32| {
+        cx.simulate_click(window, point(px(x), px(y)), none);
+        draw(cx);
+    };
+    let drag = |cx: &mut VisualTestAppContext, from: f32, to: f32| {
+        cx.simulate_mouse_down(window, slider(from), MouseButton::Left, none);
+        cx.simulate_mouse_move(window, slider(to), MouseButton::Left, none);
+        draw(cx);
+        cx.simulate_mouse_up(window, slider(to), MouseButton::Left, none);
+        draw(cx);
+    };
 
     picture(&mut cx, "1-choose");
     cx.simulate_mouse_move(window, button, None, none);
@@ -84,48 +102,49 @@ fn main() {
     assert!(before != during, "the button should move during a drag");
 
     cx.simulate_mouse_up(window, slider(24.), MouseButton::Left, none);
-    picture(&mut cx, "4-saved");
-    assert_eq!(saved(), with(24), "letting go saves one number");
+    let unsaved = picture(&mut cx, "4-unsaved");
+    assert_eq!(saved(), original, "letting go saves nothing");
+    assert!(
+        app_side(&unsaved) != app_side(&before),
+        "the new size stays on screen, waiting for Save"
+    );
 
-    let press = |cx: &mut VisualTestAppContext, x: f32, y: f32| {
-        cx.simulate_click(window, point(px(x), px(y)), none);
-        draw(cx);
-    };
-    let (less, more, undo) = (544., 616., 690.);
-    press(&mut cx, more, 175.);
-    assert_eq!(saved(), with(25), "More adds one");
-    press(&mut cx, less, 175.);
-    press(&mut cx, less, 175.);
-    assert_eq!(saved(), with(23), "Less takes one away");
+    press(&mut cx, save, 175.);
+    picture(&mut cx, "5-saved");
+    assert_eq!(saved(), with(24), "Save writes one number");
 
     // Pressing must show at once, before letting go.
-    let at = point(px(more), px(175.));
+    let at = point(px(reset), px(175.));
     cx.simulate_mouse_move(window, at, None, none);
-    let resting = picture(&mut cx, "7-hover");
+    let resting = picture(&mut cx, "6-hover");
     cx.simulate_mouse_down(window, at, MouseButton::Left, none);
-    let pressed = picture(&mut cx, "8-pressed");
+    let pressed = picture(&mut cx, "7-pressed");
     assert!(resting != pressed, "a press should show before letting go");
     cx.simulate_mouse_up(window, at, MouseButton::Left, none);
-    press(&mut cx, undo, 175.);
-    assert_eq!(saved(), with(23));
+    draw(&mut cx);
+    assert_eq!(saved(), original, "Reset puts the file back");
 
     // Dragging far past the end stops at the smallest size allowed.
-    cx.simulate_mouse_down(window, slider(23.), MouseButton::Left, none);
-    cx.simulate_mouse_move(window, slider(-50.), MouseButton::Left, none);
-    cx.simulate_mouse_up(window, slider(-50.), MouseButton::Left, none);
-    picture(&mut cx, "9-smallest");
-    assert_eq!(saved(), original, "it stops at 16 px");
-    press(&mut cx, less, 175.);
-    assert_eq!(saved(), original, "Less is off at the smallest size");
-    press(&mut cx, undo, 175.);
-    assert_eq!(saved(), with(23));
-    for _ in 0..4 {
-        press(&mut cx, undo, 175.);
-    }
-    assert_eq!(saved(), original, "Undo returns to the start");
+    drag(&mut cx, 20., -50.);
+    picture(&mut cx, "8-smallest");
+    press(&mut cx, save, 175.);
+    assert_eq!(saved(), original, "it stops at 16 px, so there is nothing to save");
+
+    // Reset returns to the start, not one step.
+    drag(&mut cx, 16., 24.);
+    press(&mut cx, save, 175.);
+    assert_eq!(saved(), with(24));
+    drag(&mut cx, 24., 30.);
+    press(&mut cx, save, 175.);
+    assert_eq!(saved(), with(30), "a second Save writes the new number");
+    press(&mut cx, reset, 175.);
+    assert_eq!(saved(), original, "Reset returns to how it was built");
     cx.simulate_mouse_move(window, point(px(40.), px(40.)), None, none);
-    let undone = picture(&mut cx, "5-undone");
-    assert!(before == undone, "the button should return to its first size");
+    let reset_picture = picture(&mut cx, "9-reset");
+    assert!(
+        app_side(&before) == app_side(&reset_picture),
+        "the button should return to its first size"
+    );
 
     // The app's own button reacts to a press too.
     cx.simulate_mouse_move(window, button, None, none);
@@ -140,12 +159,10 @@ fn main() {
     cx.simulate_mouse_move(window, point(px(40.), px(40.)), None, none);
     draw(&mut cx);
     press(&mut cx, 40., 40.);
-    picture(&mut cx, "6-nothing");
+    picture(&mut cx, "12-nothing");
     assert_eq!(saved(), original);
 
     fs::remove_dir_all(&project).unwrap();
     assert!(slowest <= 100, "a drag step took {slowest} ms");
-    println!(
-        "PASS: choose, drag, save, Less, More, Undo, press and limits. Slowest drag step: {slowest} ms"
-    );
+    println!("PASS: choose, drag, Save, Reset, press and limits. Slowest drag step: {slowest} ms");
 }

@@ -13,6 +13,7 @@ rustline = { path = "../../crates/rustline" }
 [dev-dependencies]
 gpui = { version = "0.3", features = ["test-support"] }
 gpui_platform = { version = "0.3", features = ["test-support"] }
+image = "0.25"
 
 [[test]]
 name = "visual"
