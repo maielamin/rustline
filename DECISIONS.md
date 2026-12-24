@@ -95,7 +95,7 @@ Dragging only previews. One drag makes one save and one undo step.
 
 ### Score sessions with written rules
 
-Pass and fail are written down before the first session, with a version number. Two people mark each session, so the result does not depend on one opinion. Automated checks run each case 5 times and must pass every time, because a designer needs the edit to work every time.
+Pass and fail are written down before the first session, with a version number. A second person marks the first sessions, so the result does not rest on one opinion. Automated checks compare files exactly, because the edit is deterministic.
 
 ### Keep the research in the README
 
