@@ -138,6 +138,10 @@ A contributor agreement keeps the right to change the licence later. It is in [C
 
 Rustline edits a local file. It never commits, pushes or merges.
 
+### Help people and AI tools find Rustline
+
+Search engines and AI assistants mostly find a GitHub project through its description and topics. The repo now has the topics gpui, rust, zed, design-tools and design-to-code. A short llms.txt at the root gives AI tools a plain summary and links to the main docs. It has no keyword list, because that reads as search spam.
+
 ## Still open
 
 - **Design tokens:** real design systems keep a size in one named place, such as `SIDE_PADDING`. Rustline refuses those today, because changing one would change every button that uses it. This may be the most important thing to solve next. GPUI's own spacing methods, such as `.px_3()`, already form a scale, which may be a simpler place to start.
