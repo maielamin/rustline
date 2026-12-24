@@ -76,7 +76,9 @@ Rustline refuses side padding outside the limits an app sets. The example allows
 
 ### Review every component on screen, in alphabetical order
 
-Tests can prove a value matches Google's file. Only a person can say the component looks right. `examples/gallery` builds each component from its tokens in every state Material defines: enabled, hovered, focused, pressed and disabled. A test draws it in a hidden window and measures height, side padding, corner shape and state colours from the picture. COMPONENTS.md has a **Reviewed by** column that a designer fills in after looking, and the list is worked through in alphabetical order so the queue is obvious.
+Tests can prove a value matches Google's file. Only a person can say the component looks right. `examples/gallery` builds each component from its tokens in every state Material defines: enabled, hovered, focused, pressed and disabled, plus one live copy that reacts to the mouse and the keyboard, so a designer can feel the press and type a longer label to see how much copy fits. A test draws it in a hidden window and measures height, side padding, corner shape and state colours from the picture, then hovers, presses and types into the live one.
+
+- **Verified:** a Material 3 button really does change shape when pressed. Google's `ButtonSmallTokens` sets the pressed container shape to `CornerSmall`, 8 px, against fully round at rest, and Compose animates between them. COMPONENTS.md has a **Reviewed by** column that a designer fills in after looking, and the list is worked through in alphabetical order so the queue is obvious.
 
 - **Verified:** the filled button's disabled strengths, 10% for the container and 38% for the label, come from Google's `FilledButtonTokens`, version 41.1.19.
 - **Left as it is:** the gallery has no Rustline panel yet. Its sizes are named tokens, which the editor refuses, and what a drag should do to a token is still open below.

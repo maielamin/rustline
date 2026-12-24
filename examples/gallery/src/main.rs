@@ -10,7 +10,7 @@ fn main() {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
-            |_window, cx| cx.new(|_| Gallery),
+            |_window, cx| cx.new(Gallery::new),
         );
         cx.spawn(async move |_| window.await.expect("the window should open")).detach();
         cx.on_window_closed(|cx, _| {

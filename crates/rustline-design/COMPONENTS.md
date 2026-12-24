@@ -6,7 +6,7 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 
 | Component Gallery | Material 3 | Parts | Checked against | In the gallery | Reviewed by |
 | --- | --- | --- | --- | --- | --- |
-| Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled, five states | |
+| Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled, five fixed states and a live one you can press and type into | |
 
 ## Still to map
 
