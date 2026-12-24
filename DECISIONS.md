@@ -162,7 +162,7 @@ These come from the same author's earlier projects. Most are private, so there a
 GitHub ran the workflow twice for every change, once for the push and once for the description edit, and its Mac queue gives up on a job that waits fifteen minutes. Two Mac jobs per change doubled the wait and left cancelled runs that blocked the merge button. Now a new push cancels the run it replaces, and a description edit runs only the Ubuntu checks, because it changes no code.
 
 - **Verified:** the cancelled jobs had zero steps and were dropped after fifteen minutes in the queue, on pull request 7, 2026-12-24.
-- **Left as it is:** the Mac check stays required. A skipped job counts as passed, so a description edit does not block a merge.
+- **Corrected the same day:** skipping the Mac job on a description edit opened a hole. GitHub counts a skipped required check as passed, and the newest run wins, so editing a description while the real build was still running turned the merge button green. We saw it on pull request 9. The Mac check now lives in its own workflow, `app.yml`, which does not fire on a description edit, so an edit never creates an `app` check run at all. The required check keeps its name.
 
 ### Build on GitHub's Intel Macs
 
