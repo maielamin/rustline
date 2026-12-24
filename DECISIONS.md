@@ -51,6 +51,8 @@ We planned to build on [gpui-devtools](https://github.com/joris-gallot/gpui-devt
 
 [gpui-agentation](https://github.com/emmanuel-defreitas/gpui-agentation) hands the change to an AI agent. Rustline finds the exact number and replaces it, so the same drag always gives the same edit. The cost is that it refuses anything it does not recognise.
 
+- **Tested:** a test with comments and uneven spacing drags 8 to 24 and back to 8, and the file must match the original exactly.
+
 ### Follow Material Design 3, and hold to its limits
 
 The first button was made up. It now uses Google's values for a small button: 40 px tall, 16 px side padding, a 14 px label and fully round ends. The area you can press is 48 px tall.
