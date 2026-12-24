@@ -45,3 +45,28 @@ Show the diff and nothing else.
 | Engineer 1 | n/a | n/a | | | |
 
 Keep raw notes private. Publish only this table and a short summary, with no names.
+
+## Scoring the sessions
+
+Version 1. Change the version number whenever a rule below changes.
+
+### Pass or fail
+
+- **Pass:** the designer changed the spacing, and the code diff changed that one number and nothing else, within 2 minutes.
+- **Fail:** they gave up, asked for help, ran out of time, or the diff touched anything else.
+- **Edge cases:** if the app crashed, mark it Fail and note "crash". If the designer was happy but the diff was wrong, mark it Fail.
+
+### Find the failures first
+
+After each session, write down every moment the designer got stuck, in their words. After three sessions, group the notes into a few types of failure. Fix the biggest group first.
+
+### Two people mark each session
+
+Two people mark each session on their own, then compare. If they disagree on more than one session in five, the rules above are too vague. Rewrite them and raise the version.
+
+## Automated checks
+
+- **Check the end result.** A test passes when the final source file is right. How the tool got there is not graded.
+- **Every time, not once.** Run each drag-to-code case 5 times. It passes only if all 5 pass.
+- **Cheapest first.** Compare the file with the expected file before anything slower.
+- **One gate per check.** Each check in `./scripts/verify.sh` passes or fails on its own, so a broken write-back cannot merge.
