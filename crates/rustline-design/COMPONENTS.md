@@ -1,10 +1,12 @@
 # Components
 
-Each row maps a component from the [Component Gallery](https://component.gallery/components/) to Material Design 3's name and the parts in Material's anatomy. A row is added only after Google's Jetpack Compose token file for that component has been read, its parts confirmed, its values copied into `src/component.rs` with a comment per constant, and a test added. Token names use those parts, as in `button_small::CONTAINER_HEIGHT`.
+Each row maps a component from the [Component Gallery](https://component.gallery/components/) to Material Design 3's name and the parts in Material's anatomy. A row is added only after Google's Jetpack Compose token file for that component has been read, its parts confirmed, its values copied into `src/component.rs` with a comment per constant, a test added, and the component built in `examples/gallery` in every state Material defines, where a test measures it from the picture. Token names use those parts, as in `button_small::CONTAINER_HEIGHT`.
 
-| Component Gallery | Material 3 | Parts | Status |
-| --- | --- | --- | --- |
-| Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | Done (small), checked against `ButtonSmallTokens` version 41.1.19 |
+**Reviewed by** is filled in by a designer who has looked at the component on screen, with the date. Until then the row is not done, whatever the tests say. We work through the list below in alphabetical order.
+
+| Component Gallery | Material 3 | Parts | Checked against | In the gallery | Reviewed by |
+| --- | --- | --- | --- | --- | --- |
+| Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled, five states | |
 
 ## Still to map
 

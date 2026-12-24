@@ -19,6 +19,8 @@ cargo run -p one-button
 3. Let go. The number is saved in `examples/one-button/src/lib.rs`.
 4. Run `git diff` to see the one line that changed.
 
+`cargo run -p gallery` shows every component Rustline has tokens for, in every state, for review.
+
 **Undo** puts the file back. The new size shows while the button is chosen. If you choose something else, the old size comes back until you run the app again.
 
 ## The problem
@@ -91,7 +93,8 @@ It uses [GPUI](https://gpui.rs/), the Rust UI kit made by the team behind the Ze
 |---|---|
 | [crates/rustline](crates/rustline) | The tool: a safe editor and the panel |
 | [crates/rustline-design](crates/rustline-design) | Design tokens that follow Material Design 3, with Google's names |
-| [examples](examples) | Small apps to try it on |
+| [examples/gallery](examples/gallery) | Every component built from those tokens, in every state, for review |
+| [examples/one-button](examples/one-button) | The small app to try the tool on |
 
 | File | What it tells you |
 |---|---|

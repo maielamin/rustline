@@ -22,7 +22,9 @@ We add to this as the project moves.
 
 10. **We checked the neighbours again.** Two GPUI tools are moving towards editing, and Swift Live Edit already does much of what we planned. The edge has to be the designer's experience.
 
-**Next:** show it to one designer and one engineer.
+11. **We check components one at a time, with a designer's eyes.** A gallery app shows each component in every Material state, a test measures it from the picture, and a designer reviews it on screen before its row counts. Alphabetical order, so the list is easy to follow.
+
+**Next:** work down the component list, and show the tool to one designer and one engineer.
 
 ## 2026-12-24
 
@@ -71,6 +73,15 @@ Rustline refuses side padding outside the limits an app sets. The example allows
 - **Unknown:** the example's press colour uses 12% from Material Web. The newer Compose files say 10%. We have not yet chosen which to follow.
 - **Left as it is:** the example and the panel do not use the crate yet. Rustline refuses named values, so moving to tokens waits for the design token question under "Still open".
 - **Left as it is:** no component gets a Material name or a parts list until its Google token file has been read. A first draft mapped all 60 from memory; we took that out, because an unchecked anatomy looks the same as a checked one.
+
+### Review every component on screen, in alphabetical order
+
+Tests can prove a value matches Google's file. Only a person can say the component looks right. `examples/gallery` builds each component from its tokens in every state Material defines: enabled, hovered, focused, pressed and disabled. A test draws it in a hidden window and measures height, side padding, corner shape and state colours from the picture. COMPONENTS.md has a **Reviewed by** column that a designer fills in after looking, and the list is worked through in alphabetical order so the queue is obvious.
+
+- **Verified:** the filled button's disabled strengths, 10% for the container and 38% for the label, come from Google's `FilledButtonTokens`, version 41.1.19.
+- **Left as it is:** the gallery has no Rustline panel yet. Its sizes are named tokens, which the editor refuses, and what a drag should do to a token is still open below.
+- **Left as it is:** the focused state shows only Material's 10% state layer. Material also draws a focus ring, whose tokens are not in the crate yet.
+- **Left as it is:** letter spacing. The type scale carries it, and GPUI has no simple way to set it, so the label is drawn without it.
 
 ### Show a press straight away
 
