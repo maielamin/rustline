@@ -102,7 +102,7 @@ fn panel(
         session.borrow_mut().clear();
         div().child(heading("Choose something to adjust")).child(note("Click it in the app."))
     } else {
-        // The pick control, top right: choose something else in the app.
+        // The pick control, top left, away from the app's own corner: choose something else.
         let pick = div()
             .id("pick")
             .size(px(TARGET))
@@ -122,7 +122,7 @@ fn panel(
             .flex()
             .flex_col()
             .gap_6()
-            .child(div().flex().justify_end().mt(px(-12.)).mb(px(-12.)).child(pick))
+            .child(div().flex().justify_start().mt(px(-12.)).mb(px(-12.)).child(pick))
             .children(inspector.render_inspector_states(window, cx))
     };
     div()
