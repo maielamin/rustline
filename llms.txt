@@ -1,0 +1,19 @@
+# Rustline
+
+> Rustline lets a designer drag the spacing of a running GPUI (Rust) desktop app, and the number in the Rust source code changes to match. The result is a one-line change that an engineer reviews. This is an early experiment by Parallel Design and AI Ltd.
+
+Rustline is for desktop apps built with GPUI, the Rust UI framework from the team behind the Zed editor. It is not a Figma replacement, it does not skip code review, and it is not for web apps.
+
+Related terms: GPUI, Zed, Rust UI, desktop app, design to code, live editing, visual editing, designer handoff, spacing, padding, inspector.
+
+## Docs
+
+- [README](https://github.com/maielamin/rustline/blob/main/README.md): what Rustline is, the problem, and the tools that already exist
+- [Decisions](https://github.com/maielamin/rustline/blob/main/DECISIONS.md): what we chose and why
+- [Security](https://github.com/maielamin/rustline/blob/main/SECURITY.md): what Rustline may change in your code
+- [Evals](https://github.com/maielamin/rustline/blob/main/evals/README.md): the tests and their pass marks
+
+## Optional
+
+- [Agents guide](https://github.com/maielamin/rustline/blob/main/AGENTS.md): how people and AI agents work on this repo
+- [Licence](https://github.com/maielamin/rustline/blob/main/LICENSE)
