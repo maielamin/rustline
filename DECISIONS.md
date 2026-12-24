@@ -135,6 +135,14 @@ A designer does not only change side padding. Figma gives each property its own 
 - **Hypothesis:** saving to the code is a feature others will add. Making it feel right for designers is the part worth owning.
 - **Verified:** [gpui-devtools](https://github.com/joris-gallot/gpui-devtools) lists live editing on its roadmap. [Swift Live Edit](https://github.com/danarocha-br/swift-live-edit) already suggests design tokens and shows where a value comes from. Those features are the bar, not the edge.
 
+### Look for the need where designers talk
+
+The hypothesis says designers want to adjust the real app themselves, and the research so far found engineers, not designers. On the designer's ask we searched for people describing the pain in their own words before building more. Reddit was the target and could not be reached from the tools we had, so the README's "What people say about the pain" carries Hacker News, Figma forum and tool documentation instead, each labelled read or snippet. The honest result is that the need is still open: spacing mismatches cause real back and forth, lost inspector tweaks are a known pain, and nobody we found asks to nudge the running app. We build the next rows anyway, because the first two sessions in evals/SESSIONS.md are the real test, and the gallery needs more than padding before a designer can try it properly.
+
+- **Verified:** the nine sources in the README, 2026-12-24.
+- **Unknown:** what designers say on Reddit. It needs a person's browser.
+- **Left as it is:** no claim in the README or in the story rests on the Reddit gap. The "no designers asking" line stays.
+
 ### Test the need as well as the tool
 
 - **Unknown:** whether designers feel this problem in Rust apps. Our searches found engineers complaining about slow changes, and no designers. Reddit could not be searched.
