@@ -267,3 +267,79 @@ fn reset_returns_the_file_and_the_token_as_built() {
     assert!(!editor.has_changes(&button));
     assert!(!editor.can_undo());
 }
+
+use rustline::Property;
+
+const ROWS: &str = concat!(
+    "mod tokens;\n",
+    "fn view() {\n",
+    "    div()\n",
+    "        .h(px(tokens::button_small::CONTAINER_HEIGHT))\n",
+    "        .px(px(16.))\n",
+    "        .gap(px(8.))\n",
+    "        .rounded(px(12.))\n",
+    "        .child(div().rounded_full().px(px(4.)).px(px(5.)));\n",
+    "}\n",
+);
+const ROW_TOKENS: &str = "pub mod button_small {\n    pub const CONTAINER_HEIGHT: f32 = 40.;\n}\n";
+
+fn rows_project(name: &str) -> Project {
+    let project = Project::new(name, ROWS);
+    fs::write(project.0.join("app/tokens.rs"), ROW_TOKENS).unwrap();
+    project
+}
+
+#[test]
+fn lists_the_properties_an_element_has_in_reading_order() {
+    let project = rows_project("rows");
+    let mut editor = project.editor();
+    let outer = place("main.rs", 3, 5);
+    assert_eq!(
+        editor.properties(&outer).unwrap(),
+        vec![Property::SidePadding, Property::Height, Property::Gap, Property::CornerRadius]
+    );
+    assert_eq!(editor.value(&outer, Property::Height).unwrap(), 40.);
+    assert_eq!(editor.value(&outer, Property::Gap).unwrap(), 8.);
+    assert_eq!(editor.value(&outer, Property::CornerRadius).unwrap(), 12.);
+    let token = editor.token_of(&outer, Property::Height).unwrap().unwrap();
+    assert_eq!(token.name, "tokens::button_small::CONTAINER_HEIGHT");
+    // The inner div is fully round, so it has no radius to change, and its padding is set twice.
+    let inner = place("main.rs", 8, 16);
+    assert_eq!(editor.properties(&inner).unwrap(), vec![]);
+    assert!(matches!(editor.value(&inner, Property::SidePadding), Err(Error::NoPadding)));
+    assert!(matches!(editor.value(&inner, Property::CornerRadius), Err(Error::NoPadding)));
+}
+
+#[test]
+fn changes_each_property_on_its_own_line_within_its_own_limits() {
+    let project = rows_project("each");
+    let mut editor = project.editor();
+    let outer = place("main.rs", 3, 5);
+    editor.set(&outer, Property::Gap, 12).unwrap();
+    editor.set(&outer, Property::CornerRadius, 8).unwrap();
+    assert_eq!(
+        project.text(),
+        ROWS.replace(".gap(px(8.))", ".gap(px(12.))")
+            .replace(".rounded(px(12.))", ".rounded(px(8.))")
+    );
+    // Height comes from a token: Save must ask, and the defaults hold until an app sets limits.
+    assert!(matches!(editor.set(&outer, Property::Height, 44), Err(Error::Token(_))));
+    assert!(matches!(
+        editor.set_token_of(&outer, Property::Height, 60),
+        Err(Error::OutsideLimits(_))
+    ));
+    assert_eq!(editor.limits_of(Property::Height), 32..=56);
+    editor.set_token_of(&outer, Property::Height, 44).unwrap();
+    assert_eq!(
+        fs::read_to_string(project.0.join("app/tokens.rs")).unwrap(),
+        ROW_TOKENS.replace("40.", "44.")
+    );
+    let mut strict = Editor::new(project.0.join("app"), SystemTime::now(), 16..=48)
+        .unwrap()
+        .with_limits(Property::Gap, 4..=8);
+    assert!(matches!(strict.set(&outer, Property::Gap, 12), Err(Error::OutsideLimits(_))));
+    assert!(matches!(strict.set(&outer, Property::CornerRadius, 29), Err(Error::OutsideLimits(_))));
+    editor.reset(&outer).unwrap();
+    assert_eq!(project.text(), ROWS);
+    assert_eq!(fs::read_to_string(project.0.join("app/tokens.rs")).unwrap(), ROW_TOKENS);
+}

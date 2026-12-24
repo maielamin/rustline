@@ -22,14 +22,17 @@ fn main() {
         "//! Spacing tokens.\n",
         "pub const SPACE_200: f32 = 16.;\n",
         "pub mod button_small {\n",
+        "    pub const CONTAINER_HEIGHT: f32 = 40.;\n",
         "    pub const LEADING_SPACE: f32 = super::SPACE_200;\n",
         "}\n",
     );
     let project = std::env::temp_dir().join(format!("rustline-token-{}", std::process::id()));
     let copy = project.join(FILE);
     let tokens = project.join("examples/one-button/src/tokens.rs");
+    // Two rows: side padding and height, both from tokens.
     let original = include_str!("../src/lib.rs")
-        .replace(".px(px(16.))", ".px(px(crate::tokens::button_small::LEADING_SPACE))");
+        .replace(".px(px(16.))", ".px(px(crate::tokens::button_small::LEADING_SPACE))")
+        .replace(".h(px(m3::HEIGHT))", ".h(px(crate::tokens::button_small::CONTAINER_HEIGHT))");
     fs::create_dir_all(copy.parent().unwrap()).unwrap();
     fs::write(&copy, &original).unwrap();
     fs::write(&tokens, TOKENS).unwrap();
@@ -39,6 +42,9 @@ fn main() {
         original.replace("px(crate::tokens::button_small::LEADING_SPACE)", &format!("px({n}.)"))
     };
     let shared = |n: u16| TOKENS.replace("= super::SPACE_200;", &format!("= {n}.;"));
+    let taller = |n: u16| {
+        TOKENS.replace("CONTAINER_HEIGHT: f32 = 40.", &format!("CONTAINER_HEIGHT: f32 = {n}."))
+    };
 
     let mut cx = VisualTestAppContext::new(gpui_platform::current_platform(false));
     let editor = rustline::Editor::new(&project, SystemTime::now(), 16..=48).unwrap();
@@ -70,7 +76,11 @@ fn main() {
     let none = Modifiers::default();
     let button = point(px(240.), px(240.));
     let slider = |value: f32| point(px(513. + 415. * (value - 16.) / 32.), px(111.));
-    // Save and Reset share the row under the slider, half each. When Save asks, the two
+    // The height row sits under the padding row, and its slider runs from 32 to 56 px.
+    const HEIGHT_Y: f32 = 219.;
+    const BUTTONS_Y: f32 = 283.;
+    let height = |value: f32| point(px(513. + 415. * (value - 32.) / 24.), px(HEIGHT_Y));
+    // Save and Reset share the row under the sliders, half each. When Save asks, the two
     // answers take the same two places.
     let (left, right) = (614., 826.);
     let drag = |cx: &mut VisualTestAppContext, from: f32, to: f32| {
@@ -94,35 +104,56 @@ fn main() {
     // Save on a token saves nothing yet. It asks.
     drag(&mut cx, 16., 24.);
     assert_eq!(app(), original, "nothing is saved by letting go");
-    press(&mut cx, left, 175.);
+    press(&mut cx, left, BUTTONS_Y);
     let asked = picture(&mut cx, "2-asked");
     assert_eq!(app(), original, "nothing is saved until the person chooses");
     assert_eq!(defined(), TOKENS);
 
-    press(&mut cx, left, 175.);
+    press(&mut cx, left, BUTTONS_Y);
     picture(&mut cx, "3-this-one");
     assert_eq!(app(), detached(24), "This one only writes a number in the button's own line");
     assert_eq!(defined(), TOKENS, "and leaves the token alone");
 
     // Reset puts the token back, and the next Save asks again.
-    press(&mut cx, right, 175.);
+    press(&mut cx, right, BUTTONS_Y);
     assert_eq!(app(), original, "Reset returns the token");
     drag(&mut cx, 16., 20.);
-    press(&mut cx, left, 175.);
+    press(&mut cx, left, BUTTONS_Y);
     let asked_again = picture(&mut cx, "asked-again");
     assert_eq!(app(), original);
     assert!(asked_again != asked, "the question shows the new value");
-    press(&mut cx, right, 175.);
+    press(&mut cx, right, BUTTONS_Y);
     picture(&mut cx, "4-all");
     assert_eq!(defined(), shared(20), "All of them writes the number into the token's own line");
     assert_eq!(app(), original, "and leaves the button reading the token");
 
-    press(&mut cx, right, 175.);
+    press(&mut cx, right, BUTTONS_Y);
     assert_eq!(defined(), TOKENS, "Reset returns the token's own line too");
     assert_eq!(app(), original);
 
+    // A second row: height. Both rows unsaved, Save asks about each in turn.
+    cx.simulate_mouse_down(window, height(40.), MouseButton::Left, none);
+    cx.simulate_mouse_move(window, height(48.), MouseButton::Left, none);
+    draw(&mut cx);
+    cx.simulate_mouse_up(window, height(48.), MouseButton::Left, none);
+    draw(&mut cx);
+    drag(&mut cx, 16., 20.);
+    picture(&mut cx, "5-two-rows-unsaved");
+    assert_eq!(defined(), TOKENS, "nothing is saved by letting go of either slider");
+    press(&mut cx, left, BUTTONS_Y);
+    picture(&mut cx, "6-asks-padding-first");
+    press(&mut cx, left, BUTTONS_Y);
+    assert_eq!(app(), detached(20), "padding first, this one only");
+    picture(&mut cx, "7-asks-height-next");
+    press(&mut cx, right, BUTTONS_Y);
+    picture(&mut cx, "8-height-for-all");
+    assert_eq!(defined(), taller(48), "then height, for all of them");
+    press(&mut cx, right, BUTTONS_Y);
+    assert_eq!(app(), original, "Reset returns both files");
+    assert_eq!(defined(), TOKENS);
+
     fs::remove_dir_all(&project).unwrap();
     println!(
-        "PASS: Save on a token asks; This one only writes the line, All of them writes the token, Reset returns both"
+        "PASS: Save on a token asks; This one only writes the line, All of them writes the token, Reset returns both; two rows ask in turn"
     );
 }

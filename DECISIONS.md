@@ -111,7 +111,17 @@ Changed the same day, on the designer's review. Letting go saved silently, and L
 
 - **Verified:** `examples/one-button/tests/visual.rs` checks that letting go writes nothing, Save writes one number, a second Save writes the next, and Reset returns the file byte for byte. `tests/editor.rs` checks Reset returns both files after a detach and a token change.
 - **Left as it is:** the editor keeps `undo`, one step at a time, for pass mark 3 and for a later keyboard shortcut. The panel does not show it.
-- **Left as it is:** only side padding has a row. A designer will want more than padding; that is the next entry under "Still open".
+- **Changed later that day:** more than padding. See the next entry.
+
+### A row per property, as in Figma's panel
+
+A designer does not only change side padding. Figma gives each property its own field: padding, gap, corner radius, size. The panel now shows one row per property the element actually writes with a number: `.px(px(…))` is side padding, `.h(px(…))` height, `.gap(px(…))` gap and `.rounded(px(…))` corner radius, in that order. Each row has its own slider and its own limits. One Save writes every row let go of, asking at each token in turn; one Reset puts every file back. The gallery's playground gains a Height row at once, because it already reads `CONTAINER_HEIGHT`.
+
+- **Verified:** `tests/editor.rs` lists an element's properties in reading order, changes each on its own line within its own limits, and leaves out a fully round element's radius and a property set twice. `examples/one-button/tests/token.rs` drives two rows: Save asks about padding first, then height.
+- **Left as it is:** a Material button has no vertical padding token; its height is the token. So the second row is height, not vertical padding.
+- **Left as it is:** the limits for height, gap and corner radius are defaults from Material's scales, 32 to 56, 0 to 24 and 0 to 28 px, until an app sets its own with `with_limits`. Hypothesis.
+- **Left as it is:** a token read through a module alias, as the one-button app reads `m3::HEIGHT`, cannot be followed, so that row does not appear. The alias is the app's choice; the fix is to read the token by its module's name.
+- **Left as it is:** a fully round element, `.rounded_full()`, shows no corner row. There is no number to change, and turning round into a radius is a different edit.
 
 ### Left for later
 
@@ -202,5 +212,5 @@ Search engines and AI assistants mostly find a GitHub project through its descri
 ## Still open
 
 - **Design tokens, the rest of it:** a size kept in one named place can now be changed for one element or for all of them, when the name is a plain `const` inside the project. Still refused: a token that is a sum or a call, a token from a published crate outside the project, and GPUI's own spacing methods such as `.px_3()`, which already form a scale and may deserve the same two choices.
-- **More than padding:** a designer does not only change side padding. Figma's panel offers padding on each side, gap, corner radius, size and position, each with its own field. The next step is a row per property the element actually has in its chain, such as `.py`, `.gap`, `.rounded` and `.w`, with the same Save, Reset and token question.
+- **More than four properties:** height, gap and corner radius joined side padding. Figma also offers padding per side, width, position, colour, type and shadow. Each is a line in one list in the editor, once someone wants it; colour and type are not single numbers and need their own design.
 - **How well this works in a real app:** GPUI points to the exact line and column that made an element, and that was enough here. Bigger apps often build buttons from shared parts, where one number changes many buttons. That is unknown.
