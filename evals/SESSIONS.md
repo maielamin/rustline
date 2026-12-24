@@ -66,10 +66,9 @@ A second person marks the first two sessions on their own, then you compare. If 
 
 ## Automated checks
 
-The edit is ordinary code, not AI, so the same input always gives the same output. One run per case is enough.
+The edit is ordinary code, not AI, so the same input always gives the same output. One run per case is enough. These are Part 1 of [the evals](README.md). The sessions are Part 2 and do not repeat them.
 
-- **Golden files.** Each case has a source file before and the expected file after. The test compares them exactly.
-- **Only the number changes.** The diff touches one literal on one line. Formatting and comments stay as they were.
-- **Refuse when unsure.** If the value is computed, or comes from a variable or a macro, Rustline makes no edit and says why. This case has its own test.
-- **Round trip.** Dragging back to the original value gives back the original file.
-- **Run in CI.** These run in `./scripts/verify.sh` once the app in PR #1 is merged.
+- **Only the number changes.** `check_edit.py` passes only if one number on one line changed and every other byte is the same, so formatting and comments stay as they were.
+- **Refuse when unsure.** A named value, a sum, a different unit or a second padding call gets no edit and a plain message. Each case has its own test.
+- **Round trip.** Ten changes and ten undos give back the original file, byte for byte.
+- **Run in CI.** They run in `./scripts/verify.sh` on every pull request once the one-button app is merged.
