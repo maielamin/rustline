@@ -4,11 +4,11 @@ Rustline will change source code on someone's computer, so its limits come first
 
 ## Rules for the tool
 
-These are requirements. The tool is not built yet, so none of them is enforced today.
+Rules 1 to 4 and rule 6 are built in. Tests cover rules 1 to 4. For rules 5 and 7, the tool has no code that uses a network or runs Git.
 
 1. **Stay inside the project.** Resolve the real path first, then refuse anything outside the folder the person opened. This includes `..` and links that point elsewhere.
-2. **Change one value.** Replace a number with a number. Never write free text into code.
-3. **Refuse if unsure.** If the file changed since the app was built, or the number is not where we expect, stop and say so.
+2. **Change one value.** Replace a number with a number, inside the limits the app sets. Never write free text into code.
+3. **Refuse if unsure.** If the file changed since the app was built, or the number is not a plain `.px(px(8.))`, stop and say so.
 4. **Always allow undo.** Undo puts the file back exactly as it was.
 5. **Stay on this computer.** No accounts, tracking or network calls. Any local connection accepts this computer only and needs a one time token.
 6. **Development only.** The editing code is left out of release builds.

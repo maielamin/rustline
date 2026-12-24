@@ -16,7 +16,13 @@ We add to this as the project moves.
 6. **We tried to prove the idea wrong.** We found close neighbours, but nothing that does this for GPUI apps. We also found no designers asking for it, so that is the biggest open question.
 7. **We made it small.** One app, one button, one spacing value, with the pass marks written first.
 
-**Next:** build the button.
+8. **The button works.** Click it, drag, let go, and one number changes in the code. We found a closer neighbour on the way: a tool that passes the same kind of change to an AI agent.
+
+9. **The first try found two faults.** The button felt slow and could be squashed to nothing. A tool for fine details has to get its own details right, so we fixed both first. On the second try it worked well.
+
+10. **We checked the neighbours again.** Two GPUI tools are moving towards editing, and Swift Live Edit already does much of what we planned. The edge has to be the designer's experience.
+
+**Next:** show it to one designer and one engineer.
 
 ## 2026-12-24
 
@@ -37,10 +43,44 @@ The first plan was React inside Tauri. Tauri shows a web page, and web tools for
 - **Verified:** [a tracker of apps leaving Electron](https://areweoverelectronyet.com/) lists Unity Hub 4 as Rust and GPUI, and Discord as testing a move to it.
 - **Verified:** the same tracker still counts 161 of 197 apps on Electron. This is early.
 
+### Build on GPUI's own hooks, not on gpui-devtools
+
+We planned to build on [gpui-devtools](https://github.com/joris-gallot/gpui-devtools), which already lets people pick something and try new styles. Its panel is made for developers and its editing parts are private. GPUI offers the same picking and panel hooks to everyone, so we used those. gpui-devtools showed us how they fit together. We did not copy its code.
+
+### Change the number directly, with no AI
+
+[gpui-agentation](https://github.com/emmanuel-defreitas/gpui-agentation) hands the change to an AI agent. Rustline finds the exact number and replaces it, so the same drag always gives the same edit. The cost is that it refuses anything it does not recognise.
+
+- **Tested:** a test with comments and uneven spacing drags 8 to 24 and back to 8, and the file must match the original exactly.
+
+### Follow Material Design 3, and hold to its limits
+
+The first button was made up. It now uses Google's values for a small button: 40 px tall, 16 px side padding, a 14 px label and fully round ends. The area you can press is 48 px tall.
+
+Rustline refuses side padding outside the limits an app sets. The example allows 16 to 48 px. 16 is Material's value for this size. 48 is our own choice.
+
+- **Verified:** the sizes come from Google's code for [small buttons](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonSmallTokens.kt), and the hover and press strengths from [Material Web](https://github.com/material-components/material-web/blob/main/tokens/versions/v0_192/_md-sys-state.scss).
+- **Left as it is:** the colours are our own, not a Material theme.
+
+### Show a press straight away
+
+The controls acted on release and showed nothing on press, which felt like a delay. Every button now has a hover colour and a darker press colour.
+
+### Save when the person lets go
+
+Dragging only previews. One drag makes one save and one undo step.
+
+### Left for later
+
+- **Keyboard and screen reader use.** The panel needs a mouse today. This gets its own pass.
+- **Keeping the new size on screen.** The saved size disappears from the app when something else is chosen, until the app is run again.
+- **Other styles.** Only side padding written as `.px(px(8.))` works.
+
 ### Build it even though Zed could
 
 - **Verified:** Zed's own [inspector](https://github.com/zed-industries/zed/blob/main/crates/inspector_ui/README.md) can change a style in a running app. Its README lists saving that change to the source as a future idea.
 - **Hypothesis:** saving to the code is a feature others will add. Making it feel right for designers is the part worth owning.
+- **Verified:** [gpui-devtools](https://github.com/joris-gallot/gpui-devtools) lists live editing on its roadmap. [Swift Live Edit](https://github.com/danarocha-br/swift-live-edit) already suggests design tokens and shows where a value comes from. Those features are the bar, not the edge.
 
 ### Test the need as well as the tool
 
@@ -89,4 +129,5 @@ Rustline edits a local file. It never commits, pushes or merges.
 
 ## Still open
 
-- **How to find the right number:** GPUI can point to the code that made an element. Whether that is exact enough to edit safely is unknown.
+- **Design tokens:** real design systems keep a size in one named place, such as `SIDE_PADDING`. Rustline refuses those today, because changing one would change every button that uses it. This may be the most important thing to solve next. GPUI's own spacing methods, such as `.px_3()`, already form a scale, which may be a simpler place to start.
+- **How well this works in a real app:** GPUI points to the exact line and column that made an element, and that was enough here. Bigger apps often build buttons from shared parts, where one number changes many buttons. That is unknown.

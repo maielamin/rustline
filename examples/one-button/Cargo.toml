@@ -1,0 +1,19 @@
+[package]
+name = "one-button"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["font-kit", "runtime_shaders"] }
+rustline = { path = "../../crates/rustline" }
+
+[dev-dependencies]
+gpui = { version = "0.3", features = ["test-support"] }
+gpui_platform = { version = "0.3", features = ["test-support"] }
+
+[[test]]
+name = "visual"
+harness = false
