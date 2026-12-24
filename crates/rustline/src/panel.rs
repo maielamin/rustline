@@ -1,4 +1,8 @@
 //! The panel beside the app. Built on GPUI's own inspector.
+//!
+//! One row per property the chosen element lets you change, with a slider that previews as you
+//! drag. **Save** writes it. **Reset** puts the file back as it was when the app was built. If the
+//! value comes from a shared token, Save asks whether the change is for this one or all of them.
 
 use std::{cell::RefCell, ops::RangeInclusive, path::Path, rc::Rc};
 
@@ -8,9 +12,12 @@ use gpui::{
     px, relative, rgb,
 };
 
-use crate::{Editor, Place};
+use crate::{Editor, Place, Token};
 
 const INK: u32 = 0x1d1d1f;
+const INK_HOVER: u32 = 0x3a3a3e;
+const INK_PRESSED: u32 = 0x55555a;
+const ON_INK: u32 = 0xffffff;
 const QUIET: u32 = 0x5f5f66;
 const LINE: u32 = 0xd8d8dd;
 const SURFACE: u32 = 0xffffff;
@@ -23,16 +30,35 @@ const BUTTON: f32 = 40.;
 
 struct Session {
     editor: Editor,
-    /// The value being dragged, before it is saved.
+    /// The value under the mouse during a drag.
     dragging: Option<u16>,
+    /// A value let go of, shown in the app, not saved yet.
+    unsaved: Option<u16>,
+    /// Save was pressed on a token: waiting to hear whether it is for this one or all of them.
+    asking: bool,
     message: Option<String>,
+}
+
+impl Session {
+    fn clear(&mut self) {
+        self.dragging = None;
+        self.unsaved = None;
+        self.asking = false;
+        self.message = None;
+    }
 }
 
 type Shared = Rc<RefCell<Session>>;
 
 /// Adds Rustline to an app. `editor` decides which files it may change.
 pub fn init(editor: Editor, cx: &mut App) {
-    let session = Rc::new(RefCell::new(Session { editor, dragging: None, message: None }));
+    let session = Rc::new(RefCell::new(Session {
+        editor,
+        dragging: None,
+        unsaved: None,
+        asking: false,
+        message: None,
+    }));
     let controls = session.clone();
     cx.register_inspector_element(move |_, _| {
         let session = controls.clone();
@@ -50,6 +76,16 @@ pub fn show(window: &mut Window, cx: &mut App) {
     window.toggle_inspector(cx);
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// The one thing to do next: filled.
+    Primary,
+    /// A safe alternative: outlined.
+    Secondary,
+    /// A way out: plain text.
+    Tertiary,
+}
+
 fn panel(
     inspector: &mut Inspector,
     session: &Shared,
@@ -58,7 +94,7 @@ fn panel(
 ) -> AnyElement {
     let choosing = inspector.is_picking();
     let body = if choosing {
-        session.borrow_mut().message = None;
+        session.borrow_mut().clear();
         div().child(heading("Choose something to adjust")).child(note("Click it in the app."))
     } else {
         div()
@@ -66,7 +102,7 @@ fn panel(
             .flex_col()
             .gap_6()
             .children(inspector.render_inspector_states(window, cx))
-            .child(button("choose", "Choose something else", true).on_click(cx.listener(
+            .child(button("choose", "Choose another", Kind::Tertiary, true).on_click(cx.listener(
                 |inspector, _, window, _| {
                     inspector.start_picking();
                     window.refresh();
@@ -98,51 +134,63 @@ fn element_controls(
         line: location.line() as usize,
         column: location.column() as usize,
     };
-    let (saved, dragging, can_undo, message) = {
+    let (saved, token, dragging, unsaved, asking, changed, message) = {
         let mut session = session.borrow_mut();
         let saved = session.editor.side_padding(&place);
-        (saved, session.dragging, session.editor.can_undo(), session.message.clone())
+        let token = session.editor.token(&place);
+        let changed = session.editor.has_changes(&place);
+        let Session { dragging, unsaved, asking, message, .. } = &*session;
+        (saved, token, *dragging, *unsaved, *asking, changed, message.clone())
     };
-    let saved = match saved {
-        Ok(saved) => saved,
-        Err(why) => return div().child(heading("Nothing to adjust")).child(note(why.to_string())),
+    let (saved, token) = match (saved, token) {
+        (Ok(saved), Ok(token)) => (saved, token),
+        (Err(why), _) | (_, Err(why)) => {
+            return div().child(heading("Nothing to adjust")).child(note(why.to_string()));
+        }
     };
-    let value = dragging.map_or(saved, f32::from);
+    let value = dragging.or(unsaved).map_or(saved, f32::from);
     if state.base_style.padding.left != Some(px(value).into()) {
         preview(id.clone(), value, window, cx);
     }
 
     let limits = session.borrow().editor.limits();
     let whole = value.round() as u16;
-    let allowed = |to: Option<u16>| to.filter(|to| limits.contains(to));
-    let step = |name: &'static str, label: &'static str, to: Option<u16>| {
+    let action = |name: &'static str, label: &'static str, kind: Kind, enabled: bool, act: Act| {
         let (session, place) = (session.clone(), place.clone());
-        button(name, label, to.is_some()).on_click(move |_, window, _| {
-            if let Some(to) = to {
-                save(&session, &place, to);
-                window.refresh();
-            }
-        })
-    };
-    let undo = {
-        let session = session.clone();
-        button("undo", "Undo", can_undo).on_click(move |_, window, _| {
-            let mut session = session.borrow_mut();
-            session.message = match session.editor.undo() {
-                Ok(()) => None,
-                Err(why) => Some(why.to_string()),
-            };
+        button(name, label, kind, enabled).on_click(move |_, window, _| {
+            act(&session, &place);
             window.refresh();
         })
     };
-    let file = Path::new(location.file()).file_name().unwrap_or_default().to_string_lossy();
-    let status = message.unwrap_or_else(|| match dragging {
-        _ if whole == *limits.start() => format!("{whole} px is the smallest this design allows."),
-        _ if whole == *limits.end() => format!("{whole} px is the largest this design allows."),
-        Some(_) => "Let go to save.".into(),
-        None if can_undo => format!("Saved in {file}."),
-        None => "Drag to change it.".into(),
+    let status = message.unwrap_or_else(|| match (dragging, unsaved, asking, &token) {
+        (Some(_), ..) if whole == *limits.start() => {
+            format!("{whole} px is the smallest this design allows.")
+        }
+        (Some(_), ..) if whole == *limits.end() => {
+            format!("{whole} px is the largest this design allows.")
+        }
+        (Some(_), ..) => String::new(),
+        (None, Some(_), true, Some(token)) => {
+            format!("{} is shared. Save {whole} px for this one, or for all of them?", token.name)
+        }
+        (None, Some(_), _, Some(token)) => format!("Not saved yet. It is {}, shared.", token.name),
+        (None, Some(_), ..) => "Not saved yet.".into(),
+        (None, None, _, Some(token)) => format!("It is {}, shared.", token.name),
+        (None, None, ..) => "Drag to change it.".into(),
     });
+    let row = if asking {
+        div()
+            .flex()
+            .gap_2()
+            .child(action("this", "This one only", Kind::Secondary, true, apply_this))
+            .child(action("all", "All of them", Kind::Secondary, true, apply_all))
+    } else {
+        div()
+            .flex()
+            .gap_2()
+            .child(action("save", "Save", Kind::Primary, unsaved.is_some(), save))
+            .child(action("reset", "Reset", Kind::Secondary, unsaved.is_some() || changed, reset))
+    };
 
     div()
         .flex()
@@ -156,24 +204,79 @@ fn element_controls(
                 .child(heading("Side padding"))
                 .child(div().text_2xl().child(format!("{value} px"))),
         )
-        .child(slider(id, value, limits.clone(), place.clone(), session.clone()))
-        .child(
-            div()
-                .flex()
-                .gap_2()
-                .child(step("less", "Less", allowed(whole.checked_sub(1))))
-                .child(step("more", "More", allowed(whole.checked_add(1))))
-                .child(undo),
-        )
+        .child(slider(id, value, limits.clone(), session.clone()))
+        .child(row)
         .child(note(status))
 }
 
-fn save(session: &Shared, place: &Place, pixels: u16) {
+type Act = fn(&Shared, &Place);
+
+/// Saves the value let go of. On a token, asks first.
+fn save(session: &Shared, place: &Place) {
     let mut session = session.borrow_mut();
-    session.message = match session.editor.set_side_padding(place, pixels) {
-        Ok(()) => None,
-        Err(why) => Some(why.to_string()),
-    };
+    let Some(pixels) = session.unsaved else { return };
+    let shared = matches!(session.editor.token(place), Ok(Some(_)));
+    if shared {
+        session.asking = true;
+        session.message = None;
+        return;
+    }
+    let result = session.editor.set_side_padding(place, pixels);
+    finish(&mut session, place, result, None);
+}
+
+/// Writes the number in place of the token, so only this element changes.
+fn apply_this(session: &Shared, place: &Place) {
+    let mut session = session.borrow_mut();
+    let Some(pixels) = session.unsaved else { return };
+    let result = session.editor.detach(place, pixels);
+    finish(&mut session, place, result, None);
+}
+
+/// Writes the number into the token's own line, so everything that uses it changes.
+fn apply_all(session: &Shared, place: &Place) {
+    let mut session = session.borrow_mut();
+    let Some(pixels) = session.unsaved else { return };
+    let token = session.editor.token(place).ok().flatten();
+    let result = session.editor.set_token(place, pixels);
+    finish(&mut session, place, result, token);
+}
+
+fn finish(
+    session: &mut Session,
+    place: &Place,
+    result: Result<(), crate::Error>,
+    token: Option<Token>,
+) {
+    session.asking = false;
+    session.message = Some(match (result, token) {
+        (Ok(()), Some(token)) => {
+            session.unsaved = None;
+            format!(
+                "Saved for all of them in {}. The others change when the app is rebuilt.",
+                token.file.file_name().unwrap_or_default().to_string_lossy()
+            )
+        }
+        (Ok(()), None) => {
+            session.unsaved = None;
+            format!(
+                "Saved in {}.",
+                Path::new(&place.file).file_name().unwrap_or_default().to_string_lossy()
+            )
+        }
+        (Err(why), _) => why.to_string(),
+    });
+}
+
+/// Drops what is not saved and puts the file back as it was when the app was built.
+fn reset(session: &Shared, place: &Place) {
+    let mut session = session.borrow_mut();
+    let result = session.editor.reset(place);
+    session.clear();
+    session.message = Some(match result {
+        Ok(()) => "Back to how it was built.".into(),
+        Err(why) => why.to_string(),
+    });
 }
 
 /// Shows a value in the running app without saving it.
@@ -193,7 +296,6 @@ fn slider(
     id: InspectorElementId,
     value: f32,
     limits: RangeInclusive<u16>,
-    place: Place,
     session: Shared,
 ) -> impl IntoElement {
     let (min, max) = (f32::from(*limits.start()), f32::from(*limits.end()));
@@ -208,6 +310,7 @@ fn slider(
         move |event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App| {
             let mut session = session.borrow_mut();
             session.message = None;
+            session.asking = false;
             session.dragging = Some(at(event.position.x, &track.borrow()));
             window.refresh();
         }
@@ -226,9 +329,9 @@ fn slider(
                 }
             });
             window.on_mouse_event(move |_: &MouseUpEvent, _, window, _| {
-                let dragged = session.borrow_mut().dragging.take();
-                if let Some(to) = dragged {
-                    save(&session, &place, to);
+                let mut session = session.borrow_mut();
+                if let Some(to) = session.dragging.take() {
+                    session.unsaved = Some(to);
                     window.refresh();
                 }
             });
@@ -261,7 +364,7 @@ fn note(text: impl Into<gpui::SharedString>) -> Div {
 }
 
 /// The area you can press is taller than the button you can see.
-fn button(name: &'static str, label: &'static str, enabled: bool) -> Stateful<Div> {
+fn button(name: &'static str, label: &'static str, kind: Kind, enabled: bool) -> Stateful<Div> {
     let face = div()
         .id("face")
         .flex_1()
@@ -271,21 +374,28 @@ fn button(name: &'static str, label: &'static str, enabled: bool) -> Stateful<Di
         .items_center()
         .justify_center()
         .rounded_full()
-        .border_1()
-        .border_color(rgb(LINE))
         .text_size(px(14.))
         .line_height(px(20.))
         .font_weight(gpui::FontWeight::MEDIUM)
         .child(label);
-    let face = if enabled {
-        face.group_hover(name, |style| style.bg(rgb(HOVER)))
-            .group_active(name, |style| style.bg(rgb(PRESSED)))
-    } else {
-        face.opacity(0.38)
+    let face = match kind {
+        Kind::Primary => face.bg(rgb(INK)).text_color(rgb(ON_INK)),
+        Kind::Secondary => face.border_1().border_color(rgb(LINE)),
+        Kind::Tertiary => face.text_color(rgb(QUIET)),
+    };
+    let face = match (enabled, kind) {
+        (false, _) => face.opacity(0.38),
+        (true, Kind::Primary) => face
+            .group_hover(name, |style| style.bg(rgb(INK_HOVER)))
+            .group_active(name, |style| style.bg(rgb(INK_PRESSED))),
+        (true, _) => face
+            .group_hover(name, |style| style.bg(rgb(HOVER)))
+            .group_active(name, |style| style.bg(rgb(PRESSED))),
     };
     div()
         .id(name)
         .group(name)
+        .flex_1()
         .h(px(TARGET))
         .flex()
         .items_center()

@@ -24,6 +24,8 @@ We add to this as the project moves.
 
 11. **We check components one at a time, with a designer's eyes.** A gallery app shows each component in every Material state, a test measures it from the picture, and a designer reviews it on screen before its row counts. Alphabetical order, so the list is easy to follow.
 
+12. **A shared value asks before it changes.** Real apps keep a size in one named token. Drag one and the panel asks: this one only, or all of them? The first writes a number into that line, as a designer detaches one instance. The second changes the token, as they edit the main component. The engineer sees which in one changed line.
+
 **Next:** work down the component list, and show the tool to one designer and one engineer.
 
 ## 2026-12-24
@@ -81,9 +83,19 @@ Tests can prove a value matches Google's file. Only a person can say the compone
 - **Verified:** a Material 3 button really does change shape when pressed. Google's `ButtonSmallTokens` sets the pressed container shape to `CornerSmall`, 8 px, against fully round at rest, and Compose animates between them. COMPONENTS.md has a **Reviewed by** column that a designer fills in after looking, and the list is worked through in alphabetical order so the queue is obvious.
 
 - **Verified:** the filled button's disabled strengths, 10% for the container and 38% for the label, come from Google's `FilledButtonTokens`, version 41.1.19.
-- **Left as it is:** the playground's side padding is written as a plain `16.`, not the token, because the editor refuses named values and what a drag should do to a token is still open below. The five fixed states use the token. When that question is settled, the playground moves to the token too.
+- **Changed later that day:** the playground's side padding was first written as a plain `16.`, because the editor refused named values. It reads `button_small::LEADING_SPACE` now; see the next entry.
 - **Left as it is:** the focused state shows only Material's 10% state layer. Material also draws a focus ring, whose tokens are not in the crate yet.
 - **Left as it is:** letter spacing. The type scale carries it, and GPUI has no simple way to set it, so the label is drawn without it.
+
+### Let a token change one element or all of them
+
+A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
+
+- **Verified:** `tests/editor.rs` proves both choices change one line and leave the other file alone, and `examples/one-button/tests/token.rs` drives the panel in a hidden window. We planted the likely mistake, "All of them" changing the spacing token the button's token points to, and both tests caught it.
+- **Left as it is:** "All of them" changes the token's own line, `LEADING_SPACE`, never the `SPACE_200` it points to. That spacing step is shared by every component; a button's padding is not the place to change it.
+- **Left as it is:** the other buttons move only when the app is rebuilt, because the running app was built from the old value. The panel says so.
+- **Left as it is:** a name is refused when it is defined nowhere in the project folder, not as a plain number, or when a short name could mean two definitions. Each refusal says why.
+- **Left as it is:** the two labels say "this one" and "all of them", not "this button" and "all small buttons", because the panel does not know what the element is. The sentence above them names the token. No person has judged the labels yet.
 
 ### Show a press straight away
 
@@ -92,6 +104,14 @@ The controls acted on release and showed nothing on press, which felt like a del
 ### Save when the person lets go
 
 Dragging only previews. One drag makes one save and one undo step.
+
+### Save with a button, and Reset instead of Undo
+
+Changed the same day, on the designer's review. Letting go saved silently, and Less, More and Undo made three small buttons that each did a little. Now letting go leaves the new size on screen, marked "Not saved yet", and one primary **Save** writes it. **Reset** puts the file back as it was when the app was built, and the token's file with it. "Choose something else" became a quiet **Choose another** at the bottom, because it is a way out, not the next step. "Saved in lib.rs" appears only after a save.
+
+- **Verified:** `examples/one-button/tests/visual.rs` checks that letting go writes nothing, Save writes one number, a second Save writes the next, and Reset returns the file byte for byte. `tests/editor.rs` checks Reset returns both files after a detach and a token change.
+- **Left as it is:** the editor keeps `undo`, one step at a time, for pass mark 3 and for a later keyboard shortcut. The panel does not show it.
+- **Left as it is:** only side padding has a row. A designer will want more than padding; that is the next entry under "Still open".
 
 ### Left for later
 
@@ -181,5 +201,6 @@ Search engines and AI assistants mostly find a GitHub project through its descri
 
 ## Still open
 
-- **Design tokens:** real design systems keep a size in one named place, such as `SIDE_PADDING`. Rustline refuses those today, because changing one would change every button that uses it. This may be the most important thing to solve next. GPUI's own spacing methods, such as `.px_3()`, already form a scale, which may be a simpler place to start.
+- **Design tokens, the rest of it:** a size kept in one named place can now be changed for one element or for all of them, when the name is a plain `const` inside the project. Still refused: a token that is a sum or a call, a token from a published crate outside the project, and GPUI's own spacing methods such as `.px_3()`, which already form a scale and may deserve the same two choices.
+- **More than padding:** a designer does not only change side padding. Figma's panel offers padding on each side, gap, corner radius, size and position, each with its own field. The next step is a row per property the element actually has in its chain, such as `.py`, `.gap`, `.rounded` and `.w`, with the same Save, Reset and token question.
 - **How well this works in a real app:** GPUI points to the exact line and column that made an element, and that was enough here. Bigger apps often build buttons from shared parts, where one number changes many buttons. That is unknown.

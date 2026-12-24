@@ -7,5 +7,5 @@
 mod editor;
 mod panel;
 
-pub use editor::{Editor, Error, Place};
+pub use editor::{Editor, Error, Place, Token};
 pub use panel::{init, show};
