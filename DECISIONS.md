@@ -144,6 +144,13 @@ GitHub ran the workflow twice for every change, once for the push and once for t
 - **Verified:** the cancelled jobs had zero steps and were dropped after fifteen minutes in the queue, on pull request 7, 2026-12-24.
 - **Left as it is:** the Mac check stays required. A skipped job counts as passed, so a description edit does not block a merge.
 
+### Build on GitHub's Intel Macs
+
+GitHub's annotation on the dropped jobs said it: "The job was not acquired by Runner of type hosted even after multiple attempts. Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times." Every Apple silicon job that afternoon waited fifteen minutes and was dropped, reruns included, and two pull requests sat ready and unmergeable. The Intel pool is a separate queue, so the Mac check runs there now. The tests measure from pictures at whatever scale the window gives, so the machine's chip does not change what they prove.
+
+- **Verified:** the annotations on runs 51624035662 and 51626375163, 2026-12-24.
+- **Left as it is:** the app is built and used on Apple silicon. Only the check moves. When the Apple silicon pool is reliable again, one line moves it back.
+
 ### Make the pull request format a check
 
 A written rule gets forgotten, so `scripts/check_pr.py` reads each description and fails if a part is missing. It cannot tell whether a picture is current or a sentence is clear. A person still judges that.
