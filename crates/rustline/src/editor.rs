@@ -142,10 +142,18 @@ impl From<io::Error> for Error {
 }
 
 struct Source {
-    /// The text the app was built from. Element places refer to this.
-    built: String,
-    /// The text we expect to find on disk now.
+    /// The elements in the text the app was built from. Element places refer to these.
+    built_elements: Vec<Element>,
+    /// The text we expect to find on disk now, and its elements.
     current: String,
+    current_elements: Vec<Element>,
+}
+
+impl Source {
+    fn new(text: String) -> Self {
+        let elements = elements(&text);
+        Self { built_elements: elements.clone(), current: text, current_elements: elements }
+    }
 }
 
 /// Edits files inside one project folder.
@@ -329,10 +337,11 @@ impl Editor {
         if self.check_unchanged(&path).is_err() {
             return files;
         }
-        let built = elements(&self.sources[&path].built)
-            .into_iter()
+        let built = self.sources[&path]
+            .built_elements
+            .iter()
             .find(|e| (e.line, e.column) == (place.line, place.column))
-            .map(|e| e.values)
+            .map(|e| e.values.clone())
             .unwrap_or_default();
         for value in built.into_values() {
             if let Some(Value::Token { path, .. }) = value
@@ -393,11 +402,12 @@ impl Editor {
         self.check_unchanged(&path)?;
         let source = &self.sources[&path];
         // An edit can move later code along its line, so match by order, not by column.
-        let index = elements(&source.built)
+        let index = source
+            .built_elements
             .iter()
             .position(|e| (e.line, e.column) == (place.line, place.column))
             .ok_or(Error::NoPadding)?;
-        Ok((path, elements(&source.current).swap_remove(index)))
+        Ok((path, source.current_elements[index].clone()))
     }
 
     /// Finds the token's own definition, and the number it comes to.
@@ -417,9 +427,8 @@ impl Editor {
             };
             let own = own.get_or_insert_with(|| definition.clone());
             match &definition.value {
-                Value::Number(range) => {
-                    let text = fs::read_to_string(&definition.file)?;
-                    let value = parse(&text[range.clone()])?;
+                Value::Number(_) => {
+                    let value = definition.number.ok_or(Error::UnknownToken(name))?;
                     return Ok((own.clone(), value));
                 }
                 Value::Token { path: next, .. } => path = next.clone(),
@@ -450,8 +459,7 @@ impl Editor {
         if fs::metadata(path)?.modified()? > self.built_at {
             return Err(Error::FileChanged);
         }
-        let source = Source { built: text.clone(), current: text };
-        self.sources.insert(path.to_owned(), source);
+        self.sources.insert(path.to_owned(), Source::new(text));
         Ok(())
     }
 
@@ -462,6 +470,7 @@ impl Editor {
         fs::set_permissions(&temporary, fs::metadata(path)?.permissions())?;
         fs::rename(&temporary, path)?;
         if let Some(source) = self.sources.get_mut(path) {
+            source.current_elements = elements(&text);
             source.current = text;
         }
         // A save may have moved or changed a definition, so read them again when next needed.
@@ -538,6 +547,7 @@ impl Value {
 
 /// One element, such as `div()`, and the value of each property set on its chain.
 /// A property set twice is kept with no value, because changing one would be a guess.
+#[derive(Clone)]
 struct Element {
     line: usize,
     column: usize,
@@ -600,6 +610,8 @@ struct Definition {
     modules: Vec<String>,
     name: String,
     value: Value,
+    /// The number, when the value is one, read when the file was.
+    number: Option<f32>,
 }
 
 impl Definition {
@@ -636,11 +648,16 @@ impl<'ast> Visit<'ast> for Definer<'_> {
 
     fn visit_item_const(&mut self, constant: &'ast ItemConst) {
         if let Some(value) = Value::of(&constant.expr, self.text) {
+            let number = match &value {
+                Value::Number(range) => self.text[range.clone()].parse().ok(),
+                Value::Token { .. } => None,
+            };
             self.found.push(Definition {
                 file: self.file.to_owned(),
                 modules: self.modules.clone(),
                 name: constant.ident.to_string(),
                 value,
+                number,
             });
         }
     }
