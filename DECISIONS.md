@@ -71,9 +71,17 @@ A written rule gets forgotten, so `scripts/check_pr.py` reads each description a
 
 They are in [evals/README.md](evals/README.md). If a mark changes after a result, we log it here and label later runs "changed after the fact".
 
-### Use the MIT licence
+### Use the Functional Source License
 
-Anyone can use, change and share this, as long as they keep the licence notice.
+Rustline is the start of a business. MIT would let anyone, including a bigger rival, sell it from day one. The [Functional Source License](https://fsl.software/) lets anyone use, change and share it, except to sell a competing product. Each version becomes Apache 2.0 two years after release.
+
+- **Verified:** the licence text comes from the FSL template for version 1.1 with an Apache 2.0 future licence.
+- **Left as it is:** versions published before this change stay under MIT. That cannot be taken back.
+- **Trade off:** strictly this is "fair source", not open source. Some companies will not use it.
+
+### Ask contributors to agree before we merge
+
+A contributor agreement keeps the right to change the licence later. It is in [CONTRIBUTING.md](CONTRIBUTING.md). It is plain wording for now and has not been checked by a lawyer.
 
 ### Keep an engineer in the loop
 
