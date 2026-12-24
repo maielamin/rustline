@@ -26,6 +26,8 @@ We add to this as the project moves.
 
 12. **A shared value asks before it changes.** Real apps keep a size in one named token. Drag one and the panel asks: this one only, or all of them? The first writes a number into that line, as a designer detaches one instance. The second changes the token, as they edit the main component. The engineer sees which in one changed line.
 
+13. **The panel says less, the gallery has a library.** On the designer's review the panel lost its line of guidance and its Choose another button. A token's name now sits under its row, and the question sits under the slider it is about. The gallery's Button page has a library icon, top right, that opens every component by name in alphabetical order, so a reviewer can work through them.
+
 **Next:** work down the component list, and show the tool to one designer and one engineer.
 
 ## 2026-12-24
@@ -112,6 +114,13 @@ Changed the same day, on the designer's review. Letting go saved silently, and L
 - **Verified:** `examples/one-button/tests/visual.rs` checks that letting go writes nothing, Save writes one number, a second Save writes the next, and Reset returns the file byte for byte. `tests/editor.rs` checks Reset returns both files after a detach and a token change.
 - **Left as it is:** the editor keeps `undo`, one step at a time, for pass mark 3 and for a later keyboard shortcut. The panel does not show it.
 - **Changed later that day:** more than padding. See the next entry.
+
+### Fewer words in the panel, and a library in the gallery
+
+Changed on the designer's review of the rows. The line under the buttons said what the rows already showed, and Choose another was a third button for a rare act. Now the panel shows text only when it has news: a limit reached, a refusal, or Saved. A token's name sits in small type under its row, and when Save stops at a token the two answers sit under that row's slider. Choosing something else is a crosshair, top right, drawn from four rectangles because the panel runs inside other people's apps and cannot count on an icon file being served. The gallery's Button page has a library icon, top right, also 48 px, that opens a list of all 60 components in alphabetical order; the one with a page is in ink and opens, the rest are grey so the queue is visible. The icon is Google's `library_books` symbol, Apache 2.0, kept with its licence beside it.
+
+- **Verified:** `examples/gallery/tests/visual.rs` clicks the icon, sees the states row gone and one name in ink, clicks that name and sees Button's page again. `examples/one-button/tests/visual.rs` and `tests/token.rs` find the sliders and buttons in the picture, since the rows move as captions and questions come and go.
+- **Left as it is:** the crosshair in the panel is not the Material `point_scan` symbol. The panel cannot register an asset source in a host app. Unknown whether GPUI will allow that later. The gallery's library opens one page so far.
 
 ### A row per property, as in Figma's panel
 

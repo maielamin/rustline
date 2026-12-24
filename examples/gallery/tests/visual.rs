@@ -10,7 +10,7 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Gallery, HEIGHT, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
@@ -110,7 +110,10 @@ fn main() {
         }
     }
 
-    let mut cx = VisualTestAppContext::new(gpui_platform::current_platform(false));
+    let mut cx = VisualTestAppContext::with_asset_source(
+        gpui_platform::current_platform(false),
+        std::sync::Arc::new(Assets),
+    );
     // No Rustline panel here. GitHub's Mac clamps a hidden window to 1024 px wide, so the 480 px
     // panel would squeeze the gallery to 544 px and the buttons would overflow under it. The app
     // shows the panel; the one-button test covers the editor.
@@ -213,6 +216,33 @@ fn main() {
     let shot = picture(&mut cx, "live-deleted");
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
+
+    // The library: the icon top right lists every component; Button, in ink, opens its page.
+    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    let library = picture(&mut cx, "library");
+    assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
+    // The one name in ink below the heading is Button.
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for y in (120. * library.scale) as u32..library.image.height() {
+        for x in 0..library.width {
+            let p = library.image.get_pixel(x, y).0;
+            if (p[0], p[1], p[2])
+                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
+            {
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x);
+                y1 = y1.max(y);
+            }
+        }
+    }
+    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
+    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
+    let centre =
+        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
+    cx.simulate_click(window, centre, none);
+    let back = picture(&mut cx, "library-back");
+    assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
         "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"

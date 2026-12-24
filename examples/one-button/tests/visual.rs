@@ -65,19 +65,66 @@ fn main() {
     };
     let none = Modifiers::default();
     let button = point(px(240.), px(240.));
+
+    // The panel's rows move as captions and questions come and go, so find them in the picture.
+    // Sliders: the grey track crosses x = 890. Buttons: a face crosses x = 530, inside the left
+    // button and clear of its label; filled faces are one long run, outlined ones two thin runs.
+    let scan = |cx: &mut VisualTestAppContext, x: f32| -> Vec<(f32, f32, bool)> {
+        let image = picture(cx, "scan");
+        let scale = image.height() as f32 / 480.;
+        let column = (x * scale) as u32;
+        // Each run of non-white pixels: top, bottom, and whether it starts light grey.
+        let mut runs: Vec<(u32, u32, bool)> = Vec::new();
+        for y in 0..image.height() {
+            let p = &image.get_pixel(column, y).0[..3];
+            let white = p.iter().all(|&c| c >= 0xf4);
+            match runs.last_mut() {
+                Some(run) if !white && run.1 == y => run.1 = y + 1,
+                _ if !white => runs.push((y, y + 1, p.iter().all(|&c| c >= 0xc0))),
+                _ => {}
+            }
+        }
+        runs.into_iter().map(|(a, b, light)| (a as f32 / scale, b as f32 / scale, light)).collect()
+    };
+    let sliders = |cx: &mut VisualTestAppContext| -> Vec<f32> {
+        scan(cx, 890.)
+            .into_iter()
+            .filter(|&(a, b, light)| light && (2.0..=6.0).contains(&(b - a)))
+            .map(|(a, b, _)| (a + b) / 2.)
+            .collect()
+    };
+    let buttons = |cx: &mut VisualTestAppContext| -> Vec<f32> {
+        let runs = scan(cx, 530.);
+        let mut found = Vec::new();
+        let mut i = 0;
+        while i < runs.len() {
+            let (a, b, _) = runs[i];
+            if b - a >= 30. {
+                found.push((a + b) / 2.);
+                i += 1;
+            } else if i + 1 < runs.len() && (34.0..=46.0).contains(&(runs[i + 1].1 - a)) {
+                found.push((a + runs[i + 1].1) / 2.);
+                i += 2;
+            } else {
+                i += 1;
+            }
+        }
+        found
+    };
     // The slider runs from 16 to 48 px across the panel, which starts at x = 480.
-    let slider = |value: f32| point(px(513. + 415. * (value - 16.) / 32.), px(111.));
-    // Save and Reset share the row under the slider, half each.
+    let slider_at = |value: f32, y: f32| point(px(513. + 415. * (value - 16.) / 32.), px(y));
+    // Save and Reset share one row, half each.
     let (save, reset) = (614., 826.);
     let press = |cx: &mut VisualTestAppContext, x: f32, y: f32| {
         cx.simulate_click(window, point(px(x), px(y)), none);
         draw(cx);
     };
     let drag = |cx: &mut VisualTestAppContext, from: f32, to: f32| {
-        cx.simulate_mouse_down(window, slider(from), MouseButton::Left, none);
-        cx.simulate_mouse_move(window, slider(to), MouseButton::Left, none);
+        let y = sliders(cx)[0];
+        cx.simulate_mouse_down(window, slider_at(from, y), MouseButton::Left, none);
+        cx.simulate_mouse_move(window, slider_at(to, y), MouseButton::Left, none);
         draw(cx);
-        cx.simulate_mouse_up(window, slider(to), MouseButton::Left, none);
+        cx.simulate_mouse_up(window, slider_at(to, y), MouseButton::Left, none);
         draw(cx);
     };
 
@@ -88,6 +135,9 @@ fn main() {
     // Move away, so later pictures compare the button without its hover colour.
     cx.simulate_mouse_move(window, point(px(40.), px(40.)), None, none);
     let before = picture(&mut cx, "2-chosen");
+    let track = sliders(&mut cx)[0];
+    let row = buttons(&mut cx)[0];
+    let slider = |value: f32| slider_at(value, track);
 
     cx.simulate_mouse_down(window, slider(16.), MouseButton::Left, none);
     let mut slowest = 0;
@@ -109,12 +159,12 @@ fn main() {
         "the new size stays on screen, waiting for Save"
     );
 
-    press(&mut cx, save, 175.);
+    press(&mut cx, save, row);
     picture(&mut cx, "5-saved");
     assert_eq!(saved(), with(24), "Save writes one number");
 
     // Pressing must show at once, before letting go.
-    let at = point(px(reset), px(175.));
+    let at = point(px(reset), px(row));
     cx.simulate_mouse_move(window, at, None, none);
     let resting = picture(&mut cx, "6-hover");
     cx.simulate_mouse_down(window, at, MouseButton::Left, none);
@@ -127,17 +177,17 @@ fn main() {
     // Dragging far past the end stops at the smallest size allowed.
     drag(&mut cx, 20., -50.);
     picture(&mut cx, "8-smallest");
-    press(&mut cx, save, 175.);
+    press(&mut cx, save, row);
     assert_eq!(saved(), original, "it stops at 16 px, so there is nothing to save");
 
     // Reset returns to the start, not one step.
     drag(&mut cx, 16., 24.);
-    press(&mut cx, save, 175.);
+    press(&mut cx, save, row);
     assert_eq!(saved(), with(24));
     drag(&mut cx, 24., 30.);
-    press(&mut cx, save, 175.);
+    press(&mut cx, save, row);
     assert_eq!(saved(), with(30), "a second Save writes the new number");
-    press(&mut cx, reset, 175.);
+    press(&mut cx, reset, row);
     assert_eq!(saved(), original, "Reset returns to how it was built");
     cx.simulate_mouse_move(window, point(px(40.), px(40.)), None, none);
     let reset_picture = picture(&mut cx, "9-reset");
@@ -155,7 +205,7 @@ fn main() {
     cx.simulate_mouse_up(window, button, MouseButton::Left, none);
 
     // The background has no padding, so there is nothing to change.
-    press(&mut cx, 720., 289.);
+    press(&mut cx, 720., 450.);
     cx.simulate_mouse_move(window, point(px(40.), px(40.)), None, none);
     draw(&mut cx);
     press(&mut cx, 40., 40.);
