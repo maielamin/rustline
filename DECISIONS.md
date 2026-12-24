@@ -137,6 +137,13 @@ These come from the same author's earlier projects. Most are private, so there a
 
 **Left out on purpose:** rules about particular hardware, design tokens and app builds. We will add what we need when there is an app.
 
+### Run the checks once per push
+
+GitHub ran the workflow twice for every change, once for the push and once for the description edit, and its Mac queue gives up on a job that waits fifteen minutes. Two Mac jobs per change doubled the wait and left cancelled runs that blocked the merge button. Now a new push cancels the run it replaces, and a description edit runs only the Ubuntu checks, because it changes no code.
+
+- **Verified:** the cancelled jobs had zero steps and were dropped after fifteen minutes in the queue, on pull request 7, 2026-12-24.
+- **Left as it is:** the Mac check stays required. A skipped job counts as passed, so a description edit does not block a merge.
+
 ### Make the pull request format a check
 
 A written rule gets forgotten, so `scripts/check_pr.py` reads each description and fails if a part is missing. It cannot tell whether a picture is current or a sentence is clear. A person still judges that.
