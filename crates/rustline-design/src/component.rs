@@ -27,3 +27,13 @@ pub mod button_small {
     /// `OutlinedOutlineWidth`
     pub const OUTLINED_OUTLINE_WIDTH: f32 = 1.;
 }
+
+/// A filled button's disabled strengths. Its colours are roles from a Material theme, which
+/// Rustline does not have, so only the opacities are here.
+/// Source: the `FilledButtonTokens` file in Google's Jetpack Compose code.
+pub mod button_filled {
+    /// `DisabledContainerOpacity`
+    pub const DISABLED_CONTAINER_OPACITY: f32 = 0.1;
+    /// `DisabledLabelTextOpacity`
+    pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
+}
