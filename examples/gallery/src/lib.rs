@@ -6,12 +6,14 @@ use gpui::{
     prelude::*, px, rgb,
 };
 use rustline_design::component::{button_filled, button_small};
-use rustline_design::reference::{SPACE_300, SPACE_400, SPACE_600};
+use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
-/// The window, in pixels.
+/// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
-pub const HEIGHT: f32 = 480.;
+pub const HEIGHT: f32 = 520.;
+/// GPUI's inspector pane, which holds the Rustline panel, is 30 rem wide.
+pub const PANEL: f32 = 480.;
 
 /// Our colours: ink on paper, as in the one-button example.
 pub const PAPER: u32 = 0xf5f5f7;
@@ -127,8 +129,8 @@ pub fn small_button(label: &'static str, state: State) -> Div {
     target(container)
 }
 
-/// One component in every state, each with its name underneath.
-fn row(title: &'static str, make: impl Fn(State) -> Div) -> Div {
+/// A component in every state, each with its name underneath.
+fn states(make: impl Fn(State) -> Div) -> Div {
     let states = State::ALL.map(|state| {
         div()
             .flex()
@@ -138,7 +140,7 @@ fn row(title: &'static str, make: impl Fn(State) -> Div) -> Div {
             .child(make(state))
             .child(caption(state.name()))
     });
-    section(title).child(div().flex().gap(px(SPACE_400)).children(states))
+    div().flex().gap(px(SPACE_400)).children(states)
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -154,7 +156,7 @@ fn section(title: &'static str) -> Div {
 }
 
 pub struct Gallery {
-    /// The live button's label. Click the button, then type to change it.
+    /// The playground button's label. Click the button, then type to change it.
     pub label: String,
     focus: FocusHandle,
 }
@@ -164,9 +166,23 @@ impl Gallery {
         Self { label: FIRST_LABEL.into(), focus: cx.focus_handle() }
     }
 
-    /// A small filled button that reacts to the mouse and the keyboard like a real one.
-    fn live_button(&self, cx: &mut Context<Self>) -> Div {
-        let container = small_container(div().id("live"))
+    /// The playground: a small filled button that reacts to the mouse and the keyboard like a
+    /// real one. Its side padding is written as a plain number, so the Rustline panel can change
+    /// it. Everything else comes from the tokens.
+    fn playground(&self, cx: &mut Context<Self>) -> Div {
+        let container = div()
+            .id("playground")
+            .h(px(button_small::CONTAINER_HEIGHT))
+            .px(px(16.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .bg(rgb(INK))
+            .text_color(rgb(ON_INK))
+            .text_size(px(button_small::LABEL_TEXT.size))
+            .line_height(px(button_small::LABEL_TEXT.line_height))
+            .font_weight(FontWeight(button_small::LABEL_TEXT.weight as f32))
             .track_focus(&self.focus)
             .cursor_pointer()
             .hover(|style| style.bg(layered(INK, ON_INK, state::HOVER_OPACITY)))
@@ -203,15 +219,12 @@ impl Gallery {
 
 impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let live = section("Button, small, live").child(
-            div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap(px(SPACE_300))
-                .child(self.live_button(cx))
-                .child(caption("Hover, press, or click it and type. Backspace deletes.")),
-        );
+        let heading = div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_150))
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
+            .child(caption("Small, filled"));
         div()
             .size_full()
             .p(px(SPACE_600))
@@ -219,7 +232,8 @@ impl Render for Gallery {
             .flex_col()
             .gap(px(SPACE_600))
             .bg(rgb(PAPER))
-            .child(row("Button, small", |state| small_button(FIRST_LABEL, state)))
-            .child(live)
+            .child(heading)
+            .child(states(|state| small_button(FIRST_LABEL, state)))
+            .child(section("Playground").child(self.playground(cx)))
     }
 }

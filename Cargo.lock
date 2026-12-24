@@ -1576,6 +1576,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
+ "rustline",
  "rustline-design",
 ]
 
