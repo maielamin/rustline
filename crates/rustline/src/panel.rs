@@ -1,18 +1,18 @@
 //! The panel beside the app. Built on GPUI's own inspector.
 //!
 //! One row per property the chosen element lets you change, with a slider that previews as you
-//! drag. **Save** writes it. **Reset** puts the file back as it was when the app was built. If the
-//! value comes from a shared token, Save asks whether the change is for this one or all of them.
+//! drag. **Save** writes them. **Reset** puts the files back as they were when the app was built.
+//! If a value comes from a shared token, Save asks whether the change is for this one or all.
 
-use std::{cell::RefCell, ops::RangeInclusive, path::Path, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, ops::RangeInclusive, path::Path, rc::Rc};
 
 use gpui::{
     AnyElement, App, Bounds, Context, Div, DivInspectorState, Inspector, InspectorElementId,
-    MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Stateful, Window, canvas, div, prelude::*,
-    px, relative, rgb,
+    Length, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Stateful, Window, canvas, div,
+    prelude::*, px, relative, rgb,
 };
 
-use crate::{Editor, Place, Token};
+use crate::{Editor, Place, Property, Token};
 
 const INK: u32 = 0x1d1d1f;
 const INK_HOVER: u32 = 0x3a3a3e;
@@ -30,21 +30,28 @@ const BUTTON: f32 = 40.;
 
 struct Session {
     editor: Editor,
-    /// The value under the mouse during a drag.
-    dragging: Option<u16>,
-    /// A value let go of, shown in the app, not saved yet.
-    unsaved: Option<u16>,
-    /// Save was pressed on a token: waiting to hear whether it is for this one or all of them.
-    asking: bool,
+    /// The property under the mouse during a drag, and its value.
+    dragging: Option<(Property, u16)>,
+    /// Values let go of, shown in the app, not saved yet.
+    unsaved: HashMap<Property, u16>,
+    /// Save reached a token: waiting to hear whether it is for this one or all of them.
+    asking: Option<Property>,
     message: Option<String>,
 }
 
 impl Session {
     fn clear(&mut self) {
         self.dragging = None;
-        self.unsaved = None;
-        self.asking = false;
+        self.unsaved.clear();
+        self.asking = None;
         self.message = None;
+    }
+
+    fn shown(&self, property: Property, saved: f32) -> f32 {
+        match self.dragging {
+            Some((p, value)) if p == property => f32::from(value),
+            _ => self.unsaved.get(&property).map_or(saved, |&v| f32::from(v)),
+        }
     }
 }
 
@@ -55,8 +62,8 @@ pub fn init(editor: Editor, cx: &mut App) {
     let session = Rc::new(RefCell::new(Session {
         editor,
         dragging: None,
-        unsaved: None,
-        asking: false,
+        unsaved: HashMap::new(),
+        asking: None,
         message: None,
     }));
     let controls = session.clone();
@@ -134,27 +141,51 @@ fn element_controls(
         line: location.line() as usize,
         column: location.column() as usize,
     };
-    let (saved, token, dragging, unsaved, asking, changed, message) = {
+    // Everything the rows need, read in one borrow.
+    struct Row {
+        property: Property,
+        saved: f32,
+        shown: f32,
+        token: Option<Token>,
+        limits: RangeInclusive<u16>,
+    }
+    let (rows, dragging, unsaved, asking, changed, message) = {
         let mut session = session.borrow_mut();
-        let saved = session.editor.side_padding(&place);
-        let token = session.editor.token(&place);
+        let properties = match session.editor.properties(&place) {
+            Ok(properties) => properties,
+            Err(why) => {
+                return div().child(heading("Nothing to adjust")).child(note(why.to_string()));
+            }
+        };
+        let mut rows = Vec::new();
+        for property in properties {
+            let (saved, token) = match (
+                session.editor.value(&place, property),
+                session.editor.token_of(&place, property),
+            ) {
+                (Ok(saved), Ok(token)) => (saved, token),
+                (Err(why), _) | (_, Err(why)) => {
+                    return div().child(heading("Nothing to adjust")).child(note(why.to_string()));
+                }
+            };
+            let shown = session.shown(property, saved);
+            let limits = session.editor.limits_of(property);
+            rows.push(Row { property, saved, shown, token, limits });
+        }
         let changed = session.editor.has_changes(&place);
         let Session { dragging, unsaved, asking, message, .. } = &*session;
-        (saved, token, *dragging, *unsaved, *asking, changed, message.clone())
+        (rows, *dragging, unsaved.clone(), *asking, changed, message.clone())
     };
-    let (saved, token) = match (saved, token) {
-        (Ok(saved), Ok(token)) => (saved, token),
-        (Err(why), _) | (_, Err(why)) => {
-            return div().child(heading("Nothing to adjust")).child(note(why.to_string()));
-        }
-    };
-    let value = dragging.or(unsaved).map_or(saved, f32::from);
-    if state.base_style.padding.left != Some(px(value).into()) {
-        preview(id.clone(), value, window, cx);
+    if rows.is_empty() {
+        return div()
+            .child(heading("Nothing to adjust"))
+            .child(note("This element has no number Rustline can change."));
+    }
+    let wanted: Vec<(Property, f32)> = rows.iter().map(|r| (r.property, r.shown)).collect();
+    if wanted.iter().any(|&(property, value)| !previewed(&state.base_style, property, value)) {
+        preview(id.clone(), wanted, window, cx);
     }
 
-    let limits = session.borrow().editor.limits();
-    let whole = value.round() as u16;
     let action = |name: &'static str, label: &'static str, kind: Kind, enabled: bool, act: Act| {
         let (session, place) = (session.clone(), place.clone());
         button(name, label, kind, enabled).on_click(move |_, window, _| {
@@ -162,23 +193,43 @@ fn element_controls(
             window.refresh();
         })
     };
-    let status = message.unwrap_or_else(|| match (dragging, unsaved, asking, &token) {
-        (Some(_), ..) if whole == *limits.start() => {
-            format!("{whole} px is the smallest this design allows.")
+    let row_of = |property: Property| rows.iter().find(|r| r.property == property);
+    let status = message.unwrap_or_else(|| match (dragging, asking) {
+        (Some((property, value)), _) => {
+            let limits = row_of(property).map(|r| r.limits.clone()).unwrap_or(0..=0);
+            if value == *limits.start() {
+                format!("{value} px is the smallest this design allows.")
+            } else if value == *limits.end() {
+                format!("{value} px is the largest this design allows.")
+            } else {
+                String::new()
+            }
         }
-        (Some(_), ..) if whole == *limits.end() => {
-            format!("{whole} px is the largest this design allows.")
+        (None, Some(property)) => {
+            let row = row_of(property);
+            let name = row.and_then(|r| r.token.as_ref()).map_or("", |t| t.name.as_str());
+            let value = unsaved.get(&property).copied().unwrap_or(0);
+            format!(
+                "{} is {name}, shared. Save {value} px for this one, or for all of them?",
+                property.label()
+            )
         }
-        (Some(_), ..) => String::new(),
-        (None, Some(_), true, Some(token)) => {
-            format!("{} is shared. Save {whole} px for this one, or for all of them?", token.name)
+        (None, None) if !unsaved.is_empty() => "Not saved yet.".into(),
+        (None, None) => {
+            let shared: Vec<String> = rows
+                .iter()
+                .filter_map(|r| {
+                    r.token.as_ref().map(|t| format!("{} is {}", r.property.label(), t.name))
+                })
+                .collect();
+            if shared.is_empty() {
+                "Drag to change it.".into()
+            } else {
+                format!("Drag to change it. {}, shared.", shared.join("; "))
+            }
         }
-        (None, Some(_), _, Some(token)) => format!("Not saved yet. It is {}, shared.", token.name),
-        (None, Some(_), ..) => "Not saved yet.".into(),
-        (None, None, _, Some(token)) => format!("It is {}, shared.", token.name),
-        (None, None, ..) => "Drag to change it.".into(),
     });
-    let row = if asking {
+    let buttons = if asking.is_some() {
         div()
             .flex()
             .gap_2()
@@ -188,87 +239,122 @@ fn element_controls(
         div()
             .flex()
             .gap_2()
-            .child(action("save", "Save", Kind::Primary, unsaved.is_some(), save))
-            .child(action("reset", "Reset", Kind::Secondary, unsaved.is_some() || changed, reset))
+            .child(action("save", "Save", Kind::Primary, !unsaved.is_empty(), save))
+            .child(action("reset", "Reset", Kind::Secondary, !unsaved.is_empty() || changed, reset))
     };
 
-    div()
-        .flex()
-        .flex_col()
-        .gap_4()
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .items_center()
-                .child(heading("Side padding"))
-                .child(div().text_2xl().child(format!("{value} px"))),
-        )
-        .child(slider(id, value, limits.clone(), session.clone()))
-        .child(row)
-        .child(note(status))
+    let mut column = div().flex().flex_col().gap_4();
+    for row in &rows {
+        let _ = row.saved;
+        column = column
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .child(heading(row.property.label()))
+                    .child(div().text_2xl().child(format!("{} px", row.shown))),
+            )
+            .child(slider(
+                id.clone(),
+                row.property,
+                row.shown,
+                row.limits.clone(),
+                session.clone(),
+            ));
+    }
+    column.child(buttons).child(note(status))
+}
+
+/// Whether the running app already shows this value for the property.
+fn previewed(style: &gpui::StyleRefinement, property: Property, value: f32) -> bool {
+    let length = px(value);
+    match property {
+        Property::SidePadding => style.padding.left == Some(length.into()),
+        Property::Height => style.size.height == Some(Length::Definite(length.into())),
+        Property::Gap => style.gap.width == Some(length.into()),
+        Property::CornerRadius => style.corner_radii.top_left == Some(length.into()),
+    }
 }
 
 type Act = fn(&Shared, &Place);
 
-/// Saves the value let go of. On a token, asks first.
+/// Saves the values let go of, in reading order. At a token, stops and asks.
 fn save(session: &Shared, place: &Place) {
     let mut session = session.borrow_mut();
-    let Some(pixels) = session.unsaved else { return };
-    let shared = matches!(session.editor.token(place), Ok(Some(_)));
-    if shared {
-        session.asking = true;
-        session.message = None;
-        return;
-    }
-    let result = session.editor.set_side_padding(place, pixels);
-    finish(&mut session, place, result, None);
+    save_pending(&mut session, place);
 }
 
-/// Writes the number in place of the token, so only this element changes.
+fn save_pending(session: &mut Session, place: &Place) {
+    for property in Property::ALL {
+        let Some(&pixels) = session.unsaved.get(&property) else { continue };
+        if matches!(session.editor.token_of(place, property), Ok(Some(_))) {
+            session.asking = Some(property);
+            session.message = None;
+            return;
+        }
+        let result = session.editor.set(place, property, pixels);
+        if !finish(session, place, property, result, None) {
+            return;
+        }
+    }
+}
+
+/// Writes the number in place of the token, so only this element changes. Then carries on saving.
 fn apply_this(session: &Shared, place: &Place) {
     let mut session = session.borrow_mut();
-    let Some(pixels) = session.unsaved else { return };
-    let result = session.editor.detach(place, pixels);
-    finish(&mut session, place, result, None);
+    let Some(property) = session.asking.take() else { return };
+    let Some(&pixels) = session.unsaved.get(&property) else { return };
+    let result = session.editor.detach_property(place, property, pixels);
+    if finish(&mut session, place, property, result, None) {
+        save_pending(&mut session, place);
+    }
 }
 
 /// Writes the number into the token's own line, so everything that uses it changes.
 fn apply_all(session: &Shared, place: &Place) {
     let mut session = session.borrow_mut();
-    let Some(pixels) = session.unsaved else { return };
-    let token = session.editor.token(place).ok().flatten();
-    let result = session.editor.set_token(place, pixels);
-    finish(&mut session, place, result, token);
+    let Some(property) = session.asking.take() else { return };
+    let Some(&pixels) = session.unsaved.get(&property) else { return };
+    let token = session.editor.token_of(place, property).ok().flatten();
+    let result = session.editor.set_token_of(place, property, pixels);
+    if finish(&mut session, place, property, result, token) {
+        save_pending(&mut session, place);
+    }
 }
 
+/// Records the outcome of one save. Returns whether it worked.
 fn finish(
     session: &mut Session,
     place: &Place,
+    property: Property,
     result: Result<(), crate::Error>,
     token: Option<Token>,
-) {
-    session.asking = false;
-    session.message = Some(match (result, token) {
+) -> bool {
+    session.asking = None;
+    let name = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    match (result, token) {
         (Ok(()), Some(token)) => {
-            session.unsaved = None;
-            format!(
+            session.unsaved.remove(&property);
+            session.message = Some(format!(
                 "Saved for all of them in {}. The others change when the app is rebuilt.",
-                token.file.file_name().unwrap_or_default().to_string_lossy()
-            )
+                name(&token.file)
+            ));
+            true
         }
         (Ok(()), None) => {
-            session.unsaved = None;
-            format!(
-                "Saved in {}.",
-                Path::new(&place.file).file_name().unwrap_or_default().to_string_lossy()
-            )
+            session.unsaved.remove(&property);
+            session.message = Some(format!("Saved in {}.", name(Path::new(&place.file))));
+            true
         }
-        (Err(why), _) => why.to_string(),
-    });
+        (Err(why), _) => {
+            session.message = Some(why.to_string());
+            false
+        }
+    }
 }
 
-/// Drops what is not saved and puts the file back as it was when the app was built.
+/// Drops what is not saved and puts the files back as they were when the app was built.
 fn reset(session: &Shared, place: &Place) {
     let mut session = session.borrow_mut();
     let result = session.editor.reset(place);
@@ -279,13 +365,38 @@ fn reset(session: &Shared, place: &Place) {
     });
 }
 
-/// Shows a value in the running app without saving it.
-fn preview(id: InspectorElementId, value: f32, window: &mut Window, cx: &mut App) {
+/// Shows values in the running app without saving them.
+fn preview(
+    id: InspectorElementId,
+    values: Vec<(Property, f32)>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     window.defer(cx, move |window, cx| {
         window.with_inspector_state::<DivInspectorState, _>(Some(&id), cx, |state, _| {
-            if let Some(state) = state {
-                state.base_style.padding.left = Some(px(value).into());
-                state.base_style.padding.right = Some(px(value).into());
+            let Some(state) = state else { return };
+            for &(property, value) in &values {
+                let length = px(value);
+                match property {
+                    Property::SidePadding => {
+                        state.base_style.padding.left = Some(length.into());
+                        state.base_style.padding.right = Some(length.into());
+                    }
+                    Property::Height => {
+                        state.base_style.size.height = Some(Length::Definite(length.into()));
+                    }
+                    Property::Gap => {
+                        state.base_style.gap.width = Some(length.into());
+                        state.base_style.gap.height = Some(length.into());
+                    }
+                    Property::CornerRadius => {
+                        let corners = &mut state.base_style.corner_radii;
+                        corners.top_left = Some(length.into());
+                        corners.top_right = Some(length.into());
+                        corners.bottom_left = Some(length.into());
+                        corners.bottom_right = Some(length.into());
+                    }
+                }
             }
         });
         window.refresh();
@@ -294,6 +405,7 @@ fn preview(id: InspectorElementId, value: f32, window: &mut Window, cx: &mut App
 
 fn slider(
     id: InspectorElementId,
+    property: Property,
     value: f32,
     limits: RangeInclusive<u16>,
     session: Shared,
@@ -310,8 +422,8 @@ fn slider(
         move |event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App| {
             let mut session = session.borrow_mut();
             session.message = None;
-            session.asking = false;
-            session.dragging = Some(at(event.position.x, &track.borrow()));
+            session.asking = None;
+            session.dragging = Some((property, at(event.position.x, &track.borrow())));
             window.refresh();
         }
     };
@@ -323,15 +435,19 @@ fn slider(
             window.on_mouse_event(move |event: &MouseMoveEvent, _, window, cx| {
                 let mut session = moving.borrow_mut();
                 let to = at(event.position.x, &bounds);
-                if session.dragging.is_some_and(|now| now != to) {
-                    session.dragging = Some(to);
-                    preview(id.clone(), f32::from(to), window, cx);
+                if session.dragging.is_some_and(|(p, now)| p == property && now != to) {
+                    session.dragging = Some((property, to));
+                    window.refresh();
+                    let _ = (&id, cx);
                 }
             });
             window.on_mouse_event(move |_: &MouseUpEvent, _, window, _| {
                 let mut session = session.borrow_mut();
-                if let Some(to) = session.dragging.take() {
-                    session.unsaved = Some(to);
+                if let Some((p, to)) = session.dragging
+                    && p == property
+                {
+                    session.dragging = None;
+                    session.unsaved.insert(property, to);
                     window.refresh();
                 }
             });
@@ -340,7 +456,7 @@ fn slider(
     .absolute()
     .size_full();
     div()
-        .id("slider")
+        .id(gpui::ElementId::Name(format!("slider-{}", property.label()).into()))
         .relative()
         .h(px(TARGET))
         .flex()

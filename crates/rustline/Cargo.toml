@@ -1,6 +1,6 @@
 [package]
 name = "rustline"
-description = "Change spacing in a running GPUI app and save it to the source."
+description = "Change spacing, size and shape in a running GPUI app and save it to the source."
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

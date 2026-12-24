@@ -19,9 +19,9 @@ cargo run -p one-button
 3. Let go, then press **Save**. The number is saved in `examples/one-button/src/lib.rs`.
 4. Run `git diff` to see the one line that changed.
 
-`cargo run -p gallery` shows every component Rustline has tokens for, in every state, for review. There the playground's padding comes from a design token, so Save asks: this one only, or all of them? The first writes a number into that line. The second changes the token in `crates/rustline-design`.
+`cargo run -p gallery` shows every component Rustline has tokens for, in every state, for review. There the playground has a row for its side padding and one for its height, both from design tokens, so Save asks: this one only, or all of them? The first writes a number into that line. The second changes the token in `crates/rustline-design`.
 
-**Reset** puts the file back as it was when the app was built. The new size shows while the button is chosen. If you choose something else, the old size comes back until you run the app again.
+The panel shows a row for each property the element writes as a number: side padding, height, gap and corner radius. **Reset** puts the files back as they were when the app was built. The new size shows while the button is chosen. If you choose something else, the old size comes back until you run the app again.
 
 ## The problem
 

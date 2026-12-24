@@ -1,6 +1,8 @@
 //! Finds one number in a Rust file and replaces it, or refuses.
 //!
-//! The number may be written in place, as in `.px(px(16.))`, or come from a token, as in
+//! An element can have several properties with a number each: `.px(px(16.))` is its side padding,
+//! `.h(px(40.))` its height, `.gap(px(8.))` its gap and `.rounded(px(12.))` its corner radius.
+//! The number may be written in place or come from a token, as in
 //! `.px(px(button_small::LEADING_SPACE))`. A token can be changed for this one element, by
 //! writing a number in its place, or for every element that uses it, by changing its definition.
 
@@ -22,6 +24,59 @@ pub struct Place {
     pub column: usize,
 }
 
+/// One thing about an element that holds a number, in the order a designer reads them.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum Property {
+    /// `.px(px(16.))`: the space on each side.
+    SidePadding,
+    /// `.h(px(40.))`.
+    Height,
+    /// `.gap(px(8.))`: the space between children.
+    Gap,
+    /// `.rounded(px(12.))`. A fully round element, `.rounded_full()`, has no number to change.
+    CornerRadius,
+}
+
+impl Property {
+    pub const ALL: [Property; 4] =
+        [Property::SidePadding, Property::Height, Property::Gap, Property::CornerRadius];
+
+    /// The GPUI method that sets it.
+    fn method(self) -> &'static str {
+        match self {
+            Property::SidePadding => "px",
+            Property::Height => "h",
+            Property::Gap => "gap",
+            Property::CornerRadius => "rounded",
+        }
+    }
+
+    fn of_method(name: &str) -> Option<Property> {
+        Property::ALL.into_iter().find(|p| p.method() == name)
+    }
+
+    /// What the panel calls it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Property::SidePadding => "Side padding",
+            Property::Height => "Height",
+            Property::Gap => "Gap",
+            Property::CornerRadius => "Corner radius",
+        }
+    }
+
+    /// What an app allows when it sets no limits of its own. Hypothesis, from Material 3's
+    /// scales: button heights 32 to 56, spacing 0 to 24, corners 0 to 28.
+    pub fn default_limits(self) -> RangeInclusive<u16> {
+        match self {
+            Property::SidePadding => 0..=48,
+            Property::Height => 32..=56,
+            Property::Gap => 0..=24,
+            Property::CornerRadius => 0..=28,
+        }
+    }
+}
+
 /// A named value the padding comes from, such as `button_small::LEADING_SPACE`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Token {
@@ -37,6 +92,7 @@ pub struct Token {
 pub enum Error {
     OutsideProject,
     FileChanged,
+    /// The element has no number for that property, or none Rustline can change safely.
     NoPadding,
     OutsideLimits(RangeInclusive<u16>),
     /// The padding comes from this token. Choose `detach` or `set_token`.
@@ -56,7 +112,7 @@ impl fmt::Display for Error {
                 f,
                 "The code changed since the app was built. Restart the app, then try again."
             ),
-            Self::NoPadding => write!(f, "Side padding can't be changed here."),
+            Self::NoPadding => write!(f, "Nothing here can be changed safely."),
             Self::OutsideLimits(limits) => {
                 write!(f, "Choose from {} to {} px.", limits.start(), limits.end())
             }
@@ -86,17 +142,25 @@ impl From<io::Error> for Error {
 }
 
 struct Source {
-    /// The text the app was built from. Element places refer to this.
-    built: String,
-    /// The text we expect to find on disk now.
+    /// The elements in the text the app was built from. Element places refer to these.
+    built_elements: Vec<Element>,
+    /// The text we expect to find on disk now, and its elements.
     current: String,
+    current_elements: Vec<Element>,
+}
+
+impl Source {
+    fn new(text: String) -> Self {
+        let elements = elements(&text);
+        Self { built_elements: elements.clone(), current: text, current_elements: elements }
+    }
 }
 
 /// Edits files inside one project folder.
 pub struct Editor {
     root: PathBuf,
     built_at: SystemTime,
-    limits: RangeInclusive<u16>,
+    limits: HashMap<Property, RangeInclusive<u16>>,
     sources: HashMap<PathBuf, Source>,
     undo: Vec<(PathBuf, String)>,
     /// Every `const` in the project, read when first needed and dropped after any save.
@@ -105,7 +169,8 @@ pub struct Editor {
 
 impl Editor {
     /// `built_at` is when the running app was built. Newer files are refused.
-    /// `limits` is the side padding the design system allows, in pixels.
+    /// `limits` is the side padding the design system allows, in pixels. Other properties take
+    /// their defaults until `with_limits` sets them.
     pub fn new(
         root: impl AsRef<Path>,
         built_at: SystemTime,
@@ -114,20 +179,50 @@ impl Editor {
         Ok(Self {
             root: root.as_ref().canonicalize()?,
             built_at,
-            limits,
+            limits: HashMap::from([(Property::SidePadding, limits)]),
             sources: HashMap::new(),
             undo: Vec::new(),
             definitions: None,
         })
     }
 
+    /// What the design system allows for one property, in pixels.
+    pub fn with_limits(mut self, property: Property, limits: RangeInclusive<u16>) -> Self {
+        self.limits.insert(property, limits);
+        self
+    }
+
     pub fn limits(&self) -> RangeInclusive<u16> {
-        self.limits.clone()
+        self.limits_of(Property::SidePadding)
+    }
+
+    pub fn limits_of(&self, property: Property) -> RangeInclusive<u16> {
+        self.limits.get(&property).cloned().unwrap_or_else(|| property.default_limits())
+    }
+
+    /// The properties this element has a changeable number for, in reading order. One whose
+    /// token cannot be followed is left out, as if it were not written.
+    pub fn properties(&mut self, place: &Place) -> Result<Vec<Property>, Error> {
+        let (_, element) = self.element(place)?;
+        let mut found = Vec::new();
+        for property in Property::ALL {
+            if matches!(element.values.get(&property), Some(Some(_)))
+                && self.value(place, property).is_ok()
+            {
+                found.push(property);
+            }
+        }
+        Ok(found)
     }
 
     /// The side padding in pixels, whether written in place or through a token.
     pub fn side_padding(&mut self, place: &Place) -> Result<f32, Error> {
-        match self.locate(place)? {
+        self.value(place, Property::SidePadding)
+    }
+
+    /// A property's value in pixels, whether written in place or through a token.
+    pub fn value(&mut self, place: &Place, property: Property) -> Result<f32, Error> {
+        match self.locate(place, property)? {
             (path, Value::Number(range)) => parse(&self.sources[&path].current[range]),
             (_, Value::Token { path, .. }) => Ok(self.resolve(&path)?.1),
         }
@@ -135,7 +230,14 @@ impl Editor {
 
     /// The token the side padding comes from, if it comes from one.
     pub fn token(&mut self, place: &Place) -> Result<Option<Token>, Error> {
-        let (_, Value::Token { path, .. }) = self.locate(place)? else { return Ok(None) };
+        self.token_of(place, Property::SidePadding)
+    }
+
+    /// The token a property comes from, if it comes from one.
+    pub fn token_of(&mut self, place: &Place, property: Property) -> Result<Option<Token>, Error> {
+        let (_, Value::Token { path, .. }) = self.locate(place, property)? else {
+            return Ok(None);
+        };
         let (definition, value) = self.resolve(&path)?;
         let file = definition.file.strip_prefix(&self.root).unwrap_or(&definition.file).to_owned();
         Ok(Some(Token { name: path.join("::"), file, value }))
@@ -144,8 +246,14 @@ impl Editor {
     /// Replaces a side padding written in place. Every other byte stays the same.
     /// A padding that comes from a token is refused: use `detach` or `set_token`.
     pub fn set_side_padding(&mut self, place: &Place, pixels: u16) -> Result<(), Error> {
-        self.check_limits(pixels)?;
-        match self.locate(place)? {
+        self.set(place, Property::SidePadding, pixels)
+    }
+
+    /// Replaces a property's number written in place. One that comes from a token is refused:
+    /// use `detach_property` or `set_token_of`.
+    pub fn set(&mut self, place: &Place, property: Property, pixels: u16) -> Result<(), Error> {
+        self.check_limits(property, pixels)?;
+        match self.locate(place, property)? {
             (path, Value::Number(range)) => self.replace(&path, range, pixels),
             (_, Value::Token { path, .. }) => {
                 self.resolve(&path)?;
@@ -154,20 +262,40 @@ impl Editor {
         }
     }
 
-    /// Writes a number in place of the token, so only this element changes.
+    /// Writes a number in place of the side padding's token, so only this element changes.
     pub fn detach(&mut self, place: &Place, pixels: u16) -> Result<(), Error> {
-        self.check_limits(pixels)?;
-        let (path, value) = self.locate(place)?;
+        self.detach_property(place, Property::SidePadding, pixels)
+    }
+
+    /// Writes a number in place of the token, so only this element changes.
+    pub fn detach_property(
+        &mut self,
+        place: &Place,
+        property: Property,
+        pixels: u16,
+    ) -> Result<(), Error> {
+        self.check_limits(property, pixels)?;
+        let (path, value) = self.locate(place, property)?;
         match value {
             Value::Number(range) | Value::Token { range, .. } => self.replace(&path, range, pixels),
         }
     }
 
+    /// Changes the side padding's token, so everything that uses it changes.
+    pub fn set_token(&mut self, place: &Place, pixels: u16) -> Result<(), Error> {
+        self.set_token_of(place, Property::SidePadding, pixels)
+    }
+
     /// Changes the token's definition, so everything that uses it changes.
     /// If the token points to another token, it now holds the number instead.
-    pub fn set_token(&mut self, place: &Place, pixels: u16) -> Result<(), Error> {
-        self.check_limits(pixels)?;
-        let (_, Value::Token { path, .. }) = self.locate(place)? else {
+    pub fn set_token_of(
+        &mut self,
+        place: &Place,
+        property: Property,
+        pixels: u16,
+    ) -> Result<(), Error> {
+        self.check_limits(property, pixels)?;
+        let (_, Value::Token { path, .. }) = self.locate(place, property)? else {
             return Err(Error::NoPadding);
         };
         let (definition, _) = self.resolve(&path)?;
@@ -180,12 +308,12 @@ impl Editor {
         !self.undo.is_empty()
     }
 
-    /// Whether this element's file, or its token's file, has been changed in this session.
+    /// Whether this element's file, or any of its tokens' files, has been changed in this session.
     pub fn has_changes(&mut self, place: &Place) -> bool {
         self.files_of(place).iter().any(|file| self.undo.iter().any(|(path, _)| path == file))
     }
 
-    /// Puts this element's file, and its token's file, back as they were when the app was built.
+    /// Puts this element's file, and its tokens' files, back as they were when the app was built.
     pub fn reset(&mut self, place: &Place) -> Result<(), Error> {
         for file in self.files_of(place) {
             let Some(first) = self.undo.iter().position(|(path, _)| *path == file) else {
@@ -199,9 +327,9 @@ impl Editor {
         Ok(())
     }
 
-    /// The element's own file, then the file that defines the token it read when the app was
-    /// built, if it read one. The built source is the truth here: after "This one only" the
-    /// element reads a number, but the token's file may still carry an earlier change.
+    /// The element's own file, then the files that define the tokens it read when the app was
+    /// built. The built source is the truth here: after "This one only" the element reads a
+    /// number, but the token's file may still carry an earlier change.
     fn files_of(&mut self, place: &Place) -> Vec<PathBuf> {
         let mut files = Vec::new();
         let Ok(path) = self.root.join(&place.file).canonicalize() else { return files };
@@ -209,15 +337,19 @@ impl Editor {
         if self.check_unchanged(&path).is_err() {
             return files;
         }
-        let built = paddings(&self.sources[&path].built)
-            .into_iter()
-            .find(|p| (p.line, p.column) == (place.line, place.column))
-            .and_then(|p| p.value);
-        if let Some(Value::Token { path, .. }) = built
-            && let Ok((definition, _)) = self.resolve(&path)
-            && !files.contains(&definition.file)
-        {
-            files.push(definition.file);
+        let built = self.sources[&path]
+            .built_elements
+            .iter()
+            .find(|e| (e.line, e.column) == (place.line, place.column))
+            .map(|e| e.values.clone())
+            .unwrap_or_default();
+        for value in built.into_values() {
+            if let Some(Value::Token { path, .. }) = value
+                && let Ok((definition, _)) = self.resolve(&path)
+                && !files.contains(&definition.file)
+            {
+                files.push(definition.file);
+            }
         }
         files
     }
@@ -233,12 +365,9 @@ impl Editor {
         Ok(())
     }
 
-    fn check_limits(&self, pixels: u16) -> Result<(), Error> {
-        if self.limits.contains(&pixels) {
-            Ok(())
-        } else {
-            Err(Error::OutsideLimits(self.limits.clone()))
-        }
+    fn check_limits(&self, property: Property, pixels: u16) -> Result<(), Error> {
+        let limits = self.limits_of(property);
+        if limits.contains(&pixels) { Ok(()) } else { Err(Error::OutsideLimits(limits)) }
     }
 
     /// Replaces one range of one file with the number, keeping how the old number was written:
@@ -258,7 +387,14 @@ impl Editor {
         Ok(())
     }
 
-    fn locate(&mut self, place: &Place) -> Result<(PathBuf, Value), Error> {
+    fn locate(&mut self, place: &Place, property: Property) -> Result<(PathBuf, Value), Error> {
+        let (path, mut element) = self.element(place)?;
+        let value = element.values.remove(&property).flatten();
+        Ok((path, value.ok_or(Error::NoPadding)?))
+    }
+
+    /// The element at a place, as it is in the file now.
+    fn element(&mut self, place: &Place) -> Result<(PathBuf, Element), Error> {
         let path = self.root.join(&place.file).canonicalize()?;
         if !path.starts_with(&self.root) {
             return Err(Error::OutsideProject);
@@ -266,12 +402,12 @@ impl Editor {
         self.check_unchanged(&path)?;
         let source = &self.sources[&path];
         // An edit can move later code along its line, so match by order, not by column.
-        let index = paddings(&source.built)
+        let index = source
+            .built_elements
             .iter()
-            .position(|p| (p.line, p.column) == (place.line, place.column))
+            .position(|e| (e.line, e.column) == (place.line, place.column))
             .ok_or(Error::NoPadding)?;
-        let value = paddings(&source.current).swap_remove(index).value;
-        Ok((path, value.ok_or(Error::NoPadding)?))
+        Ok((path, source.current_elements[index].clone()))
     }
 
     /// Finds the token's own definition, and the number it comes to.
@@ -291,9 +427,8 @@ impl Editor {
             };
             let own = own.get_or_insert_with(|| definition.clone());
             match &definition.value {
-                Value::Number(range) => {
-                    let text = fs::read_to_string(&definition.file)?;
-                    let value = parse(&text[range.clone()])?;
+                Value::Number(_) => {
+                    let value = definition.number.ok_or(Error::UnknownToken(name))?;
                     return Ok((own.clone(), value));
                 }
                 Value::Token { path: next, .. } => path = next.clone(),
@@ -324,8 +459,7 @@ impl Editor {
         if fs::metadata(path)?.modified()? > self.built_at {
             return Err(Error::FileChanged);
         }
-        let source = Source { built: text.clone(), current: text };
-        self.sources.insert(path.to_owned(), source);
+        self.sources.insert(path.to_owned(), Source::new(text));
         Ok(())
     }
 
@@ -336,6 +470,7 @@ impl Editor {
         fs::set_permissions(&temporary, fs::metadata(path)?.permissions())?;
         fs::rename(&temporary, path)?;
         if let Some(source) = self.sources.get_mut(path) {
+            source.current_elements = elements(&text);
             source.current = text;
         }
         // A save may have moved or changed a definition, so read them again when next needed.
@@ -410,14 +545,16 @@ impl Value {
     }
 }
 
-/// One element, such as `div()`, and the value in its `.px(px(...))` if there is exactly one.
-struct Padding {
+/// One element, such as `div()`, and the value of each property set on its chain.
+/// A property set twice is kept with no value, because changing one would be a guess.
+#[derive(Clone)]
+struct Element {
     line: usize,
     column: usize,
-    value: Option<Value>,
+    values: HashMap<Property, Option<Value>>,
 }
 
-fn paddings(text: &str) -> Vec<Padding> {
+fn elements(text: &str) -> Vec<Element> {
     let mut finder = Finder { text, found: Vec::new() };
     if let Ok(file) = syn::parse_file(text) {
         finder.visit_file(&file);
@@ -427,16 +564,17 @@ fn paddings(text: &str) -> Vec<Padding> {
 
 struct Finder<'a> {
     text: &'a str,
-    found: Vec<Padding>,
+    found: Vec<Element>,
 }
 
 impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        let mut values = Vec::new();
+        let mut values: HashMap<Property, Option<Value>> = HashMap::new();
         let mut next = call;
         let base = loop {
-            if next.method == "px" {
-                values.push(self.value(next));
+            if let Some(property) = Property::of_method(&next.method.to_string()) {
+                let value = self.value(next);
+                values.entry(property).and_modify(|first| *first = None).or_insert(value);
             }
             for argument in &next.args {
                 self.visit_expr(argument);
@@ -447,17 +585,13 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             }
         };
         let start = base.span().start();
-        self.found.push(Padding {
-            line: start.line,
-            column: start.column + 1,
-            value: if values.len() == 1 { values.remove(0) } else { None },
-        });
+        self.found.push(Element { line: start.line, column: start.column + 1, values });
         self.visit_expr(base);
     }
 }
 
 impl Finder<'_> {
-    /// Accepts only `.px(px(...))` holding a plain number or a name.
+    /// Accepts only `.method(px(...))` holding a plain number or a name.
     fn value(&self, call: &ExprMethodCall) -> Option<Value> {
         let Some(Expr::Call(inner)) = call.args.first() else { return None };
         let Expr::Path(function) = &*inner.func else { return None };
@@ -476,6 +610,8 @@ struct Definition {
     modules: Vec<String>,
     name: String,
     value: Value,
+    /// The number, when the value is one, read when the file was.
+    number: Option<f32>,
 }
 
 impl Definition {
@@ -512,11 +648,16 @@ impl<'ast> Visit<'ast> for Definer<'_> {
 
     fn visit_item_const(&mut self, constant: &'ast ItemConst) {
         if let Some(value) = Value::of(&constant.expr, self.text) {
+            let number = match &value {
+                Value::Number(range) => self.text[range.clone()].parse().ok(),
+                Value::Token { .. } => None,
+            };
             self.found.push(Definition {
                 file: self.file.to_owned(),
                 modules: self.modules.clone(),
                 name: constant.ident.to_string(),
                 value,
+                number,
             });
         }
     }
