@@ -355,7 +355,9 @@ impl Gallery {
             .gap(px(SPACE_150))
             .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
             .child(caption("Small, filled"));
-        // The library icon, top right: back to the list of components.
+        // The library icon, top right: back to the list of components. Its 48 px target bleeds
+        // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
+        // with the page edge and level with the heading's cap height. Optical, not box maths.
         let library = div()
             .id("library")
             .size(px(target::MINIMUM))
@@ -374,7 +376,14 @@ impl Gallery {
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(div().flex().justify_between().items_start().child(heading).child(library))
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_start()
+                    .child(heading)
+                    .child(library.mr(px(-15.)).mt(px(-9.))),
+            )
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
     }

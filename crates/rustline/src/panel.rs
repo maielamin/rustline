@@ -105,7 +105,9 @@ fn panel(
         session.borrow_mut().clear();
         div().child(heading("Choose something to adjust")).child(note("Click it in the app."))
     } else {
-        // The pick control, top left, away from the app's own corner: choose something else.
+        // The pick control, top left: choose something else. Its 48 px target bleeds 12 px into
+        // the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush with
+        // the text below it. Optical alignment, not box maths.
         let pick = div()
             .id("pick")
             .size(px(TARGET))
@@ -125,7 +127,7 @@ fn panel(
             .flex()
             .flex_col()
             .gap_6()
-            .child(div().flex().justify_start().mt(px(-12.)).mb(px(-12.)).child(pick))
+            .child(div().flex().justify_start().mt(px(-12.)).mb(px(-12.)).ml(px(-15.)).child(pick))
             .children(inspector.render_inspector_states(window, cx))
     };
     div()
