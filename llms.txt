@@ -4,8 +4,6 @@
 
 Rustline is for desktop apps built with GPUI, the Rust UI framework from the team behind the Zed editor. It is not a Figma replacement, it does not skip code review, and it is not for web apps.
 
-Related terms: GPUI, Zed, Rust UI, desktop app, design to code, live editing, visual editing, designer handoff, spacing, padding, inspector.
-
 ## Docs
 
 - [README](https://github.com/maielamin/rustline/blob/main/README.md): what Rustline is, the problem, and the tools that already exist
