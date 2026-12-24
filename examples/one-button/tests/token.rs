@@ -77,29 +77,39 @@ fn main() {
     let button = point(px(240.), px(240.));
 
     // The panel's rows move as captions and questions come and go, so find them in the picture.
-    // Sliders: the grey track crosses x = 890. Buttons: a face crosses x = 530, inside the left
-    // button and clear of its label; filled faces are one long run, outlined ones two thin runs.
-    let scan = |cx: &mut VisualTestAppContext, x: f32| -> Vec<(f32, f32, bool)> {
+    // Sliders: the track crosses x = 850, clear of every word, grey where empty and orange where
+    // filled. Buttons: a face crosses x = 530, inside the left button and clear of its label;
+    // a filled face is one tall run, an outlined one two thin runs 40 px apart.
+    let scan = |cx: &mut VisualTestAppContext, x: f32| -> Vec<(f32, f32, [u8; 3])> {
         let image = picture(cx, "scan");
         let scale = image.height() as f32 / 480.;
         let column = (x * scale) as u32;
-        // Each run of non-white pixels: top, bottom, and whether it starts light grey.
-        let mut runs: Vec<(u32, u32, bool)> = Vec::new();
+        // Each run of non-white pixels, with the colour at its middle, clear of soft edges.
+        let mut runs: Vec<(u32, u32)> = Vec::new();
         for y in 0..image.height() {
-            let p = &image.get_pixel(column, y).0[..3];
-            let white = p.iter().all(|&c| c >= 0xf4);
+            let white = image.get_pixel(column, y).0[..3].iter().all(|&c| c >= 0xf4);
             match runs.last_mut() {
                 Some(run) if !white && run.1 == y => run.1 = y + 1,
-                _ if !white => runs.push((y, y + 1, p.iter().all(|&c| c >= 0xc0))),
+                _ if !white => runs.push((y, y + 1)),
                 _ => {}
             }
         }
-        runs.into_iter().map(|(a, b, light)| (a as f32 / scale, b as f32 / scale, light)).collect()
+        runs.into_iter()
+            .map(|(a, b)| {
+                let p = image.get_pixel(column, (a + b) / 2).0;
+                (a as f32 / scale, b as f32 / scale, [p[0], p[1], p[2]])
+            })
+            .collect()
+    };
+    let is_track = |c: [u8; 3]| {
+        let grey = c.iter().all(|&v| (0xc8..=0xe8).contains(&v)) && c[0].abs_diff(c[2]) <= 0x10;
+        let orange = c[0] >= 0xa0 && c[1] <= 0x60 && c[2] <= 0x40;
+        grey || orange
     };
     let sliders = |cx: &mut VisualTestAppContext| -> Vec<f32> {
-        scan(cx, 890.)
+        scan(cx, 850.)
             .into_iter()
-            .filter(|&(a, b, light)| light && (2.0..=6.0).contains(&(b - a)))
+            .filter(|&(a, b, c)| is_track(c) && (1.5..=6.0).contains(&(b - a)))
             .map(|(a, b, _)| (a + b) / 2.)
             .collect()
     };
@@ -112,7 +122,11 @@ fn main() {
             if b - a >= 30. {
                 found.push((a + b) / 2.);
                 i += 1;
-            } else if i + 1 < runs.len() && (34.0..=46.0).contains(&(runs[i + 1].1 - a)) {
+            } else if i + 1 < runs.len()
+                && b - a <= 3.
+                && runs[i + 1].1 - runs[i + 1].0 <= 3.
+                && (36.0..=44.0).contains(&(runs[i + 1].1 - a))
+            {
                 found.push((a + runs[i + 1].1) / 2.);
                 i += 2;
             } else {
