@@ -1,6 +1,6 @@
 //! Component tokens, named after each component's anatomy.
 
-/// A small button: container, label text, optional icon, and a state layer.
+/// A small button: container, label text, optional icon, outline, and a state layer.
 /// Source: the `ButtonSmallTokens` file in Google's Jetpack Compose code.
 pub mod button_small {
     use crate::reference::{SPACE_100, SPACE_200};

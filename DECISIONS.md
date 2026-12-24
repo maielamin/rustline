@@ -64,13 +64,13 @@ Rustline refuses side padding outside the limits an app sets. The example allows
 
 ### Keep Material's tokens and names in one crate
 
-`crates/rustline-design` holds Material's spacing, corners, type scale, state strengths and the small button's parts. It keeps Material's three tiers and its names, so a designer can match a value to Google's documentation. COMPONENTS.md maps all 60 Component Gallery components to Material, and lists the 30 that Material doesn't cover.
+`crates/rustline-design` holds Material's spacing, corners, type scale, state strengths and the small button's parts. It keeps Material's three tiers and its names, so a designer can match a value to Google's documentation. COMPONENTS.md has one row, the small button, checked against Google's file. The other 59 Component Gallery components are listed by name only.
 
 - **Verified:** the values come from Google's Jetpack Compose token files, version 41.1.19.
 - **Tested:** the tests check that each space matches its name and that the small button matches the one-button example.
 - **Unknown:** the example's press colour uses 12% from Material Web. The newer Compose files say 10%. We have not yet chosen which to follow.
 - **Left as it is:** the example and the panel do not use the crate yet. Rustline refuses named values, so moving to tokens waits for the design token question under "Still open".
-- **Left as it is:** components Material doesn't cover get no invented names until Rustline needs them.
+- **Left as it is:** no component gets a Material name or a parts list until its Google token file has been read. A first draft mapped all 60 from memory; we took that out, because an unchecked anatomy looks the same as a checked one.
 
 ### Show a press straight away
 
