@@ -105,6 +105,14 @@ The Component Gallery's Alert is a message set into the page that tells the pers
 - **Verified:** the Compose `tokens` directory listed on 2026-12-25 through GitHub's API; the Material Web `tokens` directory; a search of m3.material.io for banner and alert, which found the glossary and the States page and no component page.
 - **Left as it is:** Material's nearest components are the Snackbar, a brief message at the bottom of the screen, and the Dialog, which Compose builds with a function called `AlertDialog`. The Component Gallery lists those as Toast and Modal, so they get their rows under those names and not here.
 
+### Avatar: a part of other components, so there is no row
+
+The Component Gallery's Avatar is a small picture or pair of initials that stands for a person. Material 3 has no avatar component. Google's Jetpack Compose token set at version 41.1.19 has no `AvatarTokens` file; Material Web's token set has none; and the Material 3 site has no page for it. Material treats the avatar as a part of other components: a list item's leading avatar, a chip's avatar form, and a trailing avatar on the search bar and the top app bar. So its sizes live in those components' files, and they will come into the crate with those rows. Rustline will not give it an anatomy of its own.
+
+- **Verified:** the Compose and Material Web `tokens` directories listed on 2026-12-25; a search of m3.material.io for avatar, which found it only inside Lists, Chips, Search, App bars, Cards and Bottom sheets. Google's `ListTokens`, version 41.1.19, holds `ItemLeadingAvatarSize` at 40 dp, `ItemLeadingAvatarShape` at `CornerFull`, `ItemLeadingAvatarLabelFont` at `TitleMedium` and the colours `PrimaryContainer` and `OnPrimaryContainer`.
+- **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
+- **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
