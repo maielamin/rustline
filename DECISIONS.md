@@ -98,6 +98,13 @@ The first component in the Component Gallery's list is Accordion, a stack of hea
 - **Left as it is:** an app that needs an accordion can build one from List and Card parts once those rows exist. Hypothesis: that is what designers using Material already do.
 - **Left as it is:** the gallery's library still lists Accordion in grey with the other unchecked names. It will never get a page, and a mark for that would be a visual change for one name; it can come when a second name joins it.
 
+### Alert: Material has no tokens, so there is no row
+
+The Component Gallery's Alert is a message set into the page that tells the person something has happened, often coloured by how serious it is. Material 3 has no such component. Google's Jetpack Compose token set at version 41.1.19 has no file for an alert or a banner; Material Web's token set has none; and the Material 3 site has no component page for either, though its glossary still defines a banner and its States page names one. Material 2 had Banners, and they were dropped. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose `tokens` directory listed on 2026-12-25 through GitHub's API; the Material Web `tokens` directory; a search of m3.material.io for banner and alert, which found the glossary and the States page and no component page.
+- **Left as it is:** Material's nearest components are the Snackbar, a brief message at the bottom of the screen, and the Dialog, which Compose builds with a function called `AlertDialog`. The Component Gallery lists those as Toast and Modal, so they get their rows under those names and not here.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
