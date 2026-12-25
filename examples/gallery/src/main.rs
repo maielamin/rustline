@@ -1,9 +1,9 @@
-use gallery::{Gallery, HEIGHT, PANEL, WIDTH};
+use gallery::{Assets, Gallery, HEIGHT, PANEL, WIDTH};
 use gpui::{App, Bounds, WindowBounds, WindowOptions, prelude::*, px, size};
 use gpui_platform::application;
 
 fn main() {
-    application().run(|cx: &mut App| {
+    application().with_assets(Assets).run(|cx: &mut App| {
         #[cfg(debug_assertions)]
         {
             let built_at = std::env::current_exe()

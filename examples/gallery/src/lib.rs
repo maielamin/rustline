@@ -1,9 +1,11 @@
 //! Every component Rustline has tokens for, in every state Material defines, so a designer can
 //! review each one on screen. Every size comes from `rustline_design`. The colours are our own.
 
+use std::borrow::Cow;
+
 use gpui::{
-    Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString, Window, div,
-    prelude::*, px, rgb,
+    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
+    Window, div, prelude::*, px, rgb, svg,
 };
 use rustline_design::component::{button_filled, button_small};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
@@ -155,15 +157,105 @@ fn section(title: &'static str) -> Div {
         .child(typed(div(), typescale::TITLE_SMALL).text_color(rgb(INK)).child(title))
 }
 
+/// Every component in the Component Gallery, in alphabetical order. Only those with a page,
+/// see `has_page`, can be opened; the rest are listed so the queue is visible.
+pub const COMPONENTS: [&str; 60] = [
+    "Accordion",
+    "Alert",
+    "Avatar",
+    "Badge",
+    "Breadcrumbs",
+    "Button",
+    "Button group",
+    "Card",
+    "Carousel",
+    "Checkbox",
+    "Color picker",
+    "Combobox",
+    "Date input",
+    "Datepicker",
+    "Drawer",
+    "Dropdown menu",
+    "Empty state",
+    "Fieldset",
+    "File",
+    "File upload",
+    "Footer",
+    "Form",
+    "Header",
+    "Heading",
+    "Hero",
+    "Icon",
+    "Image",
+    "Label",
+    "Link",
+    "List",
+    "Modal",
+    "Navigation",
+    "Pagination",
+    "Popover",
+    "Progress bar",
+    "Progress indicator",
+    "Quote",
+    "Radio button",
+    "Rating",
+    "Rich text editor",
+    "Search input",
+    "Segmented control",
+    "Select",
+    "Separator",
+    "Skeleton",
+    "Skip link",
+    "Slider",
+    "Spinner",
+    "Stack",
+    "Stepper",
+    "Table",
+    "Tabs",
+    "Text input",
+    "Textarea",
+    "Toast",
+    "Toggle",
+    "Tooltip",
+    "Tree view",
+    "Video",
+    "Visually hidden",
+];
+
+/// Which components have a page so far.
+pub fn has_page(name: &str) -> bool {
+    name == "Button"
+}
+
+/// The gallery's own files, for the one icon it draws: a grid, for the library of components.
+pub struct Assets;
+
+impl AssetSource for Assets {
+    fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
+        Ok(match path {
+            "icons/grid_view.svg" => {
+                Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            _ => None,
+        })
+    }
+
+    fn list(&self, _: &str) -> anyhow::Result<Vec<SharedString>> {
+        Ok(Vec::new())
+    }
+}
+
 pub struct Gallery {
     /// The playground button's label. Click the button, then type to change it.
     pub label: String,
+    /// The component on screen, or the library when there is none.
+    pub page: Option<&'static str>,
     focus: FocusHandle,
 }
 
 impl Gallery {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        Self { label: FIRST_LABEL.into(), focus: cx.focus_handle() }
+        Self { label: FIRST_LABEL.into(), page: Some("Button"), focus: cx.focus_handle() }
     }
 
     /// The playground: a small filled button that reacts to the mouse and the keyboard like a
@@ -218,23 +310,91 @@ impl Gallery {
     }
 }
 
-impl Render for Gallery {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl Gallery {
+    /// The library: every component by name, in alphabetical order. Those with a page open.
+    fn library(&self, cx: &mut Context<Self>) -> Div {
+        let heading = div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_150))
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Components"))
+            .child(caption("In alphabetical order. Those in ink have a page."));
+        let mut list = div()
+            .id("components")
+            .overflow_y_scroll()
+            .flex()
+            .flex_wrap()
+            .gap_x(px(SPACE_600))
+            .gap_y(px(SPACE_150));
+        for name in COMPONENTS {
+            let cell =
+                typed(div(), typescale::BODY_LARGE).w(px(180.)).h(px(28.)).flex().items_center();
+            list = list.child(if has_page(name) {
+                cell.id(name)
+                    .text_color(rgb(INK))
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(rgb(0x6e6e73)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.page = Some(name);
+                        cx.notify();
+                    }))
+                    .child(name)
+                    .into_any_element()
+            } else {
+                cell.text_color(rgb(0x8e8e93)).child(name).into_any_element()
+            });
+        }
+        div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
             .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
             .child(caption("Small, filled"));
+        // The library icon, top right: back to the list of components. Its 48 px target bleeds
+        // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
+        // with the page edge and level with the heading's cap height. Optical, not box maths.
+        let library = div()
+            .id("library")
+            .size(px(target::MINIMUM))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(0xe8e8ed)))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.page = None;
+                cx.notify();
+            }))
+            .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
-            .size_full()
-            .p(px(SPACE_600))
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .bg(rgb(PAPER))
-            .child(heading)
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_start()
+                    .child(heading)
+                    .child(library.mr(px(-15.)).mt(px(-9.))),
+            )
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+}
+
+impl Render for Gallery {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = match self.page {
+            Some("Button") => self.button_page(cx),
+            _ => self.library(cx),
+        };
+        div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
     }
 }

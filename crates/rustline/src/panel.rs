@@ -4,12 +4,15 @@
 //! drag. **Save** writes them. **Reset** puts the files back as they were when the app was built.
 //! If a value comes from a shared token, Save asks whether the change is for this one or all.
 
-use std::{cell::RefCell, collections::HashMap, ops::RangeInclusive, path::Path, rc::Rc};
+use std::{
+    cell::RefCell, collections::HashMap, ops::RangeInclusive, path::Path, rc::Rc, sync::Arc,
+    sync::LazyLock,
+};
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Div, DivInspectorState, Inspector, InspectorElementId,
-    Length, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Stateful, Window, canvas, div,
-    prelude::*, px, relative, rgb,
+    AnyElement, App, Bounds, Context, Div, DivInspectorState, Image, ImageFormat, Inspector,
+    InspectorElementId, Length, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Stateful,
+    Window, canvas, div, img, prelude::*, px, relative, rgb,
 };
 
 use crate::{Editor, Place, Property, Token};
@@ -89,8 +92,6 @@ enum Kind {
     Primary,
     /// A safe alternative: outlined.
     Secondary,
-    /// A way out: plain text.
-    Tertiary,
 }
 
 fn panel(
@@ -104,17 +105,30 @@ fn panel(
         session.borrow_mut().clear();
         div().child(heading("Choose something to adjust")).child(note("Click it in the app."))
     } else {
+        // The pick control, top left: choose something else. Its 48 px target bleeds 12 px into
+        // the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush with
+        // the text below it. Optical alignment, not box maths.
+        let pick = div()
+            .id("pick")
+            .size(px(TARGET))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(HOVER)))
+            .active(|s| s.bg(rgb(PRESSED)))
+            .on_click(cx.listener(|inspector, _, window, _| {
+                inspector.start_picking();
+                window.refresh();
+            }))
+            .child(img(GRID_ICON.clone()).size(px(24.)));
         div()
             .flex()
             .flex_col()
             .gap_6()
+            .child(div().flex().justify_start().mt(px(-12.)).mb(px(-12.)).ml(px(-15.)).child(pick))
             .children(inspector.render_inspector_states(window, cx))
-            .child(button("choose", "Choose another", Kind::Tertiary, true).on_click(cx.listener(
-                |inspector, _, window, _| {
-                    inspector.start_picking();
-                    window.refresh();
-                },
-            )))
     };
     div()
         .size_full()
@@ -194,65 +208,33 @@ fn element_controls(
         })
     };
     let row_of = |property: Property| rows.iter().find(|r| r.property == property);
-    let status = message.unwrap_or_else(|| match (dragging, asking) {
-        (Some((property, value)), _) => {
-            let limits = row_of(property).map(|r| r.limits.clone()).unwrap_or(0..=0);
-            if value == *limits.start() {
-                format!("{value} px is the smallest this design allows.")
-            } else if value == *limits.end() {
-                format!("{value} px is the largest this design allows.")
-            } else {
-                String::new()
-            }
-        }
-        (None, Some(property)) => {
-            let row = row_of(property);
-            let name = row.and_then(|r| r.token.as_ref()).map_or("", |t| t.name.as_str());
-            let value = unsaved.get(&property).copied().unwrap_or(0);
-            format!(
-                "{} is {name}, shared. Save {value} px for this one, or for all of them?",
-                property.label()
-            )
-        }
-        (None, None) if !unsaved.is_empty() => "Not saved yet.".into(),
-        (None, None) => {
-            let shared: Vec<String> = rows
-                .iter()
-                .filter_map(|r| {
-                    r.token.as_ref().map(|t| format!("{} is {}", r.property.label(), t.name))
-                })
-                .collect();
-            if shared.is_empty() {
-                "Drag to change it.".into()
-            } else {
-                format!("Drag to change it. {}, shared.", shared.join("; "))
-            }
+    // Only a limit, a save or a refusal gets a line of text. The rows say the rest.
+    let status = message.or_else(|| {
+        let (property, value) = dragging?;
+        let limits = row_of(property)?.limits.clone();
+        if value == *limits.start() {
+            Some(format!("{value} px is the smallest this design allows."))
+        } else if value == *limits.end() {
+            Some(format!("{value} px is the largest this design allows."))
+        } else {
+            None
         }
     });
-    let buttons = if asking.is_some() {
-        div()
-            .flex()
-            .gap_2()
-            .child(action("this", "This one only", Kind::Secondary, true, apply_this))
-            .child(action("all", "All of them", Kind::Secondary, true, apply_all))
-    } else {
-        div()
-            .flex()
-            .gap_2()
-            .child(action("save", "Save", Kind::Primary, !unsaved.is_empty(), save))
-            .child(action("reset", "Reset", Kind::Secondary, !unsaved.is_empty() || changed, reset))
-    };
 
     let mut column = div().flex().flex_col().gap_4();
     for row in &rows {
         let _ = row.saved;
+        let mut title = div().flex().flex_col().child(heading(row.property.label()));
+        if let Some(token) = &row.token {
+            title = title.child(note(token.name.clone()).text_sm());
+        }
         column = column
             .child(
                 div()
                     .flex()
                     .justify_between()
                     .items_center()
-                    .child(heading(row.property.label()))
+                    .child(title)
                     .child(div().text_2xl().child(format!("{} px", row.shown))),
             )
             .child(slider(
@@ -262,9 +244,46 @@ fn element_controls(
                 row.limits.clone(),
                 session.clone(),
             ));
+        // Save stopped at this row's token: the question sits under its slider.
+        if asking == Some(row.property) {
+            column = column.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(action("this", "This one only", Kind::Secondary, true, apply_this))
+                    .child(action("all", "All of them", Kind::Secondary, true, apply_all)),
+            );
+        }
     }
-    column.child(buttons).child(note(status))
+    if asking.is_none() {
+        column = column.child(
+            div()
+                .flex()
+                .gap_2()
+                .child(action("save", "Save", Kind::Primary, !unsaved.is_empty(), save))
+                .child(action(
+                    "reset",
+                    "Reset",
+                    Kind::Secondary,
+                    !unsaved.is_empty() || changed,
+                    reset,
+                )),
+        );
+    }
+    if let Some(status) = status {
+        column = column.child(note(status));
+    }
+    column
 }
+
+/// Google's `grid_view` symbol, embedded as bytes: the panel runs inside other people's apps and
+/// cannot count on an icon file being served there. Licence beside the file.
+static GRID_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
+    Arc::new(Image::from_bytes(
+        ImageFormat::Svg,
+        include_bytes!("../assets/grid_view.svg").to_vec(),
+    ))
+});
 
 /// Whether the running app already shows this value for the property.
 fn previewed(style: &gpui::StyleRefinement, property: Property, value: f32) -> bool {
@@ -359,10 +378,7 @@ fn reset(session: &Shared, place: &Place) {
     let mut session = session.borrow_mut();
     let result = session.editor.reset(place);
     session.clear();
-    session.message = Some(match result {
-        Ok(()) => "Back to how it was built.".into(),
-        Err(why) => why.to_string(),
-    });
+    session.message = result.err().map(|why| why.to_string());
 }
 
 /// Shows values in the running app without saving them.
@@ -497,7 +513,6 @@ fn button(name: &'static str, label: &'static str, kind: Kind, enabled: bool) ->
     let face = match kind {
         Kind::Primary => face.bg(rgb(INK)).text_color(rgb(ON_INK)),
         Kind::Secondary => face.border_1().border_color(rgb(LINE)),
-        Kind::Tertiary => face.text_color(rgb(QUIET)),
     };
     let face = match (enabled, kind) {
         (false, _) => face.opacity(0.38),

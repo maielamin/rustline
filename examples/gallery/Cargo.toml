@@ -10,6 +10,7 @@ gpui = "0.3"
 gpui_platform = { version = "0.3", features = ["font-kit", "runtime_shaders"] }
 rustline = { path = "../../crates/rustline" }
 rustline-design = { path = "../../crates/rustline-design" }
+anyhow = "1"
 
 [dev-dependencies]
 gpui = { version = "0.3", features = ["test-support"] }

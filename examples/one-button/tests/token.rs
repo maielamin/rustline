@@ -75,23 +75,84 @@ fn main() {
     };
     let none = Modifiers::default();
     let button = point(px(240.), px(240.));
-    let slider = |value: f32| point(px(513. + 415. * (value - 16.) / 32.), px(111.));
-    // The height row sits under the padding row, and its slider runs from 32 to 56 px.
-    const HEIGHT_Y: f32 = 219.;
-    const BUTTONS_Y: f32 = 283.;
-    let height = |value: f32| point(px(513. + 415. * (value - 32.) / 24.), px(HEIGHT_Y));
-    // Save and Reset share the row under the sliders, half each. When Save asks, the two
-    // answers take the same two places.
+
+    // The panel's rows move as captions and questions come and go, so find them in the picture.
+    // Sliders: the track crosses x = 850, clear of every word, grey where empty and orange where
+    // filled. Buttons: a face crosses x = 530, inside the left button and clear of its label;
+    // a filled face is one tall run, an outlined one two thin runs 40 px apart.
+    let scan = |cx: &mut VisualTestAppContext, x: f32| -> Vec<(f32, f32, [u8; 3])> {
+        let image = picture(cx, "scan");
+        let scale = image.height() as f32 / 480.;
+        let column = (x * scale) as u32;
+        // Each run of non-white pixels, with the colour at its middle, clear of soft edges.
+        let mut runs: Vec<(u32, u32)> = Vec::new();
+        for y in 0..image.height() {
+            let white = image.get_pixel(column, y).0[..3].iter().all(|&c| c >= 0xf4);
+            match runs.last_mut() {
+                Some(run) if !white && run.1 == y => run.1 = y + 1,
+                _ if !white => runs.push((y, y + 1)),
+                _ => {}
+            }
+        }
+        runs.into_iter()
+            .map(|(a, b)| {
+                let p = image.get_pixel(column, (a + b) / 2).0;
+                (a as f32 / scale, b as f32 / scale, [p[0], p[1], p[2]])
+            })
+            .collect()
+    };
+    let is_track = |c: [u8; 3]| {
+        let grey = c.iter().all(|&v| (0xc8..=0xe8).contains(&v)) && c[0].abs_diff(c[2]) <= 0x10;
+        let orange = c[0] >= 0xa0 && c[1] <= 0x60 && c[2] <= 0x40;
+        grey || orange
+    };
+    let sliders = |cx: &mut VisualTestAppContext| -> Vec<f32> {
+        scan(cx, 850.)
+            .into_iter()
+            .filter(|&(a, b, c)| is_track(c) && (1.5..=6.0).contains(&(b - a)))
+            .map(|(a, b, _)| (a + b) / 2.)
+            .collect()
+    };
+    let buttons = |cx: &mut VisualTestAppContext| -> Vec<f32> {
+        let runs = scan(cx, 530.);
+        let mut found = Vec::new();
+        let mut i = 0;
+        while i < runs.len() {
+            let (a, b, _) = runs[i];
+            if b - a >= 30. {
+                found.push((a + b) / 2.);
+                i += 1;
+            } else if i + 1 < runs.len()
+                && b - a <= 3.
+                && runs[i + 1].1 - runs[i + 1].0 <= 3.
+                && (36.0..=44.0).contains(&(runs[i + 1].1 - a))
+            {
+                found.push((a + runs[i + 1].1) / 2.);
+                i += 2;
+            } else {
+                i += 1;
+            }
+        }
+        found
+    };
+    // Side padding runs from 16 to 48 px, height from 32 to 56 px, each on its own track.
+    let padding_at = |value: f32, y: f32| point(px(513. + 415. * (value - 16.) / 32.), px(y));
+    let height_at = |value: f32, y: f32| point(px(513. + 415. * (value - 32.) / 24.), px(y));
+    // Save and Reset share one row, half each. The two answers take the same two places,
+    // under the row they are about.
     let (left, right) = (614., 826.);
     let drag = |cx: &mut VisualTestAppContext, from: f32, to: f32| {
-        cx.simulate_mouse_down(window, slider(from), MouseButton::Left, none);
-        cx.simulate_mouse_move(window, slider(to), MouseButton::Left, none);
+        let y = sliders(cx)[0];
+        cx.simulate_mouse_down(window, padding_at(from, y), MouseButton::Left, none);
+        cx.simulate_mouse_move(window, padding_at(to, y), MouseButton::Left, none);
         draw(cx);
-        cx.simulate_mouse_up(window, slider(to), MouseButton::Left, none);
+        cx.simulate_mouse_up(window, padding_at(to, y), MouseButton::Left, none);
         draw(cx);
     };
-    let press = |cx: &mut VisualTestAppContext, x: f32, y: f32| {
-        cx.simulate_click(window, point(px(x), px(y)), none);
+    let press_row = |cx: &mut VisualTestAppContext, x: f32| {
+        let rows = buttons(cx);
+        assert_eq!(rows.len(), 1, "one row of buttons at a time: {rows:?}");
+        cx.simulate_click(window, point(px(x), px(rows[0])), none);
         draw(cx);
     };
 
@@ -104,51 +165,53 @@ fn main() {
     // Save on a token saves nothing yet. It asks.
     drag(&mut cx, 16., 24.);
     assert_eq!(app(), original, "nothing is saved by letting go");
-    press(&mut cx, left, BUTTONS_Y);
+    press_row(&mut cx, left);
     let asked = picture(&mut cx, "2-asked");
     assert_eq!(app(), original, "nothing is saved until the person chooses");
     assert_eq!(defined(), TOKENS);
 
-    press(&mut cx, left, BUTTONS_Y);
+    press_row(&mut cx, left);
     picture(&mut cx, "3-this-one");
     assert_eq!(app(), detached(24), "This one only writes a number in the button's own line");
     assert_eq!(defined(), TOKENS, "and leaves the token alone");
 
     // Reset puts the token back, and the next Save asks again.
-    press(&mut cx, right, BUTTONS_Y);
+    press_row(&mut cx, right);
     assert_eq!(app(), original, "Reset returns the token");
     drag(&mut cx, 16., 20.);
-    press(&mut cx, left, BUTTONS_Y);
+    press_row(&mut cx, left);
     let asked_again = picture(&mut cx, "asked-again");
     assert_eq!(app(), original);
     assert!(asked_again != asked, "the question shows the new value");
-    press(&mut cx, right, BUTTONS_Y);
+    press_row(&mut cx, right);
     picture(&mut cx, "4-all");
     assert_eq!(defined(), shared(20), "All of them writes the number into the token's own line");
     assert_eq!(app(), original, "and leaves the button reading the token");
 
-    press(&mut cx, right, BUTTONS_Y);
+    press_row(&mut cx, right);
     assert_eq!(defined(), TOKENS, "Reset returns the token's own line too");
     assert_eq!(app(), original);
 
     // A second row: height. Both rows unsaved, Save asks about each in turn.
-    cx.simulate_mouse_down(window, height(40.), MouseButton::Left, none);
-    cx.simulate_mouse_move(window, height(48.), MouseButton::Left, none);
+    let tracks = sliders(&mut cx);
+    assert_eq!(tracks.len(), 2, "two rows, two tracks: {tracks:?}");
+    cx.simulate_mouse_down(window, height_at(40., tracks[1]), MouseButton::Left, none);
+    cx.simulate_mouse_move(window, height_at(48., tracks[1]), MouseButton::Left, none);
     draw(&mut cx);
-    cx.simulate_mouse_up(window, height(48.), MouseButton::Left, none);
+    cx.simulate_mouse_up(window, height_at(48., tracks[1]), MouseButton::Left, none);
     draw(&mut cx);
     drag(&mut cx, 16., 20.);
     picture(&mut cx, "5-two-rows-unsaved");
     assert_eq!(defined(), TOKENS, "nothing is saved by letting go of either slider");
-    press(&mut cx, left, BUTTONS_Y);
+    press_row(&mut cx, left);
     picture(&mut cx, "6-asks-padding-first");
-    press(&mut cx, left, BUTTONS_Y);
+    press_row(&mut cx, left);
     assert_eq!(app(), detached(20), "padding first, this one only");
     picture(&mut cx, "7-asks-height-next");
-    press(&mut cx, right, BUTTONS_Y);
+    press_row(&mut cx, right);
     picture(&mut cx, "8-height-for-all");
     assert_eq!(defined(), taller(48), "then height, for all of them");
-    press(&mut cx, right, BUTTONS_Y);
+    press_row(&mut cx, right);
     assert_eq!(app(), original, "Reset returns both files");
     assert_eq!(defined(), TOKENS);
 
