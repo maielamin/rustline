@@ -325,10 +325,9 @@ fn main() {
     let first_ink_down = |x: u32| (top..rows[0].1).find(|&y| !shot.is_paper(x, y)).unwrap();
     let at_corner = first_ink_down(fields[0].left);
     let along_top = first_ink_down(fields[0].left + (8. * shot.scale) as u32);
-    assert!(
-        at_corner > along_top + 1,
-        "the outline's corner is rounded: {at_corner} vs {along_top}"
-    );
+    // At 1x the arc puts the first ink one pixel lower; at 2x two or more. A square corner puts
+    // it level.
+    assert!(at_corner > along_top, "the outline's corner is rounded: {at_corner} vs {along_top}");
     // The field's height, top outline to bottom outline, down the straight column; the band
     // also holds the label above and, through the open column, the captions below.
     let x8 = fields[0].left + (8. * shot.scale) as u32;
