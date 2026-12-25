@@ -12,9 +12,10 @@ use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app. The
-/// height holds Material's tallest dialogs with the page's margin above and below.
+/// height holds Material's tallest dialog, the date picker, with the page's margin above and
+/// below.
 pub const WIDTH: f32 = 960.;
-pub const HEIGHT: f32 = 640.;
+pub const HEIGHT: f32 = 672.;
 /// GPUI's inspector pane, which holds the Rustline panel, is 30 rem wide.
 pub const PANEL: f32 = 480.;
 
@@ -180,6 +181,9 @@ pub fn date_input_dialog() -> Div {
         .pt(px(16.))
         .pb(px(12.))
         .px(px(24.))
+        // The rule under the header is its bottom edge, inside the 120 px.
+        .border_b(px(1.))
+        .border_color(tint(INK, 0.12))
         .child(
             typed(div(), date_input::HEADER_SUPPORTING_TEXT_FONT)
                 .text_color(tint(INK, 0.6))
@@ -190,7 +194,6 @@ pub fn date_input_dialog() -> Div {
                 .text_color(rgb(INK))
                 .child(DATE_INPUT_HEADLINE),
         );
-    let rule = div().h(px(1.)).w_full().bg(tint(INK, 0.12));
     let label = typed(div(), typescale::BODY_SMALL)
         .absolute()
         .top(px(-8.))
@@ -230,7 +233,6 @@ pub fn date_input_dialog() -> Div {
         .flex()
         .flex_col()
         .child(header)
-        .child(rule)
         .child(div().flex_1().px(px(24.)).pt(px(24.)).child(field))
         .child(actions)
 }

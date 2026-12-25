@@ -115,12 +115,12 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 
 ### Date input: the first dialog, and a taller gallery
 
-Material's date picker has an input mode, a modal with a header and a field for typing the date, and Google gives it its own file, `DateInputModalTokens`. That file is marked v0_161 where the others are marked 41.1.19, and the entry says so. It holds the container, 328 by 512 px with a 28 px corner at elevation level 3, and the header, 120 px tall with a Headline Large headline and Label Large supporting text. Nothing else: the field inside is a text field and the actions are text buttons, which have their own files further down the queue, so the gallery draws them as plain stand-ins. A 512 px dialog does not fit a 520 px window with a margin, so the gallery grows to 640 px tall, and the dialog pages put the heading beside the dialog instead of above it.
+Material's date picker has an input mode, a modal with a header and a field for typing the date, and Google gives it its own file, `DateInputModalTokens`. That file is marked v0_161 where the others are marked 41.1.19, and the entry says so. It holds the container, 328 by 512 px with a 28 px corner at elevation level 3, and the header, 120 px tall with a Headline Large headline and Label Large supporting text. Nothing else: the field inside is a text field and the actions are text buttons, which have their own files further down the queue, so the gallery draws them as plain stand-ins. A 512 px dialog does not fit a 520 px window with a margin, so the gallery grows to 672 px tall, enough for the 568 px date picker that comes next, and the dialog pages put the heading beside the dialog instead of above it. The rule under the header is the header's bottom border, inside the 120 px, so what follows lands where the token says.
 
 - **Verified:** the gallery test measures the dialog at 328 by 512 px from its white against the paper, no surface 8 px into the corner and surface 32 px in, a rule closing the header at 120 px, and a shadow under the foot.
 - **Left as it is:** the field and the two actions are stand-ins built from the Combobox and Button rows' values. They are not measured. Text input and Button's text kind will replace them when their files are read.
 - **Left as it is:** the version mark. Google has not regenerated this file with the rest; the values are what Compose ships.
-- **Left as it is:** the window height. 640 px holds the date picker too, at 568 px, which comes next. GitHub's Mac has drawn a 520 px window so far; if it clamps the taller one, the test will say so.
+- **Left as it is:** the window height. GitHub's Mac has drawn a 520 px window so far; if it clamps the taller one, the test will say so.
 - **Left as it is:** the `elevation` module, the same text as on the Card and Combobox branches.
 
 ### Let a token change one element or all of them

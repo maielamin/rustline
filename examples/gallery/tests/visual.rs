@@ -318,7 +318,7 @@ fn main() {
     assert!(shot.is_surface(left + 4 * corner, top + 4 * corner), "and surface 32 px in");
     let header_bottom = top + (date_input::HEADER_CONTAINER_HEIGHT * s) as u32;
     let mid_x = left + ((date_input::CONTAINER_WIDTH / 2.) * s) as u32;
-    assert!(!shot.is_surface(mid_x, header_bottom), "a rule closes the header at 120 px");
+    assert!(!shot.is_surface(mid_x, header_bottom - 1), "a rule closes the header at 120 px");
     assert!(shot.is_surface(mid_x, header_bottom - (3. * s) as u32), "surface just above the rule");
     assert!(shot.is_surface(mid_x, header_bottom + (3. * s) as u32), "and just below it");
     let below = top + ((date_input::CONTAINER_HEIGHT + 3.) * s) as u32;
