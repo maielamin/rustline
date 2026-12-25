@@ -4,16 +4,17 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, date_input_modal as date_input};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
-/// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
+/// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app. The
+/// height holds Material's tallest dialogs with the page's margin above and below.
 pub const WIDTH: f32 = 960.;
-pub const HEIGHT: f32 = 520.;
+pub const HEIGHT: f32 = 640.;
 /// GPUI's inspector pane, which holds the Rustline panel, is 30 rem wide.
 pub const PANEL: f32 = 480.;
 
@@ -133,16 +134,105 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// A dialog's surface and the words in this one.
+pub const DIALOG_SURFACE: u32 = 0xffffff;
+pub const DATE_INPUT_SUPPORTING: &str = "Select date";
+pub const DATE_INPUT_HEADLINE: &str = "Enter date";
+pub const DATE_INPUT_VALUE: &str = "17/08/2026";
+
+/// The date input dialog at its token size: a header 120 px tall with supporting text and a
+/// headline, a rule under it, an outlined field for the date, and the two actions at the foot.
+/// The field and the actions borrow from the Combobox and Button rows; their own files are read
+/// under Text input and Button.
+pub fn date_input_dialog() -> Div {
+    let header = div()
+        .h(px(date_input::HEADER_CONTAINER_HEIGHT))
+        .w(px(date_input::HEADER_CONTAINER_WIDTH))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .pt(px(16.))
+        .pb(px(12.))
+        .px(px(24.))
+        .child(
+            typed(div(), date_input::HEADER_SUPPORTING_TEXT_FONT)
+                .text_color(tint(INK, 0.6))
+                .child(DATE_INPUT_SUPPORTING),
+        )
+        .child(
+            typed(div(), date_input::HEADER_HEADLINE_FONT)
+                .text_color(rgb(INK))
+                .child(DATE_INPUT_HEADLINE),
+        );
+    let rule = div().h(px(1.)).w_full().bg(tint(INK, 0.12));
+    let label = typed(div(), typescale::BODY_SMALL)
+        .absolute()
+        .top(px(-8.))
+        .left(px(12.))
+        .px(px(4.))
+        .bg(rgb(DIALOG_SURFACE))
+        .text_color(tint(INK, 0.6))
+        .child("Date");
+    let field = div()
+        .relative()
+        .child(
+            div()
+                .h(px(56.))
+                .w_full()
+                .rounded(px(4.))
+                .border(px(1.))
+                .border_color(tint(INK, 0.6))
+                .flex()
+                .items_center()
+                .pl(px(16.))
+                .child(
+                    typed(div(), typescale::BODY_LARGE)
+                        .text_color(rgb(INK))
+                        .child(DATE_INPUT_VALUE),
+                ),
+        )
+        .child(label);
+    let actions = div().flex().justify_end().gap(px(SPACE_400)).pr(px(32.)).pb(px(24.)).children(
+        ["Cancel", "OK"]
+            .map(|word| typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child(word)),
+    );
+    shaped(div(), date_input::CONTAINER_SHAPE)
+        .w(px(date_input::CONTAINER_WIDTH))
+        .h(px(date_input::CONTAINER_HEIGHT))
+        .bg(rgb(DIALOG_SURFACE))
+        .shadow(shadows(date_input::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .child(header)
+        .child(rule)
+        .child(div().flex_1().px(px(24.)).pt(px(24.)).child(field))
+        .child(actions)
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +314,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Date input")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +437,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +464,29 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Date input page: the dialog at full size on the left, since it is taller than a
+    /// heading leaves room for, and the heading beside it.
+    fn date_input_page(&self, cx: &mut Context<Self>) -> Div {
+        div().flex().items_start().gap(px(SPACE_600)).child(date_input_dialog()).child(
+            div().flex_1().child(self.header("Date input", "The dialog, with a date typed", cx)),
+        )
     }
 }
 
@@ -393,6 +494,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Date input") => self.date_input_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
