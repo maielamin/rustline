@@ -115,19 +115,18 @@ fn main() {
         }
 
         /// The centre of every word in ink below the heading, in reading order. On the library
-        /// page those are the names with a page.
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
         fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
-            let ink = ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8);
-            let is_ink = |x: u32, y: u32| {
-                let p = self.image.get_pixel(x, y).0;
-                (p[0], p[1], p[2]) == ink
-            };
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
             let gap = (8. * self.scale) as u32;
             let mut lines: Vec<(u32, u32)> = Vec::new();
             for y in (120. * self.scale) as u32..self.image.height() {
                 let filled = (0..self.width).any(|x| is_ink(x, y));
                 match lines.last_mut() {
-                    Some(line) if filled && line.1 == y => line.1 = y + 1,
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
                     _ if filled => lines.push((y, y + 1)),
                     _ => {}
                 }
