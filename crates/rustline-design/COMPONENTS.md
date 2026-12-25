@@ -7,6 +7,7 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Component Gallery | Material 3 | Parts | Checked against | In the gallery | Reviewed by |
 | --- | --- | --- | --- | --- | --- |
 | Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled: five fixed states, and a playground you can press, type into and drag the padding of | Designer, 2026-12-24 |
+| Icon | Icon (a Material Symbol) | the symbol | Material Web's `_md-comp-icon.scss`, two tokens; the size agrees with Compose's `Icon.kt` default | Four outlined symbols at 24 px | |
 
 ## Still to map
 
@@ -33,7 +34,6 @@ The Component Gallery lists 60 components. The 56 below have not been checked ag
 - Header
 - Heading
 - Hero
-- Icon
 - Image
 - Label
 - Link

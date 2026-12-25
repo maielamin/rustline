@@ -113,6 +113,15 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Icon: a row from Material Web's two tokens
+
+The Component Gallery's Icon is one symbol on its own. Google's Jetpack Compose token set has no file for it; Compose's `Icon` takes its default size from the small icon button's 24 dp. Material Web does have a token file, `_md-comp-icon.scss`, with two tokens: the size, 24 px, and the font, Material Symbols Outlined, since the symbols are a font on the web. That is a token file from Google, so by the queue's rule Icon gets a row, the smallest so far. The module holds the two values and says that Rustline draws the same symbols from their SVG files rather than a font. The gallery shows four outlined symbols at 24 px with their names beneath.
+
+- **Verified:** the gallery test finds the four symbols in ink, and measures each one's ink inside a 24 px box centred on it and filling at least 14 px of it, left to right. The unit test checks the size, the font's name, and that two icons make one 48 px target.
+- **Left as it is:** the symbols' weight, fill, grade and optical size, which the font's axes set on the web, are not tokens in that file and are not here. The SVG files are the outlined set at weight 400 and optical size 24.
+- **Left as it is:** a web library's token file counts as Google's. Material Web is Google's, and the Carousel entry's question, whether code-only sources count, is a different one: this is a token file, not code.
+- **Left as it is:** the icons are Google's `home`, `settings`, `favorite` and `notifications` symbols, kept beside the grid icon under the same licence.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
