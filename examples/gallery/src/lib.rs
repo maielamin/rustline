@@ -4,12 +4,12 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, menu};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
@@ -133,16 +133,67 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// A menu's surface and its three items.
+pub const MENU_SURFACE: u32 = 0xffffff;
+pub const MENU_ITEMS: [(&str, &str); 3] = [
+    ("Cut", "icons/content_cut.svg"),
+    ("Copy", "icons/content_copy.svg"),
+    ("Paste", "icons/content_paste.svg"),
+];
+
+/// A dropdown menu of the three items: 8 px above and below, each item 48 px tall with 12 px
+/// either side of its content, at least 112 px wide. With icons, the icon's 24 px box comes
+/// first and the label 12 px after it.
+pub fn dropdown_menu(with_icons: bool) -> Div {
+    let items = MENU_ITEMS.map(|(label, icon)| {
+        let mut item = div()
+            .h(px(menu::ITEM_CONTAINER_HEIGHT))
+            .min_w(px(menu::ITEM_MIN_WIDTH))
+            .flex()
+            .items_center()
+            .px(px(menu::ITEM_HORIZONTAL_PADDING))
+            .gap(px(menu::ICON_TEXT_PADDING));
+        if with_icons {
+            item = item.child(
+                svg().path(icon).size(px(menu::ITEM_LEADING_ICON_SIZE)).text_color(rgb(INK)),
+            );
+        }
+        item.child(typed(div(), menu::ITEM_LABEL_TEXT_FONT).text_color(rgb(INK)).child(label))
+    });
+    shaped(div(), menu::CONTAINER_SHAPE)
+        .py(px(menu::VERTICAL_PADDING))
+        .bg(rgb(MENU_SURFACE))
+        .shadow(shadows(menu::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .items_start()
+        .children(items)
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +275,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Dropdown menu")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -235,6 +286,15 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            "icons/content_cut.svg" => {
+                Some(include_bytes!("../assets/icons/content_cut.svg").as_slice().into())
+            }
+            "icons/content_copy.svg" => {
+                Some(include_bytes!("../assets/icons/content_copy.svg").as_slice().into())
+            }
+            "icons/content_paste.svg" => {
+                Some(include_bytes!("../assets/icons/content_paste.svg").as_slice().into())
             }
             _ => None,
         })
@@ -347,14 +407,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +434,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Dropdown menu page: the same three items as text, then with leading icons.
+    fn dropdown_menu_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Dropdown menu", "Three items, open", cx))
+            .child(captioned([(dropdown_menu(false), "Text"), (dropdown_menu(true), "With icons")]))
     }
 }
 
@@ -393,6 +466,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Dropdown menu") => self.dropdown_menu_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
