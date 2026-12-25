@@ -7,6 +7,7 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Component Gallery | Material 3 | Parts | Checked against | In the gallery | Reviewed by |
 | --- | --- | --- | --- | --- | --- |
 | Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled: five fixed states, and a playground you can press, type into and drag the padding of | Designer, 2026-12-24 |
+| Navigation | Navigation bar | container, item, active indicator, icon, label text | `NavigationBarTokens` and `NavigationBarVerticalItemTokens`, version 41.1.19; item padding and indicator offset from `NavigationBar.kt` | The tall bar across the page, one of four destinations active | |
 
 ## Still to map
 
@@ -39,7 +40,6 @@ The Component Gallery lists 60 components. The 56 below have not been checked ag
 - Link
 - List
 - Modal
-- Navigation
 - Pagination
 - Popover
 - Progress bar
