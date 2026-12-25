@@ -1,6 +1,6 @@
-use rustline_design::component::button_small;
+use rustline_design::component::{button_small, combobox_outlined as combobox};
 use rustline_design::reference::*;
-use rustline_design::system::{target, typescale};
+use rustline_design::system::{Corner, target, typescale};
 
 /// Material names each space by its size: `Space100` is 8 px.
 fn check(name: u32, pixels: f32) {
@@ -40,4 +40,24 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_combobox_matches_googles_file() {
+    assert_eq!(combobox::CONTAINER_SHAPE, Corner::Radius(4.));
+    assert_eq!(combobox::MENU_CONTAINER_SHAPE, Corner::Radius(4.));
+    assert_eq!(combobox::INPUT_TEXT_FONT, typescale::BODY_LARGE);
+    assert_eq!(combobox::OUTLINE_WIDTH, 1.);
+    assert_eq!(combobox::FOCUS_OUTLINE_WIDTH, 2.);
+    assert_eq!(combobox::DISABLED_OUTLINE_OPACITY, 0.12);
+    assert_eq!(combobox::TRAILING_ICON_SIZE, 24.);
+    assert_eq!(combobox::MENU_CONTAINER_ELEVATION, 3., "level 2 is 3 px");
+}
+
+/// A menu of two items is its padding and two item heights tall, and the field is taller than
+/// Material's minimum target.
+#[test]
+fn the_combobox_menu_and_field_are_the_sizes_in_googles_code() {
+    assert_eq!(2. * combobox::MENU_VERTICAL_PADDING + 2. * combobox::MENU_ITEM_HEIGHT, 112.);
+    assert_eq!(combobox::MIN_HEIGHT - target::MINIMUM, 8.);
 }

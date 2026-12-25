@@ -10,12 +10,12 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, COMBOBOX_WIDTH, Gallery, HEIGHT, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, combobox_outlined as combobox};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,69 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Bands at least `height` px tall, for things with something hanging under them.
+        fn tall_bands(&self, height: f32) -> Vec<(u32, u32)> {
+            let mut bands: Vec<(u32, u32)> = Vec::new();
+            for y in 0..self.image.height() {
+                let filled = (0..self.width).any(|x| !self.is_paper(x, y));
+                match bands.last_mut() {
+                    Some(band) if filled && band.1 == y => band.1 = y + 1,
+                    _ if filled => bands.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            bands.retain(|b| self.logical(b.1 - b.0) >= height);
+            bands
+        }
+
+        /// Rows inside a box that hold anything, in logical pixels: a thing's own height.
+        fn own_height(&self, b: Box) -> f32 {
+            let rows = (b.top..b.bottom)
+                .filter(|&y| (b.left..b.right).any(|x| !self.is_paper(x, y)))
+                .count();
+            self.logical(rows as u32)
+        }
+
+        /// How many pixels in a row are not paper from the first one on: an outline's width.
+        fn edge(&self, b: Box, y: u32) -> f32 {
+            let first = (b.left..b.right).find(|&x| !self.is_paper(x, y)).unwrap();
+            let run = (first..b.right).take_while(|&x| !self.is_paper(x, y)).count();
+            self.logical(run as u32)
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +280,77 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2, "two names in ink, Button then Combobox: {words:?}");
+
+    // Combobox: five fields in a row, the last with its menu open under it.
+    cx.simulate_click(window, words[1], none);
+    let shot = picture(&mut cx, "combobox");
+    let field = combobox::MIN_HEIGHT;
+    let rows = shot.tall_bands(field);
+    assert_eq!(rows.len(), 1, "one row of fields at least {field} px tall: {rows:?}");
+    let fields = shot.boxes(rows[0]);
+    assert_eq!(fields.len(), 5, "five fields: {fields:?}");
+    let widths: Vec<f32> = fields.iter().map(|b| shot.logical(b.right - b.left)).collect();
+    for w in &widths[..4] {
+        assert!(
+            (w - COMBOBOX_WIDTH).abs() <= 1.,
+            "a field is {COMBOBOX_WIDTH} px wide: {widths:?}"
+        );
     }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let top = rows[0].0;
+    // The floated label sits on the outline, so the field's own top is half a label line down.
+    let label_half = (combobox::FLOATED_LABEL_FONT.line_height / 2. * shot.scale) as u32;
+    let middle = top + label_half + (field / 2. * shot.scale) as u32;
+    let edges: Vec<f32> = fields.iter().map(|b| shot.edge(*b, middle)).collect();
+    assert!((edges[0] - combobox::OUTLINE_WIDTH).abs() < 0.5, "a 1 px outline at rest: {edges:?}");
+    assert!(
+        (edges[1] - combobox::HOVER_OUTLINE_WIDTH).abs() < 0.5,
+        "still 1 px hovered: {edges:?}"
+    );
+    assert!((edges[2] - combobox::FOCUS_OUTLINE_WIDTH).abs() < 0.5, "2 px focused: {edges:?}");
+    assert!((edges[3] - combobox::DISABLED_OUTLINE_WIDTH).abs() < 0.5, "1 px disabled: {edges:?}");
+    assert_ne!(
+        shot.image.get_pixel(fields[0].left, middle),
+        shot.image.get_pixel(fields[3].left, middle),
+        "the disabled outline is fainter"
+    );
+    // A rounded corner: the outline arrives later down the left column than it does down a
+    // column 8 px in, where the top edge is straight.
+    let first_ink_down = |x: u32| (top..rows[0].1).find(|&y| !shot.is_paper(x, y)).unwrap();
+    let at_corner = first_ink_down(fields[0].left);
+    let along_top = first_ink_down(fields[0].left + (8. * shot.scale) as u32);
+    assert!(
+        at_corner > along_top + 1,
+        "the outline's corner is rounded: {at_corner} vs {along_top}"
+    );
+    // The field's height, top outline to bottom outline, down the straight column; the band
+    // also holds the label above and, through the open column, the captions below.
+    let x8 = fields[0].left + (8. * shot.scale) as u32;
+    let bottom_outline = (along_top + (40. * shot.scale) as u32..rows[0].1)
+        .find(|&y| !shot.is_paper(x8, y))
+        .unwrap();
+    let closed = shot.logical(bottom_outline + shot.scale as u32 - along_top);
+    assert!((closed - field).abs() <= 1.5, "a field is {closed} px tall, want {field}");
+    let open = shot.own_height(fields[4]);
+    let menu = 2. * combobox::MENU_VERTICAL_PADDING + 2. * combobox::MENU_ITEM_HEIGHT;
+    assert!(open >= closed + menu, "the open one carries a {menu} px menu under it: {open} px");
+
+    // Back to the library, then Button.
+    cx.simulate_click(window, library_icon, none);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2);
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; combobox outlines {edges:?} px, closed {closed} and open {open} px tall"
     );
 }
