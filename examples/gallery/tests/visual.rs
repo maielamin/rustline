@@ -10,7 +10,7 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, ICON, INK, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, ICON, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
