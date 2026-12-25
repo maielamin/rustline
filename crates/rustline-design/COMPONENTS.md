@@ -11,7 +11,7 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 
 ## Still to map
 
-The Component Gallery lists 60 components. The 56 below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
+The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
 - Breadcrumbs
 - Button group
