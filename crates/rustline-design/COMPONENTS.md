@@ -40,7 +40,6 @@ The Component Gallery lists 60 components. The 56 below have not been checked ag
 - List
 - Modal
 - Navigation
-- Pagination
 - Popover
 - Progress bar
 - Progress indicator
@@ -76,3 +75,4 @@ These have been looked for in Google's token files and are not there. Each has a
 - Accordion: a Material 2 expansion panel, dropped in Material 3. See "Accordion: Material has no tokens, so there is no row".
 - Alert: a Material 2 banner, dropped in Material 3; Snackbar and Dialog are Toast and Modal in this list. See "Alert: Material has no tokens, so there is no row".
 - Avatar: a part of List, Chips, Search and App bars in Material 3, not a component. See "Avatar: a part of other components, so there is no row".
+- Pagination: page numbers under a long list; Material loads more instead, with no component. See "Pagination: Material has no tokens, so there is no row".
