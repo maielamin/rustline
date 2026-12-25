@@ -89,6 +89,15 @@ Tests can prove a value matches Google's file. Only a person can say the compone
 - **Left as it is:** the focused state shows only Material's 10% state layer. Material also draws a focus ring, whose tokens are not in the crate yet.
 - **Left as it is:** letter spacing. The type scale carries it, and GPUI has no simple way to set it, so the label is drawn without it.
 
+### Accordion: Material has no tokens, so there is no row
+
+The first component in the Component Gallery's list is Accordion, a stack of headers that open to show their content. Material 3 does not have one. Google's Jetpack Compose token set at version 41.1.19 has 132 files and none is for an accordion, expansion panel or disclosure. Material Web's token set has none either, and the Material 3 site has no page for it. It was a Material 2 component, called an expansion panel, and was dropped. COMPONENTS.md moves it to a "Checked, no Material tokens" list, so a reader can tell a component we have looked at from one we have not. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose `tokens` directory listed on 2026-12-25 through GitHub's API; the Material Web `tokens` directory; a search of m3.material.io for expansion panel and accordion, which found only layout panes; and Material UI's accordion page, which says the component is no longer documented in the Material Design guidelines.
+- **Left as it is:** the nearest Material file is `ExpandedListTokens`, an expanding list item in Material 3 Expressive. It carries colours and two shapes and no sizes, and it is a form of List, which has its own place in the queue. We will read it when List comes up, not before.
+- **Left as it is:** an app that needs an accordion can build one from List and Card parts once those rows exist. Hypothesis: that is what designers using Material already do.
+- **Left as it is:** the gallery's library still lists Accordion in grey with the other unchecked names. It will never get a page, and a mark for that would be a visual change for one name; it can come when a second name joins it.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
