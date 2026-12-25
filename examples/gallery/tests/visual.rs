@@ -10,12 +10,12 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, DRAWER_HEIGHT, DRAWER_SURFACE, Gallery, HEIGHT, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, navigation_drawer as drawer};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,88 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is lighter than mid grey in every channel.
+        fn is_light(&self, x: u32, y: u32) -> bool {
+            self.image.get_pixel(x, y).0[..3].iter().all(|&c| c > 160)
+        }
+
+        /// Whether a pixel is the drawer's white, within a shade.
+        fn is_surface(&self, x: u32, y: u32) -> bool {
+            let s =
+                [(DRAWER_SURFACE >> 16) as u8, (DRAWER_SURFACE >> 8) as u8, DRAWER_SURFACE as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The run of surface along one row through `x`, in logical pixels.
+        fn surface_run_across(&self, x: u32, y: u32) -> (u32, f32) {
+            let left = (0..=x).rev().take_while(|&x| self.is_surface(x, y)).count() as u32;
+            let right = (x + 1..self.width).take_while(|&x| self.is_surface(x, y)).count() as u32;
+            (x + 1 - left, self.logical(left + right))
+        }
+
+        /// The run of surface down one column through `y`, in logical pixels.
+        fn surface_run_down(&self, x: u32, y: u32) -> (u32, f32) {
+            let up = (0..=y).rev().take_while(|&y| self.is_surface(x, y)).count() as u32;
+            let down =
+                (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
+            (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The box round everything that is not surface inside a rectangle, in logical pixels:
+        /// (left, top, width, height) from the rectangle's corner.
+        fn not_surface_box(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if !self.is_surface(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +299,78 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2, "two names in ink, Button then Drawer: {words:?}");
+
+    // Drawer: 360 px wide and the page's full height, white on the paper, square at the left
+    // corners and 16 px round at the right, the active pill 336 by 56 px 12 px in, a shadow
+    // off its right edge.
+    cx.simulate_click(window, words[1], none);
+    let shot = picture(&mut cx, "drawer");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    // The page margin is 48 px; the drawer's left edge is there. Width along the headline's
+    // row, right of the word; height down a column 6 px in, where the left corners are square.
+    let (left, width) = shot.surface_run_across(at(48. + 200.), at(48. + 24.));
+    assert!(
+        (width - drawer::CONTAINER_WIDTH).abs() <= 1.,
+        "the drawer is {width} px wide, want 360"
+    );
+    let (top, height) = shot.surface_run_down(left + at(6.), at(48. + 24.));
+    assert!(
+        (height - DRAWER_HEIGHT).abs() <= 1.5,
+        "the drawer is {height} px tall, want {DRAWER_HEIGHT}"
+    );
+    assert_eq!(shot.logical(top), 48., "it starts at the page's top");
+    let right = left + at(drawer::CONTAINER_WIDTH);
+    assert!(shot.is_surface(left + 1, top + 1), "the left corners are square");
+    assert!(!shot.is_surface(right - at(3.), top + at(3.)), "the right corners are 16 px round");
+    assert!(shot.is_surface(right - at(20.), top + at(3.)), "and straight 20 px in");
+    // The active pill: the first item, under the 12 px top padding and the 56 px headline.
+    let row_top = top + at(12. + drawer::ACTIVE_INDICATOR_HEIGHT);
+    let pill = shot.not_surface_box(
+        left,
+        row_top,
+        at(drawer::CONTAINER_WIDTH),
+        at(drawer::ACTIVE_INDICATOR_HEIGHT),
+    );
+    assert_eq!(pill, (12., 0., 336., 56.), "the active pill is 336 by 56 px, 12 px in: {pill:?}");
+    assert!(shot.is_surface(left + at(12. + 3.), row_top + at(3.)), "the pill's ends are round");
+    // Its icon and label are light on the fill: light pixels somewhere in the icon's 24 px box.
+    let light_inside = (row_top + at(16.)..row_top + at(40.))
+        .flat_map(|yy| (left + at(28.)..left + at(52.)).map(move |xx| (xx, yy)))
+        .filter(|&(xx, yy)| shot.is_light(xx, yy))
+        .count();
+    assert!(light_inside > 0, "its icon is light on the fill");
+    // The next item is only its icon and label, 16 px in from the pill's edge.
+    let next = shot.not_surface_box(left, row_top + at(56.), at(drawer::CONTAINER_WIDTH), at(56.));
+    // The symbol's ink starts a few pixels inside its 24 px box, which starts 28 px in.
+    assert!(
+        (28. ..34.).contains(&next.0) && next.2 < 200.,
+        "the inactive item has no pill: {next:?}"
+    );
+    let beside = right + at(2.);
+    let mid_y = top + at(DRAWER_HEIGHT / 2.);
+    assert!(
+        !shot.is_paper(beside, mid_y) && !shot.is_surface(beside, mid_y),
+        "a shadow falls off the right edge"
+    );
+
+    // Back to the library, then Button.
+    cx.simulate_click(window, library_icon, none);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2);
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; drawer {width} by {height} px"
     );
 }
