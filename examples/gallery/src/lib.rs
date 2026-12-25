@@ -4,16 +4,18 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, date_picker_modal as picker};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
-/// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
+/// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app. The
+/// height holds Material's tallest dialog, the date picker, with the page's margin above and
+/// below.
 pub const WIDTH: f32 = 960.;
-pub const HEIGHT: f32 = 520.;
+pub const HEIGHT: f32 = 672.;
 /// GPUI's inspector pane, which holds the Rustline panel, is 30 rem wide.
 pub const PANEL: f32 = 480.;
 
@@ -133,16 +135,163 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// A dialog's surface, and the month this picker shows: August 2026 starts on a Saturday and
+/// runs to six weeks. The 17th is selected and the 20th is today.
+pub const DIALOG_SURFACE: u32 = 0xffffff;
+pub const PICKER_FIRST_WEEKDAY: usize = 6;
+pub const PICKER_DAYS: usize = 31;
+pub const PICKER_SELECTED: usize = 17;
+pub const PICKER_TODAY: usize = 20;
+
+/// Which row and column of the grid a day of this month falls on.
+pub fn picker_cell(day: usize) -> (usize, usize) {
+    let index = PICKER_FIRST_WEEKDAY + day - 1;
+    (index / 7, index % 7)
+}
+
+/// One day's cell: 48 px square, with the 40 px round container inside it. The selected day's
+/// container is filled; today's is a 1 px ring.
+fn picker_day(day: usize) -> Div {
+    let label = typed(div(), picker::DATE_LABEL_TEXT_FONT).child(day.to_string());
+    let mut container = shaped(div(), picker::DATE_CONTAINER_SHAPE)
+        .size(px(picker::DATE_CONTAINER_WIDTH))
+        .flex()
+        .items_center()
+        .justify_center();
+    container = if day == PICKER_SELECTED {
+        container.bg(rgb(INK)).child(label.text_color(rgb(DIALOG_SURFACE)))
+    } else if day == PICKER_TODAY {
+        container
+            .border(px(picker::DATE_TODAY_CONTAINER_OUTLINE_WIDTH))
+            .border_color(rgb(INK))
+            .child(label.text_color(rgb(INK)))
+    } else {
+        container.child(label.text_color(rgb(INK)))
+    };
+    div()
+        .size(px(picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(container)
+}
+
+/// The date picker dialog at its token size: the header, the month row, the weekday row, six
+/// weeks of days, and the two actions at the foot. The actions borrow Button's label style;
+/// their own file is read under Button.
+pub fn date_picker_dialog() -> Div {
+    let header = div()
+        .h(px(picker::HEADER_CONTAINER_HEIGHT))
+        .w(px(picker::HEADER_CONTAINER_WIDTH))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .pt(px(16.))
+        .pb(px(12.))
+        .px(px(24.))
+        // The rule under the header is its bottom edge, inside the 120 px.
+        .border_b(px(1.))
+        .border_color(tint(INK, 0.12))
+        .child(
+            typed(div(), picker::HEADER_SUPPORTING_TEXT_FONT)
+                .text_color(tint(INK, 0.6))
+                .child("Select date"),
+        )
+        .child(
+            typed(div(), picker::HEADER_HEADLINE_FONT).text_color(rgb(INK)).child("Mon, Aug 17"),
+        );
+    let icon = |path: &'static str| svg().path(path).size(px(24.)).text_color(rgb(INK));
+    let month_year = div()
+        .h(px(picker::MONTH_YEAR_HEIGHT))
+        .flex()
+        .items_center()
+        .justify_between()
+        .pl(px(SPACE_400))
+        .pr(px(SPACE_150))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_150))
+                .child(
+                    typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child("August 2026"),
+                )
+                .child(icon("icons/arrow_drop_down.svg")),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(px(SPACE_600))
+                .child(icon("icons/chevron_left.svg"))
+                .child(icon("icons/chevron_right.svg")),
+        );
+    let weekdays = div().flex().children(["S", "M", "T", "W", "T", "F", "S"].map(|day| {
+        div()
+            .size(px(picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(typed(div(), picker::WEEKDAYS_LABEL_TEXT_FONT).text_color(rgb(INK)).child(day))
+    }));
+    let weeks = (0..picker::MAX_CALENDAR_ROWS).map(|row| {
+        div().flex().children((0..7).map(move |column| {
+            let index = row * 7 + column;
+            if (PICKER_FIRST_WEEKDAY..PICKER_FIRST_WEEKDAY + PICKER_DAYS).contains(&index) {
+                picker_day(index + 1 - PICKER_FIRST_WEEKDAY)
+            } else {
+                div().size(px(picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY))
+            }
+        }))
+    });
+    let actions =
+        div().flex_1().flex().items_center().justify_end().gap(px(SPACE_400)).pr(px(32.)).children(
+            ["Cancel", "OK"]
+                .map(|word| typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child(word)),
+        );
+    shaped(div(), picker::CONTAINER_SHAPE)
+        .w(px(picker::CONTAINER_WIDTH))
+        .h(px(picker::CONTAINER_HEIGHT))
+        .bg(rgb(DIALOG_SURFACE))
+        .shadow(shadows(picker::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .child(header)
+        .child(
+            div()
+                .px(px(picker::HORIZONTAL_PADDING))
+                .flex()
+                .flex_col()
+                .child(month_year)
+                .child(weekdays)
+                .children(weeks),
+        )
+        .child(actions)
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +373,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Datepicker")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -235,6 +384,15 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            "icons/arrow_drop_down.svg" => {
+                Some(include_bytes!("../assets/icons/arrow_drop_down.svg").as_slice().into())
+            }
+            "icons/chevron_left.svg" => {
+                Some(include_bytes!("../assets/icons/chevron_left.svg").as_slice().into())
+            }
+            "icons/chevron_right.svg" => {
+                Some(include_bytes!("../assets/icons/chevron_right.svg").as_slice().into())
             }
             _ => None,
         })
@@ -347,14 +505,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +532,29 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Datepicker page: the dialog at full size on the left, since it is taller than a
+    /// heading leaves room for, and the heading beside it.
+    fn datepicker_page(&self, cx: &mut Context<Self>) -> Div {
+        div().flex().items_start().gap(px(SPACE_600)).child(date_picker_dialog()).child(
+            div().flex_1().child(self.header("Datepicker", "The dialog, one date picked", cx)),
+        )
     }
 }
 
@@ -393,6 +562,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Datepicker") => self.datepicker_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
