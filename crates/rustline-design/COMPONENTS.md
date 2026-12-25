@@ -7,6 +7,7 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Component Gallery | Material 3 | Parts | Checked against | In the gallery | Reviewed by |
 | --- | --- | --- | --- | --- | --- |
 | Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled: five fixed states, and a playground you can press, type into and drag the padding of | Designer, 2026-12-24 |
+| List | List (one-line, two-line, three-line items) | container, item container, leading icon, avatar, image, video, overline, label text, supporting text, trailing icon, trailing supporting text, divider | `ListTokens`, version 41.1.19 | One list: a one-line, a two-line and a three-line item | |
 
 ## Still to map
 
@@ -37,7 +38,6 @@ The Component Gallery lists 60 components. The 56 below have not been checked ag
 - Image
 - Label
 - Link
-- List
 - Modal
 - Navigation
 - Pagination
