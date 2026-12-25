@@ -29,7 +29,6 @@ The Component Gallery lists 60 components. The 56 below have not been checked ag
 - File
 - File upload
 - Footer
-- Form
 - Header
 - Heading
 - Hero
@@ -76,3 +75,4 @@ These have been looked for in Google's token files and are not there. Each has a
 - Accordion: a Material 2 expansion panel, dropped in Material 3. See "Accordion: Material has no tokens, so there is no row".
 - Alert: a Material 2 banner, dropped in Material 3; Snackbar and Dialog are Toast and Modal in this list. See "Alert: Material has no tokens, so there is no row".
 - Avatar: a part of List, Chips, Search and App bars in Material 3, not a component. See "Avatar: a part of other components, so there is no row".
+- Form: a layout of fields and buttons, each its own component. See "Form: Material has no tokens, so there is no row".
