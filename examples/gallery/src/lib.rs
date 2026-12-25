@@ -4,12 +4,12 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, dialog};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
@@ -133,16 +133,72 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// The dialog's surface, its words, and the text button's height and side padding its actions
+/// borrow until Button's text kind is read.
+pub const DIALOG_SURFACE: u32 = 0xffffff;
+pub const DIALOG_HEADLINE: &str = "Discard draft?";
+pub const DIALOG_SUPPORTING: &str = "Your changes will be lost.";
+pub const DIALOG_ACTIONS: [&str; 2] = ["Cancel", "Discard"];
+pub const TEXT_BUTTON_HEIGHT: f32 = 40.;
+pub const TEXT_BUTTON_PADDING: f32 = 12.;
+
+/// A basic dialog at its narrowest: 24 px of padding all round, the headline, 16 px, the
+/// supporting text, 24 px, and the two actions at the end 8 px apart.
+pub fn basic_dialog() -> Div {
+    let actions =
+        DIALOG_ACTIONS.map(|word| {
+            div().h(px(TEXT_BUTTON_HEIGHT)).px(px(TEXT_BUTTON_PADDING)).flex().items_center().child(
+                typed(div(), dialog::ACTION_LABEL_TEXT_FONT).text_color(rgb(INK)).child(word),
+            )
+        });
+    shaped(div(), dialog::CONTAINER_SHAPE)
+        .w(px(dialog::MIN_WIDTH))
+        .p(px(dialog::PADDING))
+        .bg(rgb(DIALOG_SURFACE))
+        .shadow(shadows(dialog::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .child(
+            typed(div(), dialog::HEADLINE_FONT)
+                .pb(px(dialog::TITLE_BOTTOM_PADDING))
+                .text_color(rgb(INK))
+                .child(DIALOG_HEADLINE),
+        )
+        .child(
+            typed(div(), dialog::SUPPORTING_TEXT_FONT)
+                .pb(px(dialog::TEXT_BOTTOM_PADDING))
+                .text_color(tint(INK, 0.6))
+                .child(DIALOG_SUPPORTING),
+        )
+        .child(
+            div().flex().justify_end().gap(px(dialog::BUTTONS_MAIN_AXIS_SPACING)).children(actions),
+        )
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +280,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Modal")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +403,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +430,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Modal page: Material's basic dialog at its narrowest.
+    fn modal_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Modal", "Basic dialog, 280 px", cx))
+            .child(div().flex().child(basic_dialog()))
     }
 }
 
@@ -393,6 +462,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Modal") => self.modal_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
