@@ -113,6 +113,12 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+The Component Gallery's Link is a word or phrase in running text that opens another page. Material has no link component, in version 2 or 3. The nearest is the text button, which is a button with no container, and Google keeps that in `TextButtonTokens`, which Button's row will read. Google's Jetpack Compose token set has no link file; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for link, which found only the Buttons page, for the text button.
+- **Open:** whether the designer wants Link read as the text button. If so, it becomes part of Button's row rather than a row of its own.
+- **Left as it is:** a link inside running text in a Rustline app is text in the type scale with an underline, which is HTML's custom, not Material's. The Breadcrumbs entry pointed here; its trail is set the same way.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
