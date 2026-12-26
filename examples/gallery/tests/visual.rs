@@ -10,12 +10,13 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, PAPER, SLIDER_TRACK, SLIDER_WIDTH, WIDTH};
     use gpui::{
-        AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
+        AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
+        TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, slider};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +99,95 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is a given colour, within a shade.
+        fn is_colour(&self, x: u32, y: u32, hex: u32) -> bool {
+            let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// Whether a pixel is ink: darker than 80 in every channel.
+        fn is_ink(&self, x: u32, y: u32) -> bool {
+            self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80)
+        }
+
+        /// The runs across one row between two columns where a test holds, as (start, width)
+        /// in logical pixels from `x0`.
+        fn runs_across(
+            &self,
+            x0: u32,
+            x1: u32,
+            y: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> Vec<(f32, f32)> {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                if !holds(x, y) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= 1 => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
+        }
+
+        /// The rows between two columns where a test holds, as (first, last) in device pixels.
+        fn rows_where(
+            &self,
+            x0: u32,
+            x1: u32,
+            y0: u32,
+            y1: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> Vec<(u32, u32)> {
+            let mut rows: Vec<(u32, u32)> = Vec::new();
+            for y in y0..y1 {
+                if !(x0..x1).any(|x| holds(x, y)) {
+                    continue;
+                }
+                match rows.last_mut() {
+                    Some(last) if y - last.1 <= 1 => last.1 = y,
+                    _ => rows.push((y, y)),
+                }
+            }
+            rows
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +307,123 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    // The list is taller than the window and scrolls; Slider is past its first screen, so the
+    // test rolls the list to its end before it looks for the name in ink.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "on the first screen only Button is in ink: {words:?}");
+    let scroll = |cx: &mut VisualTestAppContext, dy: f32| {
+        cx.simulate_event(
+            window,
+            ScrollEvent {
+                position: point(px(WIDTH / 2.), px(HEIGHT / 2.)),
+                delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            },
+        );
+        cx.run_until_parked();
+    };
+    scroll(&mut cx, -2000.);
+    let library = picture(&mut cx, "library-end");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "at the list's end only Slider is in ink: {words:?}");
+
+    // Slider: 240 px at the margin. Across the handle's middle row: 136 px of active track in
+    // ink, 6 px clear, the 4 px handle, 6 px clear, grey track from 152 px to the end with a
+    // 4 px ink dot 4 px before it. The tracks are 16 px tall and the handle 44 px.
+    cx.simulate_click(window, words[0], none);
+    let shot = picture(&mut cx, "slider");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    let left = at(48.);
+    let right = left + at(SLIDER_WIDTH + 4.);
+    let ink = |x, y| shot.is_ink(x, y);
+    let grey = |x, y| shot.is_colour(x, y, SLIDER_TRACK);
+    let handle_rows = shot.rows_where(left + at(140.), left + at(148.), at(140.), at(220.), ink);
+    assert_eq!(handle_rows.len(), 1, "one handle in its columns: {handle_rows:?}");
+    let handle_height = shot.logical(handle_rows[0].1 + 1 - handle_rows[0].0);
+    assert!(
+        (handle_height - slider::HANDLE_HEIGHT).abs() <= 1.,
+        "the handle is {handle_height} px tall, want 44"
+    );
+    let mid = (handle_rows[0].0 + handle_rows[0].1) / 2;
+    let inks = shot.runs_across(left, right, mid, ink);
+    let greys = shot.runs_across(left, right, mid, grey);
+    assert_eq!(inks.len(), 3, "active track, handle, stop dot: {inks:?}");
+    assert!(
+        (inks[0].0).abs() <= 0.5 && (inks[0].1 - 136.).abs() <= 1.,
+        "the active track runs 136 px from the start: {:?}",
+        inks[0]
+    );
+    assert!(
+        (inks[1].0 - 142.).abs() <= 1. && (inks[1].1 - slider::HANDLE_WIDTH).abs() <= 0.5,
+        "the handle is 4 px at 142: {:?}",
+        inks[1]
+    );
+    assert!(
+        (inks[2].0 - 232.).abs() <= 1. && (inks[2].1 - slider::STOP_INDICATOR_SIZE).abs() <= 0.5,
+        "the stop dot is 4 px at 232: {:?}",
+        inks[2]
+    );
+    assert_eq!(greys.len(), 2, "grey either side of the dot: {greys:?}");
+    assert!(
+        (greys[0].0 - 152.).abs() <= 1. && (greys[0].0 + greys[0].1 - 232.).abs() <= 1.,
+        "the inactive track runs from 152 px to the dot: {:?}",
+        greys[0]
+    );
+    assert!(
+        (greys[1].0 + greys[1].1 - SLIDER_WIDTH).abs() <= 1.,
+        "and 4 px after it to the end: {:?}",
+        greys[1]
+    );
+    let track_rows = shot.rows_where(
+        left + at(60.),
+        left + at(70.),
+        handle_rows[0].0,
+        handle_rows[0].1 + 1,
+        ink,
+    );
+    assert_eq!(track_rows.len(), 1);
+    let track_height = shot.logical(track_rows[0].1 + 1 - track_rows[0].0);
+    assert!(
+        (track_height - slider::ACTIVE_TRACK_HEIGHT).abs() <= 1.,
+        "the active track is {track_height} px tall, want 16"
+    );
+    let grey_rows = shot.rows_where(
+        left + at(180.),
+        left + at(190.),
+        handle_rows[0].0,
+        handle_rows[0].1 + 1,
+        grey,
+    );
+    assert_eq!(grey_rows.len(), 1);
+    assert_eq!(
+        grey_rows[0], track_rows[0],
+        "the inactive track is as tall and as high as the active one"
+    );
+    assert!(
+        shot.is_paper(left + at(1.), track_rows[0].0 + 1),
+        "the active track's far end is round"
+    );
+    assert!(ink(left + at(135.), track_rows[0].0 + 1), "and its near end nearly square, 2 px");
+
+    // Back to the library, rolled to its top, then Button.
+    cx.simulate_click(window, library_icon, none);
+    scroll(&mut cx, 2000.);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "Button again: {words:?}");
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; slider handle {handle_height} px, track {track_height} px"
     );
 }
