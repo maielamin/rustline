@@ -37,3 +37,34 @@ pub mod button_filled {
     /// `DisabledLabelTextOpacity`
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
+
+/// A badge: a small dot, or a large container with a short label, set on the corner of an icon.
+/// Source: the `BadgeTokens` file in Google's Jetpack Compose code. Its colours are Material's
+/// error roles, which Rustline does not have, so only the sizes and shapes are here. The padding
+/// and the offsets are not tokens; Google keeps them in `Badge.kt` beside the tokens, and they are
+/// copied with that file's names.
+pub mod badge {
+    use crate::system::{Corner, TypeStyle, shape, typescale};
+
+    /// `Size`
+    pub const SIZE: f32 = 6.;
+    /// `Shape`
+    pub const SHAPE: Corner = shape::CORNER_FULL;
+    /// `LargeSize`
+    pub const LARGE_SIZE: f32 = 16.;
+    /// `LargeShape`
+    pub const LARGE_SHAPE: Corner = shape::CORNER_FULL;
+    /// `LargeLabelTextFont`
+    pub const LARGE_LABEL_TEXT_FONT: TypeStyle = typescale::LABEL_SMALL;
+    /// `BadgeWithContentHorizontalPadding`, from `Badge.kt`
+    pub const WITH_CONTENT_HORIZONTAL_PADDING: f32 = 4.;
+    /// `BadgeWithContentHorizontalOffset`, from `Badge.kt`: a large badge's left edge sits this far
+    /// in from its icon's right edge.
+    pub const WITH_CONTENT_HORIZONTAL_OFFSET: f32 = 12.;
+    /// `BadgeWithContentVerticalOffset`, from `Badge.kt`: a large badge overlaps its icon's top by
+    /// this much, so 2 px of it stand above the icon.
+    pub const WITH_CONTENT_VERTICAL_OFFSET: f32 = 14.;
+    /// `BadgeOffset`, from `Badge.kt`: a small badge sits this far in from its icon's right edge
+    /// and overlaps its top by this much, which puts the whole dot inside the icon's corner.
+    pub const OFFSET: f32 = 6.;
+}

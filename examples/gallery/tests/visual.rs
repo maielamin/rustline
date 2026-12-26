@@ -10,12 +10,12 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, ICON, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{badge, button_small};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,53 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// A fully round end on a short thing is already paper 1 px in from the corner.
+        fn round_corner(&self, b: Box) -> bool {
+            let inset = self.scale as u32;
+            self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// Rows inside a box that hold anything, in logical pixels: a thing's own height.
+        fn own_height(&self, b: Box) -> f32 {
+            let rows = (b.top..b.bottom)
+                .filter(|&y| (b.left..b.right).any(|x| !self.is_paper(x, y)))
+                .count();
+            self.logical(rows as u32)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +264,63 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2, "two names in ink, Badge then Button: {words:?}");
+
+    // Badge: a 6 px dot and a 16 px pill that grows with its digits, then each on an icon.
+    cx.simulate_click(window, words[0], none);
+    let shot = picture(&mut cx, "badge");
+    let big = badge::LARGE_SIZE;
+    let rows: Vec<(u32, u32)> =
+        shot.bands(big).into_iter().filter(|&b| shot.boxes(b).len() == 4).collect();
+    assert_eq!(rows.len(), 1, "one row of four badges about {big} px tall: {rows:?}");
+    let badges = shot.boxes(rows[0]);
+    let badge_height = shot.logical(rows[0].1 - rows[0].0);
+    assert!((badge_height - big).abs() <= 0.5, "large badge {badge_height} px tall, want {big}");
+    let widths: Vec<f32> = badges.iter().map(|b| shot.logical(b.right - b.left)).collect();
+    assert!((widths[0] - badge::SIZE).abs() <= 1., "the dot is {} px wide, want 6", widths[0]);
+    let dot_height = shot.own_height(badges[0]);
+    assert!((dot_height - badge::SIZE).abs() <= 1., "the dot is {dot_height} px tall, want 6");
+    assert!((widths[1] - big).abs() <= 1., "one digit: as wide as tall, got {} px", widths[1]);
+    assert!(
+        widths[2] > widths[1] + 4. && widths[3] > widths[2] + 4.,
+        "more digits, wider: {widths:?}"
+    );
+    assert!(shot.round_corner(badges[3]), "the large badge has fully round ends");
+    assert!(shot.round_corner(badges[0]), "and the dot is round");
+    let proud = ICON + big - badge::WITH_CONTENT_VERTICAL_OFFSET;
+    let icons: Vec<(u32, u32)> =
+        shot.bands(proud).into_iter().filter(|&b| shot.boxes(b).len() == 2).collect();
+    assert_eq!(
+        icons.len(),
+        1,
+        "one row of two icons, {proud} px tall as the large badge stands proud"
+    );
+    let on = shot.boxes(icons[0]);
+    let inside = shot.logical(on[0].right - on[0].left);
+    assert!((inside - ICON).abs() <= 1., "the dot stays inside its icon: {inside} px wide");
+    let out = shot.logical(on[1].right - on[1].left);
+    let want_out = ICON - badge::WITH_CONTENT_HORIZONTAL_OFFSET + widths[1];
+    assert!(
+        (out - want_out).abs() <= 1.,
+        "the large badge stands out to the right: {out} px, want {want_out}"
+    );
+
+    // Back to the library, then Button.
+    cx.simulate_click(window, library_icon, none);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2);
+    cx.simulate_click(window, words[1], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; badge dot {dot_height} px, large {badge_height} px tall and {widths:?} px wide, on an icon {inside} and {out} px"
     );
 }

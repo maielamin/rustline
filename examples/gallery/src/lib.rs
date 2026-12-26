@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
     Window, div, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{badge, button_filled, button_small};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -133,16 +133,57 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    // Bottoms level, so a badge standing proud of its icon does not push the others down.
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The icon a badge sits on, in Material's usual 24 px. A plain square stands in for the symbol.
+pub const ICON: f32 = 24.;
+pub const ICON_GREY: u32 = 0xd2d2d7;
+
+/// A badge built only from its tokens: a dot with no label, or a large one with a short label.
+pub fn badge(label: Option<&'static str>) -> Div {
+    match label {
+        None => shaped(div().size(px(badge::SIZE)).bg(rgb(INK)), badge::SHAPE),
+        Some(text) => {
+            let large = div()
+                .h(px(badge::LARGE_SIZE))
+                .min_w(px(badge::LARGE_SIZE))
+                .px(px(badge::WITH_CONTENT_HORIZONTAL_PADDING))
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(rgb(INK))
+                .text_color(rgb(ON_INK))
+                .child(text);
+            typed(shaped(large, badge::LARGE_SHAPE), badge::LARGE_LABEL_TEXT_FONT)
+        }
+    }
+}
+
+/// A badge on the top right corner of an icon, placed as Google's `Badge.kt` places it.
+pub fn badged_icon(label: Option<&'static str>) -> Div {
+    let (left, top) = match label {
+        None => (ICON - badge::OFFSET, badge::OFFSET - badge::SIZE),
+        Some(_) => (
+            ICON - badge::WITH_CONTENT_HORIZONTAL_OFFSET,
+            badge::WITH_CONTENT_VERTICAL_OFFSET - badge::LARGE_SIZE,
+        ),
+    };
+    div()
+        .relative()
+        .size(px(ICON))
+        .rounded(px(4.))
+        .bg(rgb(ICON_GREY))
+        .child(badge(label).absolute().left(px(left)).top(px(top)))
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +265,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Badge" | "Button")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +388,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,24 +415,49 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Badge page: name, the two sizes with one, two and more digits, then each on an icon.
+    /// Material defines no states for a badge, so there is no state row and no playground.
+    fn badge_page(&self, cx: &mut Context<Self>) -> Div {
+        // Each badge sits centred in a large badge's height, so the dot is level with the pills.
+        let level = |badge: Div| div().h(px(badge::LARGE_SIZE)).flex().items_center().child(badge);
+        let sizes = captioned([
+            (level(badge(None)), "Small"),
+            (level(badge(Some("1"))), "Large"),
+            (level(badge(Some("99"))), "Two digits"),
+            (level(badge(Some("999+"))), "Three digits and more"),
+        ]);
+        let on_icons = captioned([(badged_icon(None), "Small"), (badged_icon(Some("3")), "Large")]);
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Badge", "Small and large", cx))
+            .child(sizes)
+            .child(section("On an icon").child(on_icons))
     }
 }
 
 impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
+            Some("Badge") => self.badge_page(cx),
             Some("Button") => self.button_page(cx),
             _ => self.library(cx),
         };

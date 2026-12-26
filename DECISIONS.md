@@ -113,6 +113,16 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Badge: the second row, and the first with no states
+
+Badge is the first component after Button with a Google token file. `BadgeTokens`, version 41.1.19, gives a small badge of 6 px and a large one of 16 px, both fully round, with the large label in Label Small; its colours are Material's error roles, which Rustline does not have. The padding inside a large badge, 4 px, and where a badge sits on its icon are not tokens. Google keeps them as plain values in `Badge.kt`, beside the tokens, so the crate copies them under that file's names and says so in each comment. The gallery's Badge page shows the dot, then the large badge with one, two and four characters, then each on a 24 px icon. Material defines no states for a badge, so the page has no state row and no playground.
+
+- **Verified:** `tests/tokens.rs` checks the sizes, shapes and label against Google's file, and that Google's offsets put the dot inside the icon's corner and stand the large badge 2 px proud of it. The gallery test measures the dot at 6 px, the large badge at 16 px tall and 16 px wide with one digit, wider with more, round at the corners, and on the icon 24 px for the dot and 28 px for the large badge. We planted a wrong vertical offset and the test caught it.
+- **Left as it is:** the badge is ink, not Material's red. The gallery's colours are its own, as the Button page says.
+- **Left as it is:** the icon under the badge is a grey square, not a Material symbol. The offsets are what is under review; a symbol would add ink the test would have to see past.
+- **Left as it is:** the large badge takes any label. Material's guidance caps it at four characters, such as 999+, and that is a writing rule, not a token.
+- **Left as it is:** a 16 px pill's round ends are checked 1 px in from the corner, where a 40 px button's are checked 3 px in. At 16 px the 3 px point is inside the curve.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
