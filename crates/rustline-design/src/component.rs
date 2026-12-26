@@ -37,3 +37,37 @@ pub mod button_filled {
     /// `DisabledLabelTextOpacity`
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
+
+/// The date input dialog: a modal with a header and a text field for typing a date. Its colours
+/// are Material's roles, which Rustline does not have, so only the sizes, shape, elevation and
+/// type are here. Source: the `DateInputModalTokens` file in Google's Jetpack Compose code,
+/// which carries an older version mark, v0_161, than the other files.
+pub mod date_input_modal {
+    use crate::system::{Corner, TypeStyle, elevation, shape, typescale};
+
+    /// `ContainerShape`
+    pub const CONTAINER_SHAPE: Corner = shape::CORNER_EXTRA_LARGE;
+    /// `ContainerElevation`
+    pub const CONTAINER_ELEVATION: f32 = elevation::LEVEL_3;
+    /// `ContainerWidth`
+    pub const CONTAINER_WIDTH: f32 = 328.;
+    /// `ContainerHeight`
+    pub const CONTAINER_HEIGHT: f32 = 512.;
+    /// `HeaderContainerWidth`
+    pub const HEADER_CONTAINER_WIDTH: f32 = 328.;
+    /// `HeaderContainerHeight`
+    pub const HEADER_CONTAINER_HEIGHT: f32 = 120.;
+    /// `HeaderHeadlineFont`
+    pub const HEADER_HEADLINE_FONT: TypeStyle = typescale::HEADLINE_LARGE;
+    /// `HeaderSupportingTextFont`
+    pub const HEADER_SUPPORTING_TEXT_FONT: TypeStyle = typescale::LABEL_LARGE;
+    /// The start of `DatePickerTitlePadding` and `DatePickerHeadlinePadding`, from
+    /// `DatePicker.kt`: from the dialog's edge to the header's text.
+    pub const HEADER_PADDING_START: f32 = 24.;
+    /// The end of the same two.
+    pub const HEADER_PADDING_END: f32 = 12.;
+    /// The top of `DatePickerTitlePadding`, from `DatePicker.kt`.
+    pub const HEADER_PADDING_TOP: f32 = 16.;
+    /// The bottom of `DatePickerHeadlinePadding`, from `DatePicker.kt`.
+    pub const HEADER_PADDING_BOTTOM: f32 = 12.;
+}

@@ -1,6 +1,6 @@
-use rustline_design::component::button_small;
+use rustline_design::component::{button_small, date_input_modal};
 use rustline_design::reference::*;
-use rustline_design::system::{target, typescale};
+use rustline_design::system::{Corner, target, typescale};
 
 /// Material names each space by its size: `Space100` is 8 px.
 fn check(name: u32, pixels: f32) {
@@ -40,4 +40,28 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_date_input_dialog_matches_googles_file() {
+    assert_eq!(date_input_modal::CONTAINER_WIDTH, 328.);
+    assert_eq!(date_input_modal::CONTAINER_HEIGHT, 512.);
+    assert_eq!(date_input_modal::CONTAINER_SHAPE, Corner::Radius(28.));
+    assert_eq!(date_input_modal::CONTAINER_ELEVATION, 6., "level 3 is 6 px");
+    assert_eq!(date_input_modal::HEADER_CONTAINER_HEIGHT, 120.);
+    assert_eq!(date_input_modal::HEADER_CONTAINER_WIDTH, date_input_modal::CONTAINER_WIDTH);
+    assert_eq!(date_input_modal::HEADER_HEADLINE_FONT, typescale::HEADLINE_LARGE);
+    assert_eq!(date_input_modal::HEADER_SUPPORTING_TEXT_FONT, typescale::LABEL_LARGE);
+}
+
+#[test]
+fn the_date_input_header_paddings_match_googles_code() {
+    assert_eq!(
+        (date_input_modal::HEADER_PADDING_START, date_input_modal::HEADER_PADDING_END),
+        (24., 12.)
+    );
+    assert_eq!(
+        (date_input_modal::HEADER_PADDING_TOP, date_input_modal::HEADER_PADDING_BOTTOM),
+        (16., 12.)
+    );
 }

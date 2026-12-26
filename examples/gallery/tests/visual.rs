@@ -10,12 +10,12 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, DIALOG_SURFACE, Gallery, HEIGHT, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, date_input_modal as date_input};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,62 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is the dialog's white, within a shade.
+        fn is_surface(&self, x: u32, y: u32) -> bool {
+            let s =
+                [(DIALOG_SURFACE >> 16) as u8, (DIALOG_SURFACE >> 8) as u8, DIALOG_SURFACE as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The run of surface along one row through `x`, in logical pixels.
+        fn surface_run_across(&self, x: u32, y: u32) -> (u32, f32) {
+            let left = (0..=x).rev().take_while(|&x| self.is_surface(x, y)).count() as u32;
+            let right = (x + 1..self.width).take_while(|&x| self.is_surface(x, y)).count() as u32;
+            (x + 1 - left, self.logical(left + right))
+        }
+
+        /// The run of surface down one column through `y`, in logical pixels.
+        fn surface_run_down(&self, x: u32, y: u32) -> (u32, f32) {
+            let up = (0..=y).rev().take_while(|&y| self.is_surface(x, y)).count() as u32;
+            let down =
+                (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
+            (y + 1 - up, self.logical(up + down))
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +273,70 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2, "two names in ink, Button then Date input: {words:?}");
+
+    // Date input: the dialog at its token size, white on the paper, with a 28 px corner, a header
+    // 120 px tall closed by a rule, and its shadow under it.
+    cx.simulate_click(window, words[1], none);
+    let shot = picture(&mut cx, "date-input");
+    let s = shot.scale;
+    // The page margin is 48 px; the dialog's left edge is there. Probe 48 px in and down, clear
+    // of the corner and the text.
+    let probe_x = ((48. + 48.) * s) as u32;
+    let probe_y = ((48. + 48.) * s) as u32;
+    let (left, width) = shot.surface_run_across(probe_x, probe_y);
+    assert!(
+        (width - date_input::CONTAINER_WIDTH).abs() <= 1.,
+        "the dialog is {width} px wide, want 328"
+    );
+    // Down the column 28 px in from the right edge, which the corner does not touch and the
+    // actions, inset 32 px, do not reach.
+    let right_x = left + ((date_input::CONTAINER_WIDTH - 28.) * s) as u32;
+    // The rule and the field cross the column, so the top comes from the run above them and
+    // the bottom from the run near the foot.
+    let (top, _) = shot.surface_run_down(right_x, probe_y);
+    let near_foot = top + ((date_input::CONTAINER_HEIGHT - 8.) * s) as u32;
+    let (foot_start, foot_run) = shot.surface_run_down(right_x, near_foot);
+    let bottom = foot_start + (foot_run * s) as u32;
+    let height = shot.logical(bottom - top);
+    assert!(
+        (height - date_input::CONTAINER_HEIGHT).abs() <= 1.5,
+        "the dialog is {height} px tall, want 512"
+    );
+    let corner = (8. * s) as u32;
+    // The shadow fills the corner's notch, so the notch is simply not surface.
+    assert!(
+        !shot.is_surface(left + corner, top + corner),
+        "a 28 px corner leaves no surface 8 px in"
+    );
+    assert!(shot.is_surface(left + 4 * corner, top + 4 * corner), "and surface 32 px in");
+    let header_bottom = top + (date_input::HEADER_CONTAINER_HEIGHT * s) as u32;
+    let mid_x = left + ((date_input::CONTAINER_WIDTH / 2.) * s) as u32;
+    assert!(!shot.is_surface(mid_x, header_bottom - 1), "a rule closes the header at 120 px");
+    assert!(shot.is_surface(mid_x, header_bottom - (3. * s) as u32), "surface just above the rule");
+    assert!(shot.is_surface(mid_x, header_bottom + (3. * s) as u32), "and just below it");
+    let below = top + ((date_input::CONTAINER_HEIGHT + 3.) * s) as u32;
+    assert!(
+        !shot.is_paper(mid_x, below) && !shot.is_surface(mid_x, below),
+        "a shadow falls under the dialog"
+    );
+
+    // Back to the library, then Button.
+    cx.simulate_click(window, library_icon, none);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2);
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; date input dialog {width} by {height} px"
     );
 }
