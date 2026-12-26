@@ -1,6 +1,6 @@
 use rustline_design::component::{
     badge, button_group_connected, button_group_standard, button_small, card_elevated, card_filled,
-    card_outlined,
+    card_outlined, checkbox,
 };
 use rustline_design::reference::*;
 use rustline_design::system::{Corner, elevation, target, typescale};
@@ -43,6 +43,26 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_checkbox_matches_googles_file() {
+    assert_eq!(checkbox::CONTAINER_SIZE, 18.);
+    assert_eq!(checkbox::ICON_SIZE, 18.);
+    assert_eq!(checkbox::CONTAINER_SHAPE, Corner::Radius(2.));
+    assert_eq!(checkbox::STATE_LAYER_SIZE, 40.);
+    assert_eq!(checkbox::STATE_LAYER_SHAPE, Corner::Full);
+    assert_eq!(checkbox::UNSELECTED_OUTLINE_WIDTH, 2.);
+    assert_eq!(checkbox::SELECTED_OUTLINE_WIDTH, 0.);
+    assert_eq!(checkbox::SELECTED_DISABLED_CONTAINER_OPACITY, 0.38);
+}
+
+/// The state layer sits 4 px inside Material's minimum target on every side, and the box 11 px
+/// inside the layer.
+#[test]
+fn the_checkbox_state_layer_sits_inside_the_press_target() {
+    assert_eq!(target::MINIMUM - checkbox::STATE_LAYER_SIZE, 8.);
+    assert_eq!(checkbox::STATE_LAYER_SIZE - checkbox::CONTAINER_SIZE, 22.);
 }
 
 #[test]

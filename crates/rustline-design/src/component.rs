@@ -38,6 +38,49 @@ pub mod button_filled {
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
 
+/// A checkbox: an 18 px container with a check icon when selected and a 2 px outline when not,
+/// inside a 40 px round state layer. Its colours are Material's roles, which Rustline does not
+/// have, so only the sizes, shapes and strengths are here.
+/// Source: the `CheckboxTokens` file in Google's Jetpack Compose code.
+pub mod checkbox {
+    use crate::system::{Corner, shape};
+
+    /// `ContainerShape`, `RoundedCornerShape(2.0.dp)`
+    pub const CONTAINER_SHAPE: Corner = Corner::Radius(2.);
+    /// `ContainerSize`
+    pub const CONTAINER_SIZE: f32 = 18.;
+    /// `IconSize`
+    pub const ICON_SIZE: f32 = 18.;
+    /// `StateLayerShape`
+    pub const STATE_LAYER_SHAPE: Corner = shape::CORNER_FULL;
+    /// `StateLayerSize`
+    pub const STATE_LAYER_SIZE: f32 = 40.;
+    /// `UnselectedOutlineWidth`
+    pub const UNSELECTED_OUTLINE_WIDTH: f32 = 2.;
+    /// `UnselectedHoverOutlineWidth`
+    pub const UNSELECTED_HOVER_OUTLINE_WIDTH: f32 = 2.;
+    /// `UnselectedFocusOutlineWidth`
+    pub const UNSELECTED_FOCUS_OUTLINE_WIDTH: f32 = 2.;
+    /// `UnselectedPressedOutlineWidth`
+    pub const UNSELECTED_PRESSED_OUTLINE_WIDTH: f32 = 2.;
+    /// `UnselectedDisabledOutlineWidth`
+    pub const UNSELECTED_DISABLED_OUTLINE_WIDTH: f32 = 2.;
+    /// `UnselectedDisabledContainerOpacity`
+    pub const UNSELECTED_DISABLED_CONTAINER_OPACITY: f32 = 0.38;
+    /// `SelectedOutlineWidth`
+    pub const SELECTED_OUTLINE_WIDTH: f32 = 0.;
+    /// `SelectedHoverOutlineWidth`
+    pub const SELECTED_HOVER_OUTLINE_WIDTH: f32 = 0.;
+    /// `SelectedFocusOutlineWidth`
+    pub const SELECTED_FOCUS_OUTLINE_WIDTH: f32 = 0.;
+    /// `SelectedPressedOutlineWidth`
+    pub const SELECTED_PRESSED_OUTLINE_WIDTH: f32 = 0.;
+    /// `SelectedDisabledContainerOutlineWidth`
+    pub const SELECTED_DISABLED_CONTAINER_OUTLINE_WIDTH: f32 = 0.;
+    /// `SelectedDisabledContainerOpacity`
+    pub const SELECTED_DISABLED_CONTAINER_OPACITY: f32 = 0.38;
+}
+
 /// An elevated card: a container that stands a little above the page and rises when hovered or
 /// dragged. Its colours are Material's surface roles, which Rustline does not have, so only the
 /// shape, the elevations and the strengths are here.

@@ -9,7 +9,7 @@ use gpui::{
 };
 use rustline_design::component::{
     badge, button_filled, button_group_connected as connected, button_group_standard as standard,
-    button_small, card_elevated, card_filled, card_outlined,
+    button_small, card_elevated, card_filled, card_outlined, checkbox,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -216,6 +216,42 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// A checkbox fixed in one state, built only from its tokens: the 18 px box inside its 40 px
+/// round state layer, which shows only when the state has a layer.
+pub fn checkbox(selected: bool, state: State) -> Div {
+    let disabled = state == State::Disabled;
+    let mut layer =
+        div().size(px(checkbox::STATE_LAYER_SIZE)).flex().items_center().justify_center();
+    layer = shaped(layer, checkbox::STATE_LAYER_SHAPE);
+    if let Some(opacity) = state.layer_opacity() {
+        layer = layer.bg(tint(INK, opacity));
+    }
+    let container = shaped(div().size(px(checkbox::CONTAINER_SIZE)), checkbox::CONTAINER_SHAPE);
+    let container = if selected {
+        let fill = if disabled {
+            tint(INK, checkbox::SELECTED_DISABLED_CONTAINER_OPACITY)
+        } else {
+            rgb(INK).into()
+        };
+        container.bg(fill).flex().items_center().justify_center().child(
+            svg().path("icons/check.svg").size(px(checkbox::ICON_SIZE)).text_color(rgb(ON_INK)),
+        )
+    } else {
+        let width = if disabled {
+            checkbox::UNSELECTED_DISABLED_OUTLINE_WIDTH
+        } else {
+            checkbox::UNSELECTED_OUTLINE_WIDTH
+        };
+        let outline = if disabled {
+            tint(INK, checkbox::UNSELECTED_DISABLED_CONTAINER_OPACITY)
+        } else {
+            rgb(INK).into()
+        };
+        container.border(px(width)).border_color(outline)
+    };
+    layer.child(container)
 }
 
 /// A card's size in the gallery. Material has no size token for a card; it takes its content's.
@@ -485,7 +521,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    matches!(name, "Badge" | "Button" | "Button group" | "Card")
+    matches!(name, "Badge" | "Button" | "Button group" | "Card" | "Checkbox")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -496,6 +532,9 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            "icons/check.svg" => {
+                Some(include_bytes!("../assets/icons/check.svg").as_slice().into())
             }
             _ => None,
         })
@@ -652,6 +691,17 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Checkbox page: the five states unselected, then selected.
+    fn checkbox_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Checkbox", "Unselected and selected", cx))
+            .child(section("Unselected").child(states(|state| checkbox(false, state))))
+            .child(section("Selected").child(states(|state| checkbox(true, state))))
+    }
+
     /// The Card page: a column per state, and in each the elevated, filled and outlined card
     /// stacked, with the kinds named down the left. A card's state shows in its shadow.
     fn card_page(&self, cx: &mut Context<Self>) -> Div {
@@ -722,6 +772,7 @@ impl Render for Gallery {
             Some("Button") => self.button_page(cx),
             Some("Button group") => self.button_group_page(cx),
             Some("Card") => self.card_page(cx),
+            Some("Checkbox") => self.checkbox_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

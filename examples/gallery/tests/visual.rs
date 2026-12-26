@@ -18,7 +18,7 @@ fn main() {
     };
     use image::RgbaImage;
     use rustline_design::component::{
-        badge, button_group_connected as connected, button_small, card_outlined,
+        badge, button_group_connected as connected, button_small, card_outlined, checkbox,
     };
     use std::path::PathBuf;
 
@@ -180,6 +180,14 @@ fn main() {
             let first = (b.left..b.right).find(|&x| !self.is_paper(x, y)).unwrap();
             let run = (first..b.right).take_while(|&x| !self.is_paper(x, y)).count();
             self.logical(run as u32)
+        }
+
+        /// Whether any pixel in a box is light: a white check on an ink box.
+        fn has_light(&self, b: Box) -> bool {
+            (b.top..b.bottom).any(|y| {
+                (b.left..b.right)
+                    .any(|x| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c > 230))
+            })
         }
 
         /// The paper between the first two buttons of a connected group, 1 px below the top:
@@ -540,6 +548,68 @@ fn main() {
         );
         let disabled_box = Box { left: columns[5].left, right: columns[5].right, ..filled_box };
         assert_ne!(shot.fill(filled_box), shot.fill(disabled_box), "a disabled card fades");
+    }
+
+    // Checkbox: two rows, unselected and selected, each five states. The hovered, focused and
+    // pressed ones show their 40 px round state layer; the others are the 18 px box alone.
+    open(&mut cx, "Checkbox");
+    {
+        let shot = picture(&mut cx, "checkbox");
+        let layer = checkbox::STATE_LAYER_SIZE;
+        let rows = shot.bands(layer);
+        assert_eq!(rows.len(), 2, "two rows as tall as the state layer: {rows:?}");
+        let box_size = checkbox::CONTAINER_SIZE;
+        let mut widths = Vec::new();
+        for (row, selected) in rows.iter().zip([false, true]) {
+            let boxes = shot.boxes(*row);
+            assert_eq!(boxes.len(), 5, "five states, selected {selected}: {boxes:?}");
+            let w: Vec<f32> = boxes.iter().map(|b| shot.logical(b.right - b.left)).collect();
+            let h: Vec<f32> = boxes.iter().map(|b| shot.own_height(*b)).collect();
+            for i in [0, 4] {
+                assert!(
+                    (w[i] - box_size).abs() <= 1. && (h[i] - box_size).abs() <= 1.,
+                    "the box alone is {box_size} px: {w:?} by {h:?}"
+                );
+            }
+            for i in [1, 2, 3] {
+                assert!(
+                    (w[i] - layer).abs() <= 1. && (h[i] - layer).abs() <= 1.,
+                    "the state layer is {layer} px: {w:?} by {h:?}"
+                );
+            }
+            let middle = (boxes[0].top + boxes[0].bottom) / 2;
+            let centre = Box {
+                left: boxes[0].left + 4 * shot.scale as u32,
+                right: boxes[0].right - 4 * shot.scale as u32,
+                top: boxes[0].top + 4 * shot.scale as u32,
+                bottom: boxes[0].bottom - 4 * shot.scale as u32,
+            };
+            if selected {
+                assert!(shot.has_light(centre), "a white check inside the selected box");
+                let dark = |p: [u8; 4]| p[0] < 80;
+                assert!(
+                    dark(shot.image.get_pixel(boxes[0].left + 1, middle).0),
+                    "the selected box is filled ink at its edge"
+                );
+                assert_ne!(shot.fill(boxes[0]), shot.fill(boxes[4]), "the disabled box fades");
+            } else {
+                let edge = shot.edge(boxes[0], middle);
+                assert!(
+                    (edge - checkbox::UNSELECTED_OUTLINE_WIDTH).abs() < 0.5,
+                    "a {edge} px outline, want 2"
+                );
+                assert!(
+                    shot.is_paper((centre.left + centre.right) / 2, middle),
+                    "and paper inside"
+                );
+                assert_ne!(
+                    shot.image.get_pixel(boxes[0].left + 1, middle),
+                    shot.image.get_pixel(boxes[4].left + 1, middle),
+                    "the disabled outline fades"
+                );
+            }
+            widths.push(w);
+        }
     }
 
     // Button again, last, through the library.
