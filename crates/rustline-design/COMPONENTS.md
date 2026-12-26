@@ -10,7 +10,7 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 
 ## Still to map
 
-The Component Gallery lists 60 components. The 56 below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
+The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
 - Badge
 - Breadcrumbs
@@ -46,7 +46,6 @@ The Component Gallery lists 60 components. The 56 below have not been checked ag
 - Progress indicator
 - Quote
 - Radio button
-- Rating
 - Rich text editor
 - Search input
 - Segmented control
@@ -76,3 +75,4 @@ These have been looked for in Google's token files and are not there. Each has a
 - Accordion: a Material 2 expansion panel, dropped in Material 3. See "Accordion: Material has no tokens, so there is no row".
 - Alert: a Material 2 banner, dropped in Material 3; Snackbar and Dialog are Toast and Modal in this list. See "Alert: Material has no tokens, so there is no row".
 - Avatar: a part of List, Chips, Search and App bars in Material 3, not a component. See "Avatar: a part of other components, so there is no row".
+- Rating: a row of stars; Material has no component for it. See "Rating: Material has no tokens, so there is no row".
