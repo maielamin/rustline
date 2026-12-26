@@ -68,4 +68,18 @@ pub mod linear_progress_indicator {
 
     /// `LinearIndicatorWidth` in `ProgressIndicator.kt`: the width when nothing else sets one.
     pub const WIDTH: f32 = 240.;
+
+    /// The active part's width and the track's for a progress from 0 to 1, across `WIDTH`:
+    /// the track is what is left after the active part, the gap, the stop dot and its gap, and
+    /// never less than nothing. At 0 the active part has no width; at 1 the track has none.
+    pub fn active_and_track(progress: f32) -> (f32, f32) {
+        let active = progress.clamp(0., 1.) * WIDTH;
+        let track = WIDTH
+            - active
+            - TRACK_ACTIVE_SPACE
+            - STOP_SIZE
+            - TRACK_ACTIVE_SPACE
+            - STOP_TRAILING_SPACE;
+        (active, track.max(0.))
+    }
 }

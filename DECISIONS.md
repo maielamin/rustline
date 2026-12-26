@@ -119,7 +119,7 @@ The Component Gallery's Progress bar is Material's linear progress indicator. Go
 
 Progress bar is the first page past the library's first screen in the test window, so the test now scrolls the list to its end with a wheel event before it looks for the name in ink, and back to the top before it returns to Button. On the first screen only Button is in ink; at the end only Progress bar.
 
-- **Verified:** the gallery test measures both bars at 240 px across their own middle rows: the active part 144 px, the track from 148 px for 84 px, the dot 4 px at 236 px; the heights 4 px and 10 px; their bottoms on the same row. The unit tests check the file and the 60 per cent arithmetic.
+- **Verified:** the gallery test measures both bars at 240 px across their own middle rows: the active part 144 px, the track from 148 px for 84 px, the dot 4 px at 236 px; the heights 4 px and 10 px; their bottoms on the same row. The unit tests check the file and the arithmetic at 60 per cent, and at 0 and 100 per cent, where the active part and then the track have no width; the gallery draws from the same function.
 - **Left as it is:** the wavy and indeterminate forms are tokens only. They move, and the gallery's pictures do not.
 - **Left as it is:** the track is the reference grey and the active part is ink. Material's colours are roles, which Rustline does not have.
 - **Left as it is:** the thin bar's own rows are found inside the large bar's, since the row is bottom-aligned. A top-aligned row would need the test to change.

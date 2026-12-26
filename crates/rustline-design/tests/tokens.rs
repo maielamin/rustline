@@ -58,12 +58,17 @@ fn the_linear_progress_indicator_matches_googles_file() {
 
 #[test]
 fn at_60_percent_the_active_part_is_144_px_and_the_track_88() {
-    let active = 0.6 * linear::WIDTH;
-    assert_eq!(active, 144.);
-    let track = linear::WIDTH
-        - active
-        - linear::TRACK_ACTIVE_SPACE
-        - linear::STOP_SIZE
-        - linear::TRACK_ACTIVE_SPACE;
-    assert_eq!(track, 84.);
+    assert_eq!(linear::active_and_track(0.6), (144., 84.));
+}
+
+#[test]
+fn at_0_percent_the_active_part_has_no_width_and_at_100_the_track_has_none() {
+    assert_eq!(
+        linear::active_and_track(0.),
+        (0., 228.),
+        "the track is 240 less two gaps and the dot"
+    );
+    assert_eq!(linear::active_and_track(1.), (240., 0.));
+    assert_eq!(linear::active_and_track(-1.), linear::active_and_track(0.), "progress is clamped");
+    assert_eq!(linear::active_and_track(2.), linear::active_and_track(1.));
 }

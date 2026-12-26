@@ -153,13 +153,7 @@ pub const TRACK: u32 = 0xc7c7cc;
 /// A linear progress indicator at the given height: the active part in ink, a 4 px gap, the
 /// track in grey, another gap, and the 4 px stop dot at the end, all with round ends.
 pub fn linear_indicator(height: f32) -> Div {
-    let active = PROGRESS * linear::WIDTH;
-    let track = linear::WIDTH
-        - active
-        - linear::TRACK_ACTIVE_SPACE
-        - linear::STOP_SIZE
-        - linear::TRACK_ACTIVE_SPACE
-        - linear::STOP_TRAILING_SPACE;
+    let (active, track) = linear::active_and_track(PROGRESS);
     div()
         .w(px(linear::WIDTH))
         .h(px(height))
