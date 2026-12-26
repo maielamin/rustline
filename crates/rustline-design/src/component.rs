@@ -37,3 +37,15 @@ pub mod button_filled {
     /// `DisabledLabelTextOpacity`
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
+
+/// The divider: a thin line between things, across or down. Its colour is Material's outline
+/// variant role, which Rustline does not have, so only the thickness is here. Source: the
+/// `DividerTokens` file in Google's Jetpack Compose code, version 41.1.19, and the hairline
+/// `Divider.kt` offers beside it.
+pub mod divider {
+    /// `Thickness`
+    pub const THICKNESS: f32 = 1.;
+    /// `HorizontalDivider` and `VerticalDivider` in `Divider.kt` take a thickness of
+    /// `Dp.Hairline`, one device pixel, as the one value below the token; at 2x that is 0.5 px.
+    pub const HAIRLINE_AT_2X: f32 = 0.5;
+}

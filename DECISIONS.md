@@ -113,6 +113,14 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Separator: Material's divider, one token
+
+The Component Gallery's Separator is Material's divider, and Google's `DividerTokens`, version 41.1.19, is the shortest file in the set: a colour role and a 1 px thickness. `Divider.kt` draws it across or down and offers a hairline, one device pixel, as the one thickness below the token. The module keeps the thickness and the hairline's value at 2x, and the gallery shows a horizontal divider 360 px across and a vertical one 56 px tall, the height of a list item. The List row already draws dividers at this thickness between its items; this row is where the thickness lives.
+
+- **Verified:** the gallery test finds two grey patches on the page and measures them at 360 by 1 px and 1 by 56 px, the first at the margin, their bottoms level, with paper above and below the line. The unit test checks the token and that the hairline is half of it at 2x.
+- **Left as it is:** the inset divider, 16 px in from the start, is the list's business and is measured on List's page.
+- **Left as it is:** the line is the reference grey. Material's colour is the outline variant role, which Rustline does not have.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
