@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
     SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small, snackbar};
+use rustline_design::component::{button_filled, button_small, button_text, snackbar};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
@@ -163,8 +163,6 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
 pub const SNACKBAR_MESSAGE: &str = "Draft saved";
 pub const SNACKBAR_ACTION: &str = "Undo";
 pub const SNACKBAR_WIDTH: f32 = 360.;
-/// A text button's padding either side of its label, from Button's row.
-pub const TEXT_BUTTON_PADDING: f32 = 12.;
 
 /// A snackbar with one line and an action: 360 by 48 px in ink at level 3 with 4 px corners,
 /// the message in paper 16 px in, and the action's label 8 px of text button padding from the
@@ -188,7 +186,7 @@ pub fn snackbar_with_action() -> Div {
         )
         .child(
             typed(div(), snackbar::ACTION_LABEL_TEXT_FONT)
-                .px(px(TEXT_BUTTON_PADDING))
+                .px(px(button_text::HORIZONTAL_PADDING))
                 .text_color(rgb(PAPER))
                 .child(SNACKBAR_ACTION),
         )

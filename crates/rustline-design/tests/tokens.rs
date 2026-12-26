@@ -1,4 +1,4 @@
-use rustline_design::component::{button_small, snackbar};
+use rustline_design::component::{button_small, button_text, snackbar};
 use rustline_design::reference::*;
 use rustline_design::system::{Corner, target, typescale};
 
@@ -75,4 +75,10 @@ fn one_line_of_text_with_14_px_above_and_below_is_the_48_px_bar() {
         20.,
         "a second line of Body Medium"
     );
+}
+
+#[test]
+fn the_text_button_paddings_match_googles_code() {
+    assert_eq!(button_text::HORIZONTAL_PADDING, 12.);
+    assert_eq!(button_text::WITH_ICON_END_PADDING, 16.);
 }

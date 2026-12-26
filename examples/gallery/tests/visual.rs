@@ -10,13 +10,13 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, PAPER, SNACKBAR_WIDTH, TEXT_BUTTON_PADDING, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, PAPER, SNACKBAR_WIDTH, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
         TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::{button_small, snackbar};
+    use rustline_design::component::{button_small, button_text, snackbar};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -360,7 +360,8 @@ fn main() {
         light,
     );
     let action_end = 260. + action.0 + action.2;
-    let want_end = SNACKBAR_WIDTH - snackbar::HORIZONTAL_SPACING_BUTTON_SIDE - TEXT_BUTTON_PADDING;
+    let want_end =
+        SNACKBAR_WIDTH - snackbar::HORIZONTAL_SPACING_BUTTON_SIDE - button_text::HORIZONTAL_PADDING;
     assert!(
         (action_end - want_end).abs() <= 3.,
         "the action's text ends about 20 px before the end: {action_end}"

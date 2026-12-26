@@ -38,6 +38,17 @@ pub mod button_filled {
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
 
+/// The text button: a label with no container, the kind that sits in a snackbar or a tooltip.
+/// Its sizes are in `Button.kt`, not in a token file, beside the other buttons' paddings.
+/// Button's row owns the rest of it; this is here so the paddings that quote it do not drift.
+pub mod button_text {
+    /// `TextButtonHorizontalPadding` in `Button.kt`: either side of the label.
+    pub const HORIZONTAL_PADDING: f32 = 12.;
+    /// `TextButtonWithIconHorizontalEndPadding` in `Button.kt`: after the label when an icon
+    /// leads it.
+    pub const WITH_ICON_END_PADDING: f32 = 16.;
+}
+
 /// The snackbar: a short message along the foot of the screen, with an action at its end.
 /// Its colours are Material's inverse roles, which Rustline does not have, so only the sizes,
 /// shape, elevation and type are here. Source: the `SnackbarTokens` file in Google's Jetpack
