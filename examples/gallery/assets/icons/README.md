@@ -1,3 +1,3 @@
 # Icons
 
-`grid_view.svg` and `check.svg` are the outlined `grid_view` and `check` symbols from [Google's Material Symbols](https://github.com/google/material-design-icons), copied unchanged. Material Symbols are licensed under the Apache License, Version 2.0; the full text is in [LICENSE](LICENSE) beside this file.
+`grid_view.svg`, `arrow_drop_down.svg`, `arrow_drop_up.svg` and `check.svg` are the outlined `grid_view`, `arrow_drop_down`, `arrow_drop_up` and `check` symbols from [Google's Material Symbols](https://github.com/google/material-design-icons), copied unchanged. Material Symbols are licensed under the Apache License, Version 2.0; the full text is in [LICENSE](LICENSE) beside this file.

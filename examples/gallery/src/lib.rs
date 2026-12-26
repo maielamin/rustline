@@ -10,6 +10,7 @@ use gpui::{
 use rustline_design::component::{
     badge, button_filled, button_group_connected as connected, button_group_standard as standard,
     button_small, card_elevated, card_filled, card_outlined, checkbox,
+    combobox_outlined as combobox,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -365,6 +366,105 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
         .collect()
 }
 
+/// A combobox in the gallery is narrower than Compose's 280 px minimum, so five fit in a row.
+pub const COMBOBOX_WIDTH: f32 = 144.;
+
+pub const COMBOBOX_LABEL: &str = "Country";
+
+pub const COMBOBOX_VALUE: &str = "Spain";
+
+pub const COMBOBOX_OPTIONS: [&str; 2] = ["Spain", "Sweden"];
+
+/// A combobox's states: Material's, less pressed, plus open.
+pub const COMBOBOX_STATES: [(State, bool); 5] = [
+    (State::Enabled, false),
+    (State::Hovered, false),
+    (State::Focused, false),
+    (State::Disabled, false),
+    (State::Focused, true),
+];
+
+/// An outlined combobox with a value, so its label has floated up into the outline, and a
+/// drop-down arrow. Focus thickens the outline; open turns the arrow and shows the menu below.
+pub fn combobox_field(state: State, open: bool) -> Div {
+    let disabled = state == State::Disabled;
+    let width = match state {
+        State::Focused => combobox::FOCUS_OUTLINE_WIDTH,
+        State::Hovered => combobox::HOVER_OUTLINE_WIDTH,
+        State::Disabled => combobox::DISABLED_OUTLINE_WIDTH,
+        _ => combobox::OUTLINE_WIDTH,
+    };
+    let ink = |opacity: f32| if disabled { tint(INK, opacity) } else { rgb(INK).into() };
+    let outline = if state == State::Disabled {
+        tint(INK, combobox::DISABLED_OUTLINE_OPACITY)
+    } else if state == State::Focused {
+        rgb(INK).into()
+    } else {
+        tint(INK, 0.6)
+    };
+    let label = typed(div(), combobox::FLOATED_LABEL_FONT)
+        .absolute()
+        .top(px(-combobox::FLOATED_LABEL_FONT.line_height / 2.))
+        .left(px(combobox::FIELD_PADDING - combobox::LABEL_CUT_PADDING))
+        .px(px(combobox::LABEL_CUT_PADDING))
+        .bg(rgb(PAPER))
+        .text_color(ink(combobox::DISABLED_LABEL_TEXT_OPACITY))
+        .child(COMBOBOX_LABEL);
+    let value = typed(div(), combobox::INPUT_TEXT_FONT)
+        .flex_1()
+        .text_color(ink(combobox::DISABLED_INPUT_TEXT_OPACITY))
+        .child(COMBOBOX_VALUE);
+    // Compose turns the same arrow 180 degrees when the menu is open; GPUI's svg element has no
+    // rotation, so the open field shows Google's arrow_drop_up symbol, which is that shape.
+    let arrow = svg()
+        .path(if open { "icons/arrow_drop_up.svg" } else { "icons/arrow_drop_down.svg" })
+        .size(px(combobox::TRAILING_ICON_SIZE))
+        .text_color(ink(combobox::DISABLED_TRAILING_ICON_OPACITY));
+    let field = shaped(div(), combobox::CONTAINER_SHAPE)
+        .w(px(COMBOBOX_WIDTH))
+        .h(px(combobox::MIN_HEIGHT))
+        .border(px(width))
+        .border_color(outline)
+        .flex()
+        .items_center()
+        .pl(px(combobox::FIELD_PADDING))
+        .pr(px(combobox::ICON_PADDING))
+        .child(value)
+        .child(arrow);
+    // The label is drawn after the field so its paper cuts the outline, as Material's does.
+    let field = div().relative().child(field).child(label);
+    if !open {
+        return field;
+    }
+    let items = COMBOBOX_OPTIONS.map(|option| {
+        typed(div(), combobox::INPUT_TEXT_FONT)
+            .h(px(combobox::MENU_ITEM_HEIGHT))
+            .px(px(combobox::MENU_ITEM_HORIZONTAL_PADDING))
+            .flex()
+            .items_center()
+            .text_color(rgb(INK))
+            .child(option)
+    });
+    let menu = shaped(div(), combobox::MENU_CONTAINER_SHAPE)
+        .absolute()
+        .top(px(combobox::MIN_HEIGHT))
+        .left(px(0.))
+        .w(px(COMBOBOX_WIDTH))
+        .py(px(combobox::MENU_VERTICAL_PADDING))
+        .bg(rgb(0xffffff))
+        .shadow(shadows(combobox::MENU_CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .children(items);
+    field.child(menu)
+}
+
+/// How tall the open combobox's menu is: its padding and one item per option.
+pub fn combobox_menu_height() -> f32 {
+    2. * combobox::MENU_VERTICAL_PADDING
+        + COMBOBOX_OPTIONS.len() as f32 * combobox::MENU_ITEM_HEIGHT
+}
+
 /// A card fixed in one state, built only from its tokens.
 pub fn card(card: Card, state: CardState) -> Div {
     let disabled = state == CardState::Disabled;
@@ -521,7 +621,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    matches!(name, "Badge" | "Button" | "Button group" | "Card" | "Checkbox")
+    matches!(name, "Badge" | "Button" | "Button group" | "Card" | "Checkbox" | "Combobox")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -530,11 +630,17 @@ pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         Ok(match path {
-            "icons/grid_view.svg" => {
-                Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            "icons/arrow_drop_down.svg" => {
+                Some(include_bytes!("../assets/icons/arrow_drop_down.svg").as_slice().into())
+            }
+            "icons/arrow_drop_up.svg" => {
+                Some(include_bytes!("../assets/icons/arrow_drop_up.svg").as_slice().into())
             }
             "icons/check.svg" => {
                 Some(include_bytes!("../assets/icons/check.svg").as_slice().into())
+            }
+            "icons/grid_view.svg" => {
+                Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
             }
             _ => None,
         })
@@ -691,6 +797,32 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Combobox page: the outlined field at rest, hovered, focused and disabled, then open
+    /// with its menu under it.
+    fn combobox_page(&self, cx: &mut Context<Self>) -> Div {
+        // Not `captioned`: the open menu hangs over where its caption would sit, so that column
+        // holds the caption down past the menu, and the fields line up at the top.
+        let columns = COMBOBOX_STATES.map(|(state, open)| {
+            let mut column = div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(SPACE_300))
+                .child(combobox_field(state, open));
+            if open {
+                column = column.child(div().h(px(combobox_menu_height())));
+            }
+            column.child(caption(if open { "Open" } else { state.name() }))
+        });
+        let row = div().flex().items_start().gap(px(SPACE_400)).children(columns);
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Combobox", "Outlined, with a value", cx))
+            .child(row)
+    }
+
     /// The Checkbox page: the five states unselected, then selected.
     fn checkbox_page(&self, cx: &mut Context<Self>) -> Div {
         div()
@@ -773,6 +905,7 @@ impl Render for Gallery {
             Some("Button group") => self.button_group_page(cx),
             Some("Card") => self.card_page(cx),
             Some("Checkbox") => self.checkbox_page(cx),
+            Some("Combobox") => self.combobox_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

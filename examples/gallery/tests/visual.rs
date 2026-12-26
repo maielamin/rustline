@@ -9,8 +9,8 @@ fn main() {
 #[cfg(all(target_os = "macos", debug_assertions))]
 fn main() {
     use gallery::{
-        Assets, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMPONENTS, GROUP_BUTTON_WIDTH, Gallery,
-        HEIGHT, ICON, PAPER, WIDTH, has_page,
+        Assets, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
+        GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER, WIDTH, has_page,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -19,6 +19,7 @@ fn main() {
     use image::RgbaImage;
     use rustline_design::component::{
         badge, button_group_connected as connected, button_small, card_outlined, checkbox,
+        combobox_outlined as combobox,
     };
     use std::path::PathBuf;
 
@@ -610,6 +611,69 @@ fn main() {
             }
             widths.push(w);
         }
+    }
+
+    // Combobox: five fields in a row, the last with its menu open under it.
+    open(&mut cx, "Combobox");
+    {
+        let shot = picture(&mut cx, "combobox");
+        let field = combobox::MIN_HEIGHT;
+        let rows = shot.tall_bands(field);
+        assert_eq!(rows.len(), 1, "one row of fields at least {field} px tall: {rows:?}");
+        let fields = shot.boxes(rows[0]);
+        assert_eq!(fields.len(), 5, "five fields: {fields:?}");
+        let widths: Vec<f32> = fields.iter().map(|b| shot.logical(b.right - b.left)).collect();
+        for w in &widths[..4] {
+            assert!(
+                (w - COMBOBOX_WIDTH).abs() <= 1.,
+                "a field is {COMBOBOX_WIDTH} px wide: {widths:?}"
+            );
+        }
+        let top = rows[0].0;
+        // The floated label sits on the outline, so the field's own top is half a label line down.
+        let label_half = (combobox::FLOATED_LABEL_FONT.line_height / 2. * shot.scale) as u32;
+        let middle = top + label_half + (field / 2. * shot.scale) as u32;
+        let edges: Vec<f32> = fields.iter().map(|b| shot.edge(*b, middle)).collect();
+        assert!(
+            (edges[0] - combobox::OUTLINE_WIDTH).abs() < 0.5,
+            "a 1 px outline at rest: {edges:?}"
+        );
+        assert!(
+            (edges[1] - combobox::HOVER_OUTLINE_WIDTH).abs() < 0.5,
+            "still 1 px hovered: {edges:?}"
+        );
+        assert!((edges[2] - combobox::FOCUS_OUTLINE_WIDTH).abs() < 0.5, "2 px focused: {edges:?}");
+        assert!(
+            (edges[3] - combobox::DISABLED_OUTLINE_WIDTH).abs() < 0.5,
+            "1 px disabled: {edges:?}"
+        );
+        assert_ne!(
+            shot.image.get_pixel(fields[0].left, middle),
+            shot.image.get_pixel(fields[3].left, middle),
+            "the disabled outline is fainter"
+        );
+        // A rounded corner: the outline arrives later down the left column than it does down a
+        // column 8 px in, where the top edge is straight.
+        let first_ink_down = |x: u32| (top..rows[0].1).find(|&y| !shot.is_paper(x, y)).unwrap();
+        let at_corner = first_ink_down(fields[0].left);
+        let along_top = first_ink_down(fields[0].left + (8. * shot.scale) as u32);
+        // At 1x the arc puts the first ink one pixel lower; at 2x two or more. A square corner puts
+        // it level.
+        assert!(
+            at_corner > along_top,
+            "the outline's corner is rounded: {at_corner} vs {along_top}"
+        );
+        // The field's height, top outline to bottom outline, down the straight column; the band
+        // also holds the label above and, through the open column, the captions below.
+        let x8 = fields[0].left + (8. * shot.scale) as u32;
+        let bottom_outline = (along_top + (40. * shot.scale) as u32..rows[0].1)
+            .find(|&y| !shot.is_paper(x8, y))
+            .unwrap();
+        let closed = shot.logical(bottom_outline + shot.scale as u32 - along_top);
+        assert!((closed - field).abs() <= 1.5, "a field is {closed} px tall, want {field}");
+        let open = shot.own_height(fields[4]);
+        let menu = 2. * combobox::MENU_VERTICAL_PADDING + 2. * combobox::MENU_ITEM_HEIGHT;
+        assert!(open >= closed + menu, "the open one carries a {menu} px menu under it: {open} px");
     }
 
     // Button again, last, through the library.
