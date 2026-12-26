@@ -113,6 +113,17 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Progress bar: Material's linear indicator, and a library that scrolls
+
+The Component Gallery's Progress bar is Material's linear progress indicator. Google's `LinearProgressIndicatorTokens`, version 41.1.19, gives two heights, 4 px and a large 10 px, an active part and a track each 4 px thick, a 4 px gap between them, a 4 px stop dot with no space after it, and the wavy form's amplitude and wavelengths, 3 px rising over 40 px, or 20 px when indeterminate. The file gives no width; `ProgressIndicator.kt` draws it 240 px wide when nothing else sets one, so the module keeps that too. The gallery shows the determinate form at 60 per cent in both heights, side by side with their bottoms level: 144 px of ink, the gap, 84 px of track, the gap, and the dot, all with round ends.
+
+Progress bar is the first page past the library's first screen in the test window, so the test now scrolls the list to its end with a wheel event before it looks for the name in ink, and back to the top before it returns to Button. On the first screen only Button is in ink; at the end only Progress bar.
+
+- **Verified:** the gallery test measures both bars at 240 px across their own middle rows: the active part 144 px, the track from 148 px for 84 px, the dot 4 px at 236 px; the heights 4 px and 10 px; their bottoms on the same row. The unit tests check the file and the arithmetic at 60 per cent, and at 0 and 100 per cent, where the active part and then the track have no width; the gallery draws from the same function.
+- **Left as it is:** the wavy and indeterminate forms are tokens only. They move, and the gallery's pictures do not.
+- **Left as it is:** the track is the reference grey and the active part is ink. Material's colours are roles, which Rustline does not have.
+- **Left as it is:** the thin bar's own rows are found inside the large bar's, since the row is bottom-aligned. A top-aligned row would need the test to change.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

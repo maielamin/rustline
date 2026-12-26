@@ -10,12 +10,13 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, INK as INK_HEX, PAPER, TRACK, WIDTH};
     use gpui::{
-        AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
+        AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
+        TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, linear_progress_indicator as linear};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +99,77 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is a given colour, within a shade.
+        fn is_colour(&self, x: u32, y: u32, hex: u32) -> bool {
+            let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The runs of a colour along one row, as (start, width) in logical pixels from `x0`,
+        /// ignoring breaks under 1 px.
+        fn colour_runs_across(&self, hex: u32, x0: u32, x1: u32, y: u32) -> Vec<(f32, f32)> {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                if !self.is_colour(x, y, hex) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= 1 => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
+        }
+
+        /// The rows between two columns that hold a colour, as (first, last) in device pixels.
+        fn colour_rows(&self, hex: u32, x0: u32, x1: u32, y0: u32, y1: u32) -> Vec<(u32, u32)> {
+            let mut rows: Vec<(u32, u32)> = Vec::new();
+            for y in y0..y1 {
+                if !(x0..x1).any(|x| self.is_colour(x, y, hex)) {
+                    continue;
+                }
+                match rows.last_mut() {
+                    Some(last) if y - last.1 <= 1 => last.1 = y,
+                    _ => rows.push((y, y)),
+                }
+            }
+            rows
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +289,91 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    // The list is taller than the window and scrolls; Progress bar is past its first screen,
+    // so the test rolls the list to its end, where every name from the ninth row down shows.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "on the first screen only Button is in ink: {words:?}");
+    let scroll = |cx: &mut VisualTestAppContext, dy: f32| {
+        cx.simulate_event(
+            window,
+            ScrollEvent {
+                position: point(px(WIDTH / 2.), px(HEIGHT / 2.)),
+                delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            },
+        );
+        cx.run_until_parked();
+    };
+    scroll(&mut cx, -2000.);
+    let library = picture(&mut cx, "library-end");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "at the list's end only Progress bar is in ink: {words:?}");
+
+    // Progress bar: two indicators side by side, 4 px and 10 px tall. Across each: 144 px of
+    // ink, a 4 px gap, 84 px of track, a 4 px gap, and a 4 px ink dot, 240 px in all.
+    cx.simulate_click(window, words[0], none);
+    let shot = picture(&mut cx, "progress-bar");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    let x0 = at(48.);
+    let x1 = at(48. + linear::WIDTH + 32. + linear::WIDTH + 8.);
+    // The two bars' rows: the track grey appears only in them, above the captions. The thin bar
+    // sits on the large bar's bottom rows, so each is measured across its own middle.
+    let rows = shot.colour_rows(TRACK, x0, x1, at(140.), at(178.));
+    assert_eq!(rows.len(), 1, "both bars sit on the same rows, bottoms aligned: {rows:?}");
+    let (row_top, row_bottom) = rows[0];
+    let mut heights = Vec::new();
+    for (name, left, want) in [
+        ("4 px", x0, linear::HEIGHT),
+        ("large", x0 + at(linear::WIDTH + 32.), linear::LARGE_HEIGHT),
+    ] {
+        let own = shot.colour_rows(INK_HEX, left, left + at(100.), row_top, row_bottom + 1);
+        assert_eq!(own.len(), 1, "{name}: one bar: {own:?}");
+        let height = shot.logical(own[0].1 + 1 - own[0].0);
+        assert!((height - want).abs() <= 1., "{name}: the bar is {height} px tall, want {want}");
+        heights.push(height);
+        let mid = (own[0].0 + own[0].1) / 2;
+        let right = left + at(linear::WIDTH + 2.);
+        let ink = shot.colour_runs_across(INK_HEX, left, right, mid);
+        let track = shot.colour_runs_across(TRACK, left, right, mid);
+        assert_eq!(ink.len(), 2, "{name}: the active part and the stop dot: {ink:?}");
+        assert_eq!(track.len(), 1, "{name}: one track: {track:?}");
+        // At 1x the round ends lose a pixel each to anti-aliasing, so 2.5 px of play.
+        assert!(
+            (ink[0].1 - 144.).abs() <= 2.5,
+            "{name}: the active part is {} px, want 144",
+            ink[0].1
+        );
+        assert!(
+            (track[0].0 - 148.).abs() <= 2.5 && (track[0].1 - 84.).abs() <= 2.5,
+            "{name}: the track starts 4 px after it and runs 84 px: {track:?}"
+        );
+        assert!(
+            (ink[1].0 - 236.).abs() <= 2.5 && (2. ..=4.5).contains(&ink[1].1),
+            "{name}: the stop dot is 4 px at the end: {:?}",
+            ink[1]
+        );
     }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let (thin, tall) = (heights[0], heights[1]);
+
+    // Back to the library, rolled to its top, then Button.
+    cx.simulate_click(window, library_icon, none);
+    scroll(&mut cx, 2000.);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "Button again: {words:?}");
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; progress bars {thin} and {tall} px tall"
     );
 }
