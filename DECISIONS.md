@@ -113,6 +113,11 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+The Component Gallery's Quote is a passage pulled out of the text and set apart. Material has no component for it; it is the type scale, perhaps with a rule beside it. Google's Jetpack Compose token set has no file for it; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for quote, which found nothing.
+- **Left as it is:** a quote in a Rustline app is Body or Title type from the system layer, and a Separator if it wants a rule.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
