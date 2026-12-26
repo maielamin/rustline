@@ -38,6 +38,17 @@ pub mod button_filled {
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
 
+/// The text button: a label with no container, the kind that sits in a snackbar or a tooltip.
+/// Its sizes are in `Button.kt`, not in a token file, beside the other buttons' paddings.
+/// Button's row owns the rest of it; this is here so the paddings that quote it do not drift.
+pub mod button_text {
+    /// `TextButtonHorizontalPadding` in `Button.kt`: either side of the label.
+    pub const HORIZONTAL_PADDING: f32 = 12.;
+    /// `TextButtonWithIconHorizontalEndPadding` in `Button.kt`: after the label when an icon
+    /// leads it.
+    pub const WITH_ICON_END_PADDING: f32 = 16.;
+}
+
 /// The tooltip: a few words that appear by a thing when the pointer rests on it. Material has
 /// two, the plain tooltip, one line in a small box, and the rich tooltip, a subhead, a
 /// paragraph and an action in a larger one. Their colours are Material's roles, which

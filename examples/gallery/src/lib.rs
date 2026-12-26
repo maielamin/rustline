@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
     SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small, tooltip};
+use rustline_design::component::{button_filled, button_small, button_text, tooltip};
 use rustline_design::reference::{SPACE_50, SPACE_100, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
@@ -167,8 +167,6 @@ pub const RICH_TOOLTIP_TEXT: &str = "Drafts are saved as you type.";
 pub const RICH_TOOLTIP_ACTION: &str = "Learn more";
 pub const RICH_TOOLTIP_WIDTH: f32 = 240.;
 pub const RICH_TOOLTIP_SURFACE: u32 = 0xe5e5ea;
-/// A text button's padding either side of its label, from Button's row.
-pub const TEXT_BUTTON_PADDING: f32 = 12.;
 
 /// A plain tooltip: one word of Body Small in paper on ink, 8 px either side and 4 px above
 /// and below, so 24 px tall with 4 px corners.
@@ -215,9 +213,9 @@ pub fn rich_tooltip() -> Div {
         .child(
             div()
                 .mt(px(SPACE_100))
-                .ml(px(-TEXT_BUTTON_PADDING))
+                .ml(px(-button_text::HORIZONTAL_PADDING))
                 .h(px(tooltip::RICH_ACTION_LABEL_MIN_HEIGHT))
-                .px(px(TEXT_BUTTON_PADDING))
+                .px(px(button_text::HORIZONTAL_PADDING))
                 .flex()
                 .items_center()
                 .child(

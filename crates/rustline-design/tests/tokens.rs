@@ -1,4 +1,4 @@
-use rustline_design::component::{button_small, tooltip};
+use rustline_design::component::{button_small, button_text, tooltip};
 use rustline_design::reference::*;
 use rustline_design::system::{Corner, target, typescale};
 
@@ -86,4 +86,10 @@ fn one_line_of_body_small_with_4_px_above_and_below_is_the_24_px_tooltip() {
         24.,
         "the tooltip is not a target; it is half of one"
     );
+}
+
+#[test]
+fn the_text_button_paddings_match_googles_code() {
+    assert_eq!(button_text::HORIZONTAL_PADDING, 12.);
+    assert_eq!(button_text::WITH_ICON_END_PADDING, 16.);
 }
