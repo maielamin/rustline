@@ -1,4 +1,4 @@
-use rustline_design::component::button_small;
+use rustline_design::component::{button_small, icon};
 use rustline_design::reference::*;
 use rustline_design::system::{target, typescale};
 
@@ -40,4 +40,12 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn an_icon_is_24_px_in_the_symbols_font() {
+    assert_eq!(icon::SIZE, 24.);
+    assert_eq!(icon::FONT, "Material Symbols Outlined");
+    // Half the 48 px target, so an icon button centres it with 12 px all round.
+    assert_eq!(2. * icon::SIZE, target::MINIMUM);
 }

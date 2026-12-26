@@ -10,12 +10,12 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, icon};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,60 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// The box round all ink between two rows and two columns, in logical pixels:
+        /// (left, top, width, height) from the region's corner.
+        fn ink_box(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    if self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80) {
+                        xs = (xs.0.min(x), xs.1.max(x));
+                        ys = (ys.0.min(y), ys.1.max(y));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x0),
+                self.logical(ys.0 - y0),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +271,49 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2, "two names in ink, Button then Icon: {words:?}");
+
+    // Icon: four symbols in a row, each drawn in a 24 px box. A symbol's ink stays inside its
+    // box and fills most of it; the boxes sit at the column pitch the captions set.
+    cx.simulate_click(window, words[1], none);
+    let shot = picture(&mut cx, "icon");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    // The captions are grey, so the row's ink words are the four symbols, each found at its
+    // middle. Its 24 px box is centred there.
+    let items = shot.ink_words();
+    assert_eq!(items.len(), 4, "four symbols in ink: {items:?}");
+    let mut last_right = 0.;
+    for (i, item) in items.iter().enumerate() {
+        // The symbol's box is centred over its caption; look 16 px either side of its middle.
+        let centre = (f32::from(item.x) * s) as u32;
+        let row_top = (f32::from(item.y) * s) as u32 - at(icon::SIZE / 2.);
+        let (l, t, w, h) =
+            shot.ink_box(centre - at(16.), centre + at(16.), row_top, row_top + at(icon::SIZE));
+        assert!(w <= icon::SIZE && h <= icon::SIZE, "symbol {i} is inside 24 px: {w} by {h}");
+        assert!(w >= 14. && h >= 14., "symbol {i} fills most of its box: {w} by {h}");
+        assert!(t >= 0. && t + h <= icon::SIZE, "symbol {i} sits inside the box's rows: {t} + {h}");
+        let left = shot.logical(centre - at(16.)) + l;
+        assert!(left > last_right, "symbols run left to right: {left} after {last_right}");
+        last_right = left + w;
     }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+
+    // Back to the library, then Button.
+    cx.simulate_click(window, library_icon, none);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2);
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; four symbols inside 24 px"
     );
 }

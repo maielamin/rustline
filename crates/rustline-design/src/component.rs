@@ -37,3 +37,16 @@ pub mod button_filled {
     /// `DisabledLabelTextOpacity`
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
+
+/// An icon: one Material Symbol on its own. Google's Jetpack Compose token set has no file for
+/// it; its `Icon` takes its default size from the small icon button's `IconSize`. Material Web
+/// does have one, `_md-comp-icon.scss`, with two tokens, and they are here. Source: that file,
+/// and `Icon.kt` in Compose.
+pub mod icon {
+    /// `size` in Material Web's icon tokens, and `IconButtonSmallTokens.IconSize`, which
+    /// Compose's `Icon` uses when nothing else sizes it.
+    pub const SIZE: f32 = 24.;
+    /// `font` in Material Web's icon tokens: the symbols are a font on the web. Rustline draws
+    /// the same symbols from their SVG files.
+    pub const FONT: &str = "Material Symbols Outlined";
+}
