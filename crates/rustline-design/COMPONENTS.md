@@ -9,12 +9,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Badge | Badge (small, large) | container, label text | `BadgeTokens`, version 41.1.19; padding and offsets from `Badge.kt` | Small dot; large with one, two and more digits; each on an icon | |
 | Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled: five fixed states, and a playground you can press, type into and drag the padding of | Designer, 2026-12-24 |
 | Button group | Button group (standard, connected) | container, between space, inner corner | `StandardButtonGroupSmallTokens`, `ConnectedButtonGroupSmallTokens`, version 41.1.19; the pressed width rule from `ButtonGroup.kt` | Standard at rest and with the middle pressed; connected at rest, middle selected, middle pressed | |
+| Card | Card (elevated, filled, outlined) | container, outline, shadow | `ElevatedCardTokens`, `FilledCardTokens`, `OutlinedCardTokens`, `ElevationTokens`, version 41.1.19; shadow shapes from Material Web's `_elevation.scss` | All three kinds in enabled, hovered, focused, pressed, dragged and disabled | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Card
 - Carousel
 - Checkbox
 - Color picker
