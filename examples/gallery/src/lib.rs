@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
     Window, div, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, text_field as field};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -133,16 +133,59 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The field's label at rest, its grey, and the filled form's fill.
+pub const FIELD_LABEL: &str = "Email";
+pub const FIELD_LABEL_INK: u32 = 0x6e6e73;
+pub const FIELD_FILL: u32 = 0xe5e5ea;
+
+/// The label at rest: Body Large in grey, 16 px in, on the field's centre line.
+fn field_label() -> Div {
+    typed(div(), field::LABEL_FONT).text_color(rgb(FIELD_LABEL_INK)).child(FIELD_LABEL)
+}
+
+/// A filled text field at rest, at its minimum size: 280 by 56 px, the top corners 4 px, a
+/// light fill, and a 1 px ink indicator along the foot.
+pub fn filled_text_field() -> Div {
+    let corner = match field::FILLED_CONTAINER_TOP_CORNER {
+        Corner::Radius(r) => r,
+        Corner::Full => field::MIN_HEIGHT / 2.,
+    };
+    div()
+        .w(px(field::MIN_WIDTH))
+        .h(px(field::MIN_HEIGHT))
+        .rounded_t(px(corner))
+        .bg(rgb(FIELD_FILL))
+        .border_b(px(field::FILLED_ACTIVE_INDICATOR_HEIGHT))
+        .border_color(rgb(INK))
+        .flex()
+        .items_center()
+        .px(px(field::PADDING))
+        .child(field_label())
+}
+
+/// An outlined text field at rest, at its minimum size: 280 by 56 px, 4 px corners, a 1 px
+/// outline in ink.
+pub fn outlined_text_field() -> Div {
+    shaped(div(), field::OUTLINED_CONTAINER_SHAPE)
+        .w(px(field::MIN_WIDTH))
+        .h(px(field::MIN_HEIGHT))
+        .border(px(field::OUTLINED_OUTLINE_WIDTH))
+        .border_color(rgb(INK))
+        .flex()
+        .items_center()
+        .px(px(field::PADDING))
+        .child(field_label())
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +267,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Text input")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +390,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +417,34 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Text input page: a filled text field and an outlined one, at rest.
+    fn text_input_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Text input", "Filled and outlined, at rest", cx))
+            .child(captioned([
+                (filled_text_field(), "Filled"),
+                (outlined_text_field(), "Outlined"),
+            ]))
     }
 }
 
@@ -393,6 +452,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Text input") => self.text_input_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

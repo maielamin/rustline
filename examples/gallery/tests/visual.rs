@@ -10,12 +10,13 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, FIELD_FILL, Gallery, HEIGHT, PAPER, WIDTH};
     use gpui::{
-        AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
+        AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
+        TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, text_field as field};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +99,104 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is a given colour, within a shade.
+        fn is_colour(&self, x: u32, y: u32, hex: u32) -> bool {
+            let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// Whether a pixel is ink: darker than 80 in every channel.
+        fn is_ink(&self, x: u32, y: u32) -> bool {
+            self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80)
+        }
+
+        /// The runs across one row between two columns where a test holds, as (start, width)
+        /// in logical pixels from `x0`.
+        fn runs_across(
+            &self,
+            x0: u32,
+            x1: u32,
+            y: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> Vec<(f32, f32)> {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                if !holds(x, y) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= 1 => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
+        }
+
+        /// The box round the pixels where a test holds inside a rectangle, in logical pixels
+        /// from its corner, or all zeros when there are none.
+        fn box_where(
+            &self,
+            x: u32,
+            y: u32,
+            w: u32,
+            h: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if holds(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            if xs.0 == u32::MAX {
+                return (0., 0., 0., 0.);
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +316,121 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    // The list is taller than the window and scrolls; Text input is past its first screen, so
+    // the test rolls the list to its end before it looks for the name in ink.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "on the first screen only Button is in ink: {words:?}");
+    let scroll = |cx: &mut VisualTestAppContext, dy: f32| {
+        cx.simulate_event(
+            window,
+            ScrollEvent {
+                position: point(px(WIDTH / 2.), px(HEIGHT / 2.)),
+                delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            },
+        );
+        cx.run_until_parked();
+    };
+    scroll(&mut cx, -2000.);
+    let library = picture(&mut cx, "library-end");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "at the list's end only Text input is in ink: {words:?}");
+
+    // Text input: two fields 280 by 56 px side by side with their bottoms level, the label in
+    // grey 16 px in and centred. Filled: a light fill with round top corners and square
+    // bottom ones, 55 px of it over a 1 px ink line. Outlined: a 1 px ink outline with 4 px
+    // corners and paper inside.
+    cx.simulate_click(window, words[0], none);
+    let shot = picture(&mut cx, "text-input");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    let ink = |x, y| shot.is_ink(x, y);
+    let fill = |x, y| shot.is_colour(x, y, FIELD_FILL);
+    let dark = |x, y| shot.image.get_pixel(x, y).0[..3].iter().any(|&c| c < 200);
+    let region_h = at(72.);
+    // Filled.
+    let left = at(40.);
+    let filled = shot.box_where(left, at(140.), at(300.), region_h, fill);
+    assert!(
+        (filled.2 - field::MIN_WIDTH).abs() <= 1.
+            && (filled.3 - (field::MIN_HEIGHT - 1.)).abs() <= 1.,
+        "the filled field's fill is 280 by 55 px: {filled:?}"
+    );
+    assert_eq!(left + at(filled.0), at(48.), "the filled field starts at the margin");
+    let fx = left + at(filled.0);
+    let fy = at(140.) + at(filled.1);
+    assert!(!fill(fx, fy) && fill(fx + at(4.), fy), "the top corners are round");
+    assert!(fill(fx, fy + at(filled.3) - 1), "the bottom corners are square");
+    let indicator =
+        shot.runs_across(fx - at(2.), fx + at(field::MIN_WIDTH + 2.), fy + at(filled.3), ink);
+    assert_eq!(indicator.len(), 1, "one indicator line under the fill: {indicator:?}");
+    assert!(
+        (indicator[0].0 - 2.).abs() <= 0.5 && (indicator[0].1 - field::MIN_WIDTH).abs() <= 1.,
+        "the indicator runs the field's 280 px: {indicator:?}"
+    );
+    let indicator_rows =
+        (fy + at(filled.3)..fy + at(filled.3 + 4.)).filter(|&y| ink(fx + at(100.), y)).count();
+    assert!(
+        (shot.logical(indicator_rows as u32) - field::FILLED_ACTIVE_INDICATOR_HEIGHT).abs() <= 0.5,
+        "the indicator is 1 px tall"
+    );
+    let label = shot.box_where(fx + at(4.), fy + at(2.), at(120.), at(50.), dark);
+    assert!(
+        (label.0 + 4. - field::PADDING).abs() <= 3.,
+        "the label begins about 16 px in: {label:?}"
+    );
+    assert!(
+        (label.1 + 2. + label.3 / 2. - field::MIN_HEIGHT / 2.).abs() <= 3.,
+        "the label is centred: {label:?}"
+    );
+    // Outlined, with its ink box.
+    let oleft = fx + at(field::MIN_WIDTH + 16.);
+    let outlined = shot.box_where(oleft, at(140.), at(320.), region_h, ink);
+    assert!(
+        (outlined.2 - field::MIN_WIDTH).abs() <= 1. && (outlined.3 - field::MIN_HEIGHT).abs() <= 1.,
+        "the outlined field is 280 by 56 px: {outlined:?}"
+    );
+    let ox = oleft + at(outlined.0);
+    let oy = at(140.) + at(outlined.1);
+    assert!(
+        (shot.logical(oy + at(field::MIN_HEIGHT)) - shot.logical(fy + at(field::MIN_HEIGHT))).abs()
+            <= 1.,
+        "the two fields' bottoms are level"
+    );
+    assert!(shot.is_paper(ox, oy) && ink(ox + at(4.), oy), "the outline's corners are round");
+    let mid = oy + at(field::MIN_HEIGHT / 2.);
+    let lines = shot.runs_across(ox - at(2.), ox + at(field::MIN_WIDTH + 2.), mid, ink);
+    assert_eq!(lines.len(), 2, "two 1 px lines across the middle, the label being grey: {lines:?}");
+    assert!(
+        (lines[0].1 - field::OUTLINED_OUTLINE_WIDTH).abs() <= 0.5
+            && (lines[1].1 - field::OUTLINED_OUTLINE_WIDTH).abs() <= 0.5,
+        "the outline is 1 px: {lines:?}"
+    );
+    assert!(shot.is_paper(ox + at(140.), oy + at(6.)), "paper inside the outline");
+    let olabel = shot.box_where(ox + at(4.), oy + at(4.), at(120.), at(48.), dark);
+    assert!(
+        (olabel.0 + 4. - field::PADDING).abs() <= 3.,
+        "the outlined label begins about 16 px in: {olabel:?}"
+    );
+
+    // Back to the library, rolled to its top, then Button.
+    cx.simulate_click(window, library_icon, none);
+    scroll(&mut cx, 2000.);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "Button again: {words:?}");
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; fields {filled:?} and {outlined:?}"
     );
 }
