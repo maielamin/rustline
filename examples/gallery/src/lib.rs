@@ -4,12 +4,12 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, snackbar};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
@@ -133,16 +133,65 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// The snackbar's message and action, and its width in the gallery.
+pub const SNACKBAR_MESSAGE: &str = "Draft saved";
+pub const SNACKBAR_ACTION: &str = "Undo";
+pub const SNACKBAR_WIDTH: f32 = 360.;
+/// A text button's padding either side of its label, from Button's row.
+pub const TEXT_BUTTON_PADDING: f32 = 12.;
+
+/// A snackbar with one line and an action: 360 by 48 px in ink at level 3 with 4 px corners,
+/// the message in paper 16 px in, and the action's label 8 px of text button padding from the
+/// end on top of the button's own 12.
+pub fn snackbar_with_action() -> Div {
+    shaped(div(), snackbar::CONTAINER_SHAPE)
+        .w(px(SNACKBAR_WIDTH))
+        .h(px(snackbar::CONTAINER_HEIGHT))
+        .bg(rgb(INK))
+        .shadow(shadows(snackbar::CONTAINER_ELEVATION))
+        .flex()
+        .items_center()
+        .pl(px(snackbar::HORIZONTAL_SPACING))
+        .pr(px(snackbar::HORIZONTAL_SPACING_BUTTON_SIDE))
+        .child(
+            typed(div(), snackbar::SUPPORTING_TEXT_FONT)
+                .flex_1()
+                .mr(px(snackbar::TEXT_END_EXTRA_SPACING))
+                .text_color(rgb(PAPER))
+                .child(SNACKBAR_MESSAGE),
+        )
+        .child(
+            typed(div(), snackbar::ACTION_LABEL_TEXT_FONT)
+                .px(px(TEXT_BUTTON_PADDING))
+                .text_color(rgb(PAPER))
+                .child(SNACKBAR_ACTION),
+        )
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +273,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Toast")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +396,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +423,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Toast page: Material's snackbar, one line with an action.
+    fn toast_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Toast", "Snackbar, one line, with an action", cx))
+            .child(div().flex().child(snackbar_with_action()))
     }
 }
 
@@ -393,6 +455,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Toast") => self.toast_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
