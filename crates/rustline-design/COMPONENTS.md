@@ -7,10 +7,11 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Component Gallery | Material 3 | Parts | Checked against | In the gallery | Reviewed by |
 | --- | --- | --- | --- | --- | --- |
 | Button | Button (filled, tonal, elevated, outlined, text) | container, label text, icon, outline, state layer | `ButtonSmallTokens`, `FilledButtonTokens`, version 41.1.19 | Small, filled: five fixed states, and a playground you can press, type into and drag the padding of | Designer, 2026-12-24 |
+| Drawer | Navigation drawer (standard, modal) | container, active indicator, icon, label text, headline, large badge label | `NavigationDrawerTokens`, version v0_210; item paddings from `NavigationDrawer.kt` | Modal, the page's full height, one destination active | |
 
 ## Still to map
 
-The Component Gallery lists 60 components. The 56 below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
+The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
 - Badge
 - Breadcrumbs
@@ -22,7 +23,6 @@ The Component Gallery lists 60 components. The 56 below have not been checked ag
 - Combobox
 - Date input
 - Datepicker
-- Drawer
 - Dropdown menu
 - Empty state
 - Fieldset

@@ -113,6 +113,16 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Drawer: the first one-sided shape, named in the module
+
+The Component Gallery's Drawer is Material's navigation drawer, and Google's file is `NavigationDrawerTokens`, marked v0_210 where most files say 41.1.19. It gives a 360 px container as tall as the window, at level 0 when standard and level 1 when modal, an active indicator 336 by 56 px and fully round, 24 px icons, Label Large labels, Title Small for a section headline, and the shape `CornerLargeEnd`: 16 px on the two end corners and square at the start, where the drawer meets the window's edge. The shape module has no one-sided shapes, so the module names the radius as `CONTAINER_END_CORNER` and its comment says which corners. The item's 12 px side padding, 16 px start and 24 px end padding and the 12 px between icon and label are not tokens; they are in `NavigationDrawer.kt` and are copied under that name. The gallery shows the modal drawer down the left of the page at the page's full height, as it would stand against a window's edge, with a headline and four destinations, the first active.
+
+- **Verified:** the gallery test measures the drawer at 360 px wide and the page's height, starting at the page's top, square at the left corners and round at the right, the active pill 336 by 56 px and 12 px in with round ends and a light icon, the next item as only its icon and label, and a shadow off the right edge. The unit test checks that 336 and twice 12 make 360.
+- **Left as it is:** the one-sided shapes. `CornerLargeEnd` and `CornerLargeTop` wait for a second component that needs them before the shape module grows a sided kind.
+- **Left as it is:** the icons are Google's `inbox`, `send`, `favorite` and `delete` symbols, kept beside the grid icon under the same licence. The labels are the gallery's own.
+- **Left as it is:** the standard drawer, the bottom drawer and the badge at the end of an item are not drawn. Their tokens are in the module.
+- **Left as it is:** the `elevation` module, the same text as on the Card, Combobox, Date input and Datepicker branches.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

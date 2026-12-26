@@ -4,12 +4,12 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, navigation_drawer as drawer};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
@@ -133,16 +133,85 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// A drawer's surface, its height on this page, which is all of the page, and its items. The
+/// first item is the active one.
+pub const DRAWER_SURFACE: u32 = 0xffffff;
+pub const DRAWER_HEIGHT: f32 = HEIGHT - 2. * 48.;
+pub const DRAWER_ITEMS: [(&str, &str); 4] = [
+    ("Inbox", "icons/inbox.svg"),
+    ("Outbox", "icons/send.svg"),
+    ("Favourites", "icons/favorite.svg"),
+    ("Bin", "icons/delete.svg"),
+];
+
+/// One destination: a 336 by 56 px pill 12 px in from either side, with the icon and label 16 px
+/// in and 12 px apart. The active one is filled.
+fn drawer_item((label, icon): (&'static str, &'static str), active: bool) -> Div {
+    let colour = if active { DRAWER_SURFACE } else { INK };
+    let mut pill = shaped(div(), drawer::ACTIVE_INDICATOR_SHAPE)
+        .w(px(drawer::ACTIVE_INDICATOR_WIDTH))
+        .h(px(drawer::ACTIVE_INDICATOR_HEIGHT))
+        .flex()
+        .items_center()
+        .pl(px(drawer::ITEM_START_PADDING))
+        .pr(px(drawer::ITEM_END_PADDING))
+        .gap(px(drawer::ITEM_ICON_LABEL_SPACE))
+        .child(svg().path(icon).size(px(drawer::ICON_SIZE)).text_color(rgb(colour)))
+        .child(typed(div(), drawer::LABEL_TEXT_FONT).text_color(rgb(colour)).child(label));
+    if active {
+        pill = pill.bg(rgb(INK));
+    }
+    div().px(px(drawer::ITEM_PADDING)).child(pill)
+}
+
+/// The modal navigation drawer at its token size: 360 px wide, the page's full height, round
+/// at its two end corners and square against the edge, at elevation level 1, with a section
+/// headline and four destinations.
+pub fn navigation_drawer() -> Div {
+    let Corner::Radius(end) = drawer::CONTAINER_END_CORNER else { unreachable!() };
+    let headline = div()
+        .h(px(drawer::ACTIVE_INDICATOR_HEIGHT))
+        .flex()
+        .items_center()
+        .pl(px(drawer::ITEM_PADDING + drawer::ITEM_START_PADDING))
+        .child(typed(div(), drawer::HEADLINE_FONT).text_color(tint(INK, 0.6)).child("Mail"));
+    div()
+        .w(px(drawer::CONTAINER_WIDTH))
+        .h(px(DRAWER_HEIGHT))
+        .rounded_r(px(end))
+        .bg(rgb(DRAWER_SURFACE))
+        .shadow(shadows(drawer::MODAL_CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .pt(px(SPACE_150))
+        .child(headline)
+        .children(DRAWER_ITEMS.iter().enumerate().map(|(i, item)| drawer_item(*item, i == 0)))
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +293,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Drawer")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -235,6 +304,16 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            "icons/inbox.svg" => {
+                Some(include_bytes!("../assets/icons/inbox.svg").as_slice().into())
+            }
+            "icons/send.svg" => Some(include_bytes!("../assets/icons/send.svg").as_slice().into()),
+            "icons/favorite.svg" => {
+                Some(include_bytes!("../assets/icons/favorite.svg").as_slice().into())
+            }
+            "icons/delete.svg" => {
+                Some(include_bytes!("../assets/icons/delete.svg").as_slice().into())
             }
             _ => None,
         })
@@ -347,14 +426,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +453,32 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Drawer page: the drawer down the left at the page's full height, as it would stand
+    /// against a window's edge, and the heading beside it.
+    fn drawer_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .items_start()
+            .gap(px(SPACE_600))
+            .child(navigation_drawer())
+            .child(div().flex_1().child(self.header("Drawer", "Modal, one destination active", cx)))
     }
 }
 
@@ -393,6 +486,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Drawer") => self.drawer_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
