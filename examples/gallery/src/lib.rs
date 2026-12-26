@@ -4,12 +4,12 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
-use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::component::{button_filled, button_small, tooltip};
+use rustline_design::reference::{SPACE_50, SPACE_100, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
@@ -133,16 +133,99 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// The plain tooltip's words, and the rich tooltip's subhead, paragraph, action, width and
+/// surface.
+pub const PLAIN_TOOLTIP_TEXT: &str = "Save";
+pub const RICH_TOOLTIP_SUBHEAD: &str = "Autosave";
+pub const RICH_TOOLTIP_TEXT: &str = "Drafts are saved as you type.";
+pub const RICH_TOOLTIP_ACTION: &str = "Learn more";
+pub const RICH_TOOLTIP_WIDTH: f32 = 240.;
+pub const RICH_TOOLTIP_SURFACE: u32 = 0xe5e5ea;
+/// A text button's padding either side of its label, from Button's row.
+pub const TEXT_BUTTON_PADDING: f32 = 12.;
+
+/// A plain tooltip: one word of Body Small in paper on ink, 8 px either side and 4 px above
+/// and below, so 24 px tall with 4 px corners.
+pub fn plain_tooltip() -> Div {
+    shaped(div(), tooltip::PLAIN_CONTAINER_SHAPE)
+        .min_w(px(tooltip::PLAIN_MIN_WIDTH))
+        .h(px(tooltip::PLAIN_MIN_HEIGHT))
+        .bg(rgb(INK))
+        .px(px(tooltip::PLAIN_PADDING_HORIZONTAL))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            typed(div(), tooltip::PLAIN_SUPPORTING_TEXT_FONT)
+                .text_color(rgb(PAPER))
+                .child(PLAIN_TOOLTIP_TEXT),
+        )
+}
+
+/// A rich tooltip: a subhead, a paragraph and an action on a light surface, 240 px wide with
+/// 12 px corners at level 2, 16 px in at the sides. The code places the lines by baseline;
+/// here the subhead's line starts 8 px down so its baseline falls about 28 px from the top.
+pub fn rich_tooltip() -> Div {
+    shaped(div(), tooltip::RICH_CONTAINER_SHAPE)
+        .w(px(RICH_TOOLTIP_WIDTH))
+        .bg(rgb(RICH_TOOLTIP_SURFACE))
+        .shadow(shadows(tooltip::RICH_CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .px(px(tooltip::RICH_HORIZONTAL_PADDING))
+        .pt(px(SPACE_100))
+        .pb(px(tooltip::RICH_ACTION_LABEL_BOTTOM_PADDING))
+        .child(
+            typed(div(), tooltip::RICH_SUBHEAD_FONT)
+                .text_color(rgb(INK))
+                .child(RICH_TOOLTIP_SUBHEAD),
+        )
+        .child(
+            typed(div(), tooltip::RICH_SUPPORTING_TEXT_FONT)
+                .mt(px(SPACE_50))
+                .text_color(rgb(INK))
+                .child(RICH_TOOLTIP_TEXT),
+        )
+        .child(
+            div()
+                .mt(px(SPACE_100))
+                .ml(px(-TEXT_BUTTON_PADDING))
+                .h(px(tooltip::RICH_ACTION_LABEL_MIN_HEIGHT))
+                .px(px(TEXT_BUTTON_PADDING))
+                .flex()
+                .items_center()
+                .child(
+                    typed(div(), tooltip::RICH_ACTION_LABEL_TEXT_FONT)
+                        .text_color(rgb(INK))
+                        .child(RICH_TOOLTIP_ACTION),
+                ),
+        )
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +307,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Tooltip")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +430,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +457,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Tooltip page: Material's plain tooltip and rich tooltip.
+    fn tooltip_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Tooltip", "Plain and rich", cx))
+            .child(captioned([(plain_tooltip(), "Plain"), (rich_tooltip(), "Rich")]))
     }
 }
 
@@ -393,6 +489,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Tooltip") => self.tooltip_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

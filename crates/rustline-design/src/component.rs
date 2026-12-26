@@ -37,3 +37,63 @@ pub mod button_filled {
     /// `DisabledLabelTextOpacity`
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
+
+/// The tooltip: a few words that appear by a thing when the pointer rests on it. Material has
+/// two, the plain tooltip, one line in a small box, and the rich tooltip, a subhead, a
+/// paragraph and an action in a larger one. Their colours are Material's roles, which
+/// Rustline does not have, so only the sizes, shapes, elevation and type are here. Source:
+/// `PlainTooltipTokens` and `RichTooltipTokens` in Google's Jetpack Compose code, version
+/// 41.1.19, then the paddings and widths `Tooltip.kt` keeps.
+pub mod tooltip {
+    use crate::reference::{SPACE_50, SPACE_100};
+    use crate::system::{Corner, TypeStyle, elevation, shape, typescale};
+
+    /// `ContainerShape` in the plain file
+    pub const PLAIN_CONTAINER_SHAPE: Corner = shape::CORNER_EXTRA_SMALL;
+    /// `SupportingTextType` in the plain file
+    pub const PLAIN_SUPPORTING_TEXT_FONT: TypeStyle = typescale::BODY_SMALL;
+    /// `GapTrigger` in the plain file: from the thing to the tooltip.
+    pub const PLAIN_GAP_TRIGGER: f32 = SPACE_50;
+    /// `MinWidth` in the plain file
+    pub const PLAIN_MIN_WIDTH: f32 = 40.;
+    /// `MaxWidth` in the plain file: what the token says. The code caps at 200 px.
+    pub const PLAIN_MAX_WIDTH: f32 = 320.;
+    /// `MinHeight` in the plain file
+    pub const PLAIN_MIN_HEIGHT: f32 = 24.;
+    /// `MaxHeight` in the plain file
+    pub const PLAIN_MAX_HEIGHT: f32 = 56.;
+    /// `PaddingHorizontal` in the plain file
+    pub const PLAIN_PADDING_HORIZONTAL: f32 = SPACE_100;
+    /// `PaddingVertical` in the plain file
+    pub const PLAIN_PADDING_VERTICAL: f32 = SPACE_50;
+
+    /// `ContainerShape` in the rich file
+    pub const RICH_CONTAINER_SHAPE: Corner = shape::CORNER_MEDIUM;
+    /// `ContainerElevation` in the rich file
+    pub const RICH_CONTAINER_ELEVATION: f32 = elevation::LEVEL_2;
+    /// `SubheadFont` in the rich file
+    pub const RICH_SUBHEAD_FONT: TypeStyle = typescale::TITLE_SMALL;
+    /// `SupportingTextFont` in the rich file
+    pub const RICH_SUPPORTING_TEXT_FONT: TypeStyle = typescale::BODY_MEDIUM;
+    /// `ActionLabelTextFont` in the rich file
+    pub const RICH_ACTION_LABEL_TEXT_FONT: TypeStyle = typescale::LABEL_LARGE;
+
+    /// `SpacingBetweenTooltipAndAnchor` in `Tooltip.kt`: the same 4 px, for both.
+    pub const SPACING_BETWEEN_TOOLTIP_AND_ANCHOR: f32 = 4.;
+    /// `plainTooltipMaxWidth` in `Tooltip.kt`: what the code draws, where the token says 320.
+    pub const PLAIN_MAX_WIDTH_DRAWN: f32 = 200.;
+    /// `richTooltipMaxWidth` in `Tooltip.kt`
+    pub const RICH_MAX_WIDTH: f32 = 320.;
+    /// `RichTooltipHorizontalPadding` in `Tooltip.kt`
+    pub const RICH_HORIZONTAL_PADDING: f32 = 16.;
+    /// `HeightToSubheadFirstLine` in `Tooltip.kt`: from the top to the subhead's baseline.
+    pub const RICH_HEIGHT_TO_SUBHEAD_FIRST_LINE: f32 = 28.;
+    /// `HeightFromSubheadToTextFirstLine` in `Tooltip.kt`: baseline to baseline.
+    pub const RICH_HEIGHT_FROM_SUBHEAD_TO_TEXT_FIRST_LINE: f32 = 24.;
+    /// `TextBottomPadding` in `Tooltip.kt`: under the paragraph when there is no action.
+    pub const RICH_TEXT_BOTTOM_PADDING: f32 = 16.;
+    /// `ActionLabelMinHeight` in `Tooltip.kt`
+    pub const RICH_ACTION_LABEL_MIN_HEIGHT: f32 = 36.;
+    /// `ActionLabelBottomPadding` in `Tooltip.kt`
+    pub const RICH_ACTION_LABEL_BOTTOM_PADDING: f32 = 8.;
+}
