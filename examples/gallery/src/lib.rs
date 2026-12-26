@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
     Window, div, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, slider};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -133,16 +133,69 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The slider's value, its width in the gallery, and the inactive track's grey.
+pub const SLIDER_VALUE: f32 = 0.6;
+pub const SLIDER_WIDTH: f32 = 240.;
+pub const SLIDER_TRACK: u32 = 0xc7c7cc;
+
+/// A continuous slider at 60 per cent: the active track in ink to 6 px before the handle, the
+/// 4 by 44 px handle, the inactive track in grey from 6 px after it, with a 4 px stop dot 4 px
+/// from its end. The tracks are 16 px tall, round at the far ends and 2 px at the handle.
+pub fn continuous_slider() -> Div {
+    let at = SLIDER_VALUE * SLIDER_WIDTH;
+    let active = at - slider::HANDLE_WIDTH / 2. - slider::ACTIVE_HANDLE_LEADING_SPACE;
+    let inactive =
+        SLIDER_WIDTH - (at + slider::HANDLE_WIDTH / 2. + slider::ACTIVE_HANDLE_TRAILING_SPACE);
+    let outer = slider::ACTIVE_TRACK_HEIGHT / 2.;
+    div()
+        .w(px(SLIDER_WIDTH))
+        .h(px(slider::HANDLE_HEIGHT))
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .w(px(active))
+                .h(px(slider::ACTIVE_TRACK_HEIGHT))
+                .rounded_l(px(outer))
+                .rounded_r(px(slider::TRACK_INSIDE_CORNER_SIZE))
+                .bg(rgb(INK)),
+        )
+        .child(
+            shaped(div(), slider::HANDLE_SHAPE)
+                .ml(px(slider::ACTIVE_HANDLE_LEADING_SPACE))
+                .mr(px(slider::ACTIVE_HANDLE_TRAILING_SPACE))
+                .w(px(slider::HANDLE_WIDTH))
+                .h(px(slider::HANDLE_HEIGHT))
+                .bg(rgb(INK)),
+        )
+        .child(
+            div()
+                .w(px(inactive))
+                .h(px(slider::INACTIVE_TRACK_HEIGHT))
+                .rounded_l(px(slider::TRACK_INSIDE_CORNER_SIZE))
+                .rounded_r(px(outer))
+                .bg(rgb(SLIDER_TRACK))
+                .flex()
+                .items_center()
+                .justify_end()
+                .pr(px(slider::STOP_INDICATOR_TRAILING_SPACE))
+                .child(
+                    shaped(div(), slider::STOP_INDICATOR_SHAPE)
+                        .size(px(slider::STOP_INDICATOR_SIZE))
+                        .bg(rgb(INK)),
+                ),
+        )
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +277,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Slider")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +400,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +427,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Slider page: a continuous slider at 60 per cent.
+    fn slider_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Slider", "Continuous, 60 per cent", cx))
+            .child(div().flex().child(continuous_slider()))
     }
 }
 
@@ -393,6 +459,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Slider") => self.slider_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

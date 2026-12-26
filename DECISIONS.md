@@ -113,6 +113,15 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Slider: the thick track and the thin handle, and a width of the gallery's own
+
+Google's `SliderTokens`, version 41.1.19, describes the newer slider: tracks 16 px tall in two parts, both fully round at their far ends, a 4 by 44 px handle that is also round, 6 px clear either side of it, a 4 px stop dot 4 px from the inactive end, Label Large for the value shown while the handle is held, and the handle's widths when hovered, focused, pressed or disabled, 4, 2, 2 and 4 px. `Slider.kt` adds the 2 px corners where the tracks meet the handle and a 4 px inset for the focus ring. The file gives no width, and neither does the code: a slider fills what it is given. The gallery draws it 240 px wide, the same as the progress bar, so the two can be compared, and that width is the gallery's constant, not the module's.
+
+- **Verified:** the gallery test finds the handle's rows and measures it 44 px tall; across its middle row it finds the active track from the start for 136 px, the handle 4 px at 142, the stop dot 4 px at 232, grey from 152 to the dot and 4 px after it to the end; the tracks 16 px tall on the same rows; the far end round and the near end nearly square. The unit tests check the file and the code, the 136 and 152 px either side of the handle at 60 per cent of 240, and the 14 px the handle stands above the track.
+- **Left as it is:** one continuous slider. The stepped slider's ticks, the range slider's two handles and the vertical slider share these tokens and wait for a reader who wants them.
+- **Left as it is:** the value indicator is a type token only; it shows while the handle is held, which the gallery's pictures do not do.
+- **Left as it is:** the tracks are ink and the reference grey. Material's colours are roles, which Rustline does not have.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
