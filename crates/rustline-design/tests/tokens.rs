@@ -61,3 +61,10 @@ fn the_combobox_menu_and_field_are_the_sizes_in_googles_code() {
     assert_eq!(2. * combobox::MENU_VERTICAL_PADDING + 2. * combobox::MENU_ITEM_HEIGHT, 112.);
     assert_eq!(combobox::MIN_HEIGHT - target::MINIMUM, 8.);
 }
+
+#[test]
+fn the_combobox_paddings_match_googles_code() {
+    assert_eq!(combobox::FIELD_PADDING, 16.);
+    assert_eq!(combobox::LABEL_CUT_PADDING, 4.);
+    assert_eq!(combobox::ICON_PADDING, 12.);
+}

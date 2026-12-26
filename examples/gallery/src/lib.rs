@@ -194,8 +194,8 @@ pub fn combobox_field(state: State, open: bool) -> Div {
     let label = typed(div(), combobox::FLOATED_LABEL_FONT)
         .absolute()
         .top(px(-combobox::FLOATED_LABEL_FONT.line_height / 2.))
-        .left(px(12.))
-        .px(px(4.))
+        .left(px(combobox::FIELD_PADDING - combobox::LABEL_CUT_PADDING))
+        .px(px(combobox::LABEL_CUT_PADDING))
         .bg(rgb(PAPER))
         .text_color(ink(combobox::DISABLED_LABEL_TEXT_OPACITY))
         .child(COMBOBOX_LABEL);
@@ -216,8 +216,8 @@ pub fn combobox_field(state: State, open: bool) -> Div {
         .border_color(outline)
         .flex()
         .items_center()
-        .pl(px(16.))
-        .pr(px(12.))
+        .pl(px(combobox::FIELD_PADDING))
+        .pr(px(combobox::ICON_PADDING))
         .child(value)
         .child(arrow);
     // The label is drawn after the field so its paper cuts the outline, as Material's does.

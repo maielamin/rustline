@@ -93,4 +93,12 @@ pub mod combobox_outlined {
     pub const MENU_VERTICAL_PADDING: f32 = 8.;
     /// `ExposedDropdownMenuItemHorizontalPadding`, from `ExposedDropdownMenu.kt`
     pub const MENU_ITEM_HORIZONTAL_PADDING: f32 = 16.;
+    /// `TextFieldPadding`, from `TextFieldImpl.kt`: from the field's edge to its text.
+    pub const FIELD_PADDING: f32 = 16.;
+    /// `OutlinedTextFieldInnerPadding`, from `OutlinedTextField.kt`: the outline's cut either
+    /// side of the floated label.
+    pub const LABEL_CUT_PADDING: f32 = 4.;
+    /// `textFieldHorizontalIconPadding`, from `TextFieldImpl.kt`: half of what the 48 px target
+    /// is wider than the icon.
+    pub const ICON_PADDING: f32 = (48. - TRAILING_ICON_SIZE) / 2.;
 }
