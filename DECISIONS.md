@@ -113,6 +113,18 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Combobox: Material's exposed dropdown menu, outlined first
+
+The Component Gallery's Combobox is a text field that opens a list. Material calls it an exposed dropdown menu, and Google's token files call it autocomplete: `FilledAutocompleteTokens` and `OutlinedAutocompleteTokens`, version 41.1.19. The crate takes the outlined one first, as Button took small first: a 4 px corner, Body Large for the input and the label, a 1 px outline that is 2 px when focused and 12% when disabled, 24 px icons, and a menu with a 4 px corner at elevation level 2. The field's 56 px height and 280 px minimum width, the menu's 48 px items and 8 px padding, and the 16 px item inset are not tokens; Google keeps them in `TextFieldDefaults.kt`, `Menu.kt` and `ExposedDropdownMenu.kt`, and they are copied under those names. The gallery page is one row: enabled, hovered, focused, disabled, and open with the menu under it. Each field has a value, so its label has floated into the outline, which is the state a designer sees most.
+
+- **Verified:** the gallery test measures the outline at 1, 1, 2 and 1 px across the four closed states, fainter when disabled, a rounded corner, the field 56 px tall, and the open one at least a menu taller.
+- **Named:** the field's 16 px padding, the 4 px the outline is cut either side of the label and the arrow's 12 px are constants read from `TextFieldImpl.kt` and `OutlinedTextField.kt`, not numbers in the gallery.
+- **Left as it is:** the fields are 144 px wide, under Compose's 280 px minimum, so five fit the page. The minimum is a code value, not a token, and a real field takes its layout's width.
+- **Left as it is:** the open field shows Google's `arrow_drop_up` symbol. Compose turns `arrow_drop_down` by 180 degrees, which GPUI's svg element cannot do; the two symbols are the same shape.
+- **Left as it is:** the menu is white at level 2 and its items are Body Large in ink. Material's colours are roles; the gallery's are its own.
+- **Left as it is:** the filled kind, the empty field with its label at rest, the leading icon and supporting text. They wait for the Text input row, which reads the text field files in full.
+- **Left as it is:** the `elevation` module, which this branch shares with Card. The two branches add the same text; whichever merges second rebases onto it.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
