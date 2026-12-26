@@ -4,15 +4,15 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
+    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
 use rustline_design::component::{
     badge, button_filled, button_group_connected as connected, button_group_standard as standard,
-    button_small,
+    button_small, card_elevated, card_filled, card_outlined,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
-use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
+use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
@@ -218,6 +218,153 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     div().flex().items_end().gap(px(SPACE_400)).children(items)
 }
 
+/// A card's size in the gallery. Material has no size token for a card; it takes its content's.
+pub const CARD_WIDTH: f32 = 96.;
+
+pub const CARD_HEIGHT: f32 = 56.;
+
+/// Our surfaces: white stands a little above the paper, a stronger grey sits in it, and an
+/// outline the colour of a rule marks the third.
+pub const CARD_ELEVATED: u32 = 0xffffff;
+
+pub const CARD_FILLED: u32 = 0xe3e3e8;
+
+pub const CARD_OUTLINE: u32 = 0xc7c7cc;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Card {
+    Elevated,
+    Filled,
+    Outlined,
+}
+
+impl Card {
+    pub const ALL: [Card; 3] = [Card::Elevated, Card::Filled, Card::Outlined];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Card::Elevated => "Elevated",
+            Card::Filled => "Filled",
+            Card::Outlined => "Outlined",
+        }
+    }
+}
+
+/// A card's states, in the order Material's documentation shows them. Cards add dragged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardState {
+    Enabled,
+    Hovered,
+    Focused,
+    Pressed,
+    Dragged,
+    Disabled,
+}
+
+impl CardState {
+    pub const ALL: [CardState; 6] = [
+        CardState::Enabled,
+        CardState::Hovered,
+        CardState::Focused,
+        CardState::Pressed,
+        CardState::Dragged,
+        CardState::Disabled,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            CardState::Enabled => "Enabled",
+            CardState::Hovered => "Hovered",
+            CardState::Focused => "Focused",
+            CardState::Pressed => "Pressed",
+            CardState::Dragged => "Dragged",
+            CardState::Disabled => "Disabled",
+        }
+    }
+}
+
+/// How high a card stands in a state, from its tokens.
+pub fn card_elevation(card: Card, state: CardState) -> f32 {
+    use CardState::*;
+    match card {
+        Card::Elevated => match state {
+            Enabled => card_elevated::CONTAINER_ELEVATION,
+            Hovered => card_elevated::HOVER_CONTAINER_ELEVATION,
+            Focused => card_elevated::FOCUS_CONTAINER_ELEVATION,
+            Pressed => card_elevated::PRESSED_CONTAINER_ELEVATION,
+            Dragged => card_elevated::DRAGGED_CONTAINER_ELEVATION,
+            Disabled => card_elevated::DISABLED_CONTAINER_ELEVATION,
+        },
+        Card::Filled => match state {
+            Enabled => card_filled::CONTAINER_ELEVATION,
+            Hovered => card_filled::HOVER_CONTAINER_ELEVATION,
+            Focused => card_filled::FOCUS_CONTAINER_ELEVATION,
+            Pressed => card_filled::PRESSED_CONTAINER_ELEVATION,
+            Dragged => card_filled::DRAGGED_CONTAINER_ELEVATION,
+            Disabled => card_filled::DISABLED_CONTAINER_ELEVATION,
+        },
+        Card::Outlined => match state {
+            Enabled => card_outlined::CONTAINER_ELEVATION,
+            Hovered => card_outlined::HOVER_CONTAINER_ELEVATION,
+            Focused => card_outlined::FOCUS_CONTAINER_ELEVATION,
+            Pressed => card_outlined::PRESSED_CONTAINER_ELEVATION,
+            Dragged => card_outlined::DRAGGED_CONTAINER_ELEVATION,
+            Disabled => card_outlined::DISABLED_CONTAINER_ELEVATION,
+        },
+    }
+}
+
+/// Material's two shadows for an elevation, as GPUI draws them. Level 0 casts none.
+fn shadows(height: f32) -> Vec<BoxShadow> {
+    elevation::shadows(height)
+        .into_iter()
+        .filter(|s| s.y > 0. || s.blur > 0. || s.spread > 0.)
+        .map(|s| BoxShadow {
+            color: hsla(0., 0., 0., s.opacity),
+            offset: point(px(0.), px(s.y)),
+            blur_radius: px(s.blur),
+            spread_radius: px(s.spread),
+            inset: false,
+        })
+        .collect()
+}
+
+/// A card fixed in one state, built only from its tokens.
+pub fn card(card: Card, state: CardState) -> Div {
+    let disabled = state == CardState::Disabled;
+    let container = div().w(px(CARD_WIDTH)).h(px(CARD_HEIGHT));
+    let container = match card {
+        Card::Elevated => {
+            let fill = if disabled {
+                tint(CARD_ELEVATED, card_elevated::DISABLED_CONTAINER_OPACITY)
+            } else {
+                rgb(CARD_ELEVATED).into()
+            };
+            shaped(container, card_elevated::CONTAINER_SHAPE).bg(fill)
+        }
+        Card::Filled => {
+            let fill = if disabled {
+                tint(CARD_FILLED, card_filled::DISABLED_CONTAINER_OPACITY)
+            } else {
+                rgb(CARD_FILLED).into()
+            };
+            shaped(container, card_filled::CONTAINER_SHAPE).bg(fill)
+        }
+        Card::Outlined => {
+            let outline = if disabled {
+                tint(CARD_OUTLINE, card_outlined::DISABLED_OUTLINE_OPACITY)
+            } else {
+                rgb(CARD_OUTLINE).into()
+            };
+            shaped(container, card_outlined::CONTAINER_SHAPE)
+                .bg(rgb(PAPER))
+                .border(px(card_outlined::OUTLINE_WIDTH))
+                .border_color(outline)
+        }
+    };
+    container.shadow(shadows(card_elevation(card, state)))
+}
+
 /// The icon a badge sits on, in Material's usual 24 px. A plain square stands in for the symbol.
 pub const ICON: f32 = 24.;
 pub const ICON_GREY: u32 = 0xd2d2d7;
@@ -338,7 +485,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    matches!(name, "Badge" | "Button" | "Button group")
+    matches!(name, "Badge" | "Button" | "Button group" | "Card")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -505,6 +652,25 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Card page: a column per state, and in each the elevated, filled and outlined card
+    /// stacked, with the kinds named down the left. A card's state shows in its shadow.
+    fn card_page(&self, cx: &mut Context<Self>) -> Div {
+        let stack = |make: &dyn Fn(Card) -> Div| {
+            div().flex().flex_col().gap(px(SPACE_150)).children(Card::ALL.map(make))
+        };
+        let legend = stack(&|kind| {
+            div().h(px(CARD_HEIGHT)).w(px(72.)).flex().items_center().child(caption(kind.name()))
+        });
+        let columns = CardState::ALL.map(|state| (stack(&|kind| card(kind, state)), state.name()));
+        let row = captioned([(legend, "")].into_iter().chain(columns));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Card", "Elevated, filled and outlined", cx))
+            .child(row)
+    }
+
     /// The Button group page: the standard group at rest and with its middle button pressed, then
     /// the connected group at rest, with its middle button selected, and with it pressed.
     fn button_group_page(&self, cx: &mut Context<Self>) -> Div {
@@ -555,6 +721,7 @@ impl Render for Gallery {
             Some("Badge") => self.badge_page(cx),
             Some("Button") => self.button_page(cx),
             Some("Button group") => self.button_group_page(cx),
+            Some("Card") => self.card_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

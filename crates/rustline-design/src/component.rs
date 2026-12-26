@@ -38,6 +38,85 @@ pub mod button_filled {
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
 
+/// An elevated card: a container that stands a little above the page and rises when hovered or
+/// dragged. Its colours are Material's surface roles, which Rustline does not have, so only the
+/// shape, the elevations and the strengths are here.
+/// Source: the `ElevatedCardTokens` file in Google's Jetpack Compose code.
+pub mod card_elevated {
+    use crate::system::{Corner, elevation, shape};
+
+    /// `ContainerShape`
+    pub const CONTAINER_SHAPE: Corner = shape::CORNER_MEDIUM;
+    /// `ContainerElevation`
+    pub const CONTAINER_ELEVATION: f32 = elevation::LEVEL_1;
+    /// `HoverContainerElevation`
+    pub const HOVER_CONTAINER_ELEVATION: f32 = elevation::LEVEL_2;
+    /// `FocusContainerElevation`
+    pub const FOCUS_CONTAINER_ELEVATION: f32 = elevation::LEVEL_1;
+    /// `PressedContainerElevation`
+    pub const PRESSED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_1;
+    /// `DraggedContainerElevation`
+    pub const DRAGGED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_4;
+    /// `DisabledContainerElevation`
+    pub const DISABLED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_1;
+    /// `DisabledContainerOpacity`
+    pub const DISABLED_CONTAINER_OPACITY: f32 = 0.38;
+    /// `IconSize`
+    pub const ICON_SIZE: f32 = 24.;
+}
+
+/// A filled card: a container flat on the page in a stronger surface colour, which rises only
+/// when hovered or dragged. Source: the `FilledCardTokens` file in Google's Jetpack Compose code.
+pub mod card_filled {
+    use crate::system::{Corner, elevation, shape};
+
+    /// `ContainerShape`
+    pub const CONTAINER_SHAPE: Corner = shape::CORNER_MEDIUM;
+    /// `ContainerElevation`
+    pub const CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `HoverContainerElevation`
+    pub const HOVER_CONTAINER_ELEVATION: f32 = elevation::LEVEL_1;
+    /// `FocusContainerElevation`
+    pub const FOCUS_CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `PressedContainerElevation`
+    pub const PRESSED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `DraggedContainerElevation`
+    pub const DRAGGED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_3;
+    /// `DisabledContainerElevation`
+    pub const DISABLED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `DisabledContainerOpacity`
+    pub const DISABLED_CONTAINER_OPACITY: f32 = 0.38;
+    /// `IconSize`
+    pub const ICON_SIZE: f32 = 24.;
+}
+
+/// An outlined card: a container on the page's own surface with a 1 px outline, which rises only
+/// when hovered or dragged. Source: the `OutlinedCardTokens` file in Google's Jetpack Compose code.
+pub mod card_outlined {
+    use crate::system::{Corner, elevation, shape};
+
+    /// `ContainerShape`
+    pub const CONTAINER_SHAPE: Corner = shape::CORNER_MEDIUM;
+    /// `OutlineWidth`
+    pub const OUTLINE_WIDTH: f32 = 1.;
+    /// `ContainerElevation`
+    pub const CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `HoverContainerElevation`
+    pub const HOVER_CONTAINER_ELEVATION: f32 = elevation::LEVEL_1;
+    /// `FocusContainerElevation`
+    pub const FOCUS_CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `PressedContainerElevation`
+    pub const PRESSED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `DraggedContainerElevation`
+    pub const DRAGGED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_3;
+    /// `DisabledContainerElevation`
+    pub const DISABLED_CONTAINER_ELEVATION: f32 = elevation::LEVEL_0;
+    /// `DisabledOutlineOpacity`
+    pub const DISABLED_OUTLINE_OPACITY: f32 = 0.12;
+    /// `IconSize`
+    pub const ICON_SIZE: f32 = 24.;
+}
+
 /// A standard button group: small buttons in a row with space between them. Pressing one widens
 /// it and narrows its neighbours. Source: the `StandardButtonGroupSmallTokens` file in Google's
 /// Jetpack Compose code.

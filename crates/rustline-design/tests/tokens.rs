@@ -1,8 +1,9 @@
 use rustline_design::component::{
-    badge, button_group_connected, button_group_standard, button_small,
+    badge, button_group_connected, button_group_standard, button_small, card_elevated, card_filled,
+    card_outlined,
 };
 use rustline_design::reference::*;
-use rustline_design::system::{Corner, target, typescale};
+use rustline_design::system::{Corner, elevation, target, typescale};
 
 /// Material names each space by its size: `Space100` is 8 px.
 fn check(name: u32, pixels: f32) {
@@ -42,6 +43,59 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_cards_match_googles_files() {
+    for shape in [
+        card_elevated::CONTAINER_SHAPE,
+        card_filled::CONTAINER_SHAPE,
+        card_outlined::CONTAINER_SHAPE,
+    ] {
+        assert_eq!(shape, Corner::Radius(12.), "CornerMedium");
+    }
+    assert_eq!(card_elevated::CONTAINER_ELEVATION, 1.);
+    assert_eq!(card_elevated::HOVER_CONTAINER_ELEVATION, 3.);
+    assert_eq!(card_elevated::DRAGGED_CONTAINER_ELEVATION, 8.);
+    assert_eq!(card_filled::CONTAINER_ELEVATION, 0.);
+    assert_eq!(card_filled::HOVER_CONTAINER_ELEVATION, 1.);
+    assert_eq!(card_filled::DRAGGED_CONTAINER_ELEVATION, 6.);
+    assert_eq!(card_outlined::OUTLINE_WIDTH, 1.);
+    assert_eq!(card_outlined::DISABLED_OUTLINE_OPACITY, 0.12);
+    assert_eq!(card_elevated::DISABLED_CONTAINER_OPACITY, card_filled::DISABLED_CONTAINER_OPACITY);
+}
+
+/// Material Web writes the shadows it expects at each level in its elevation file's comments.
+/// Level 1 is `0 1px 2px` at 30% over `0 1px 3px 1px` at 15%; level 5 is `0 4px 4px` over
+/// `0 8px 12px 6px`.
+#[test]
+fn the_shadows_match_material_webs_levels() {
+    let shadow = |y, blur, spread, opacity| elevation::Shadow { y, blur, spread, opacity };
+    assert_eq!(
+        elevation::shadows(elevation::LEVEL_0),
+        [shadow(0., 0., 0., 0.3), shadow(0., 0., 0., 0.15)]
+    );
+    assert_eq!(
+        elevation::shadows(elevation::LEVEL_1),
+        [shadow(1., 2., 0., 0.3), shadow(1., 3., 1., 0.15)]
+    );
+    assert_eq!(
+        elevation::shadows(elevation::LEVEL_2),
+        [shadow(1., 2., 0., 0.3), shadow(2., 6., 2., 0.15)]
+    );
+    assert_eq!(
+        elevation::shadows(elevation::LEVEL_3),
+        [shadow(1., 3., 0., 0.3), shadow(4., 8., 3., 0.15)]
+    );
+    assert_eq!(
+        elevation::shadows(elevation::LEVEL_4),
+        [shadow(2., 3., 0., 0.3), shadow(6., 10., 4., 0.15)]
+    );
+    assert_eq!(
+        elevation::shadows(elevation::LEVEL_5),
+        [shadow(4., 4., 0., 0.3), shadow(8., 12., 6., 0.15)]
+    );
+    assert_eq!(elevation::level(elevation::LEVEL_3), 3.);
 }
 
 #[test]

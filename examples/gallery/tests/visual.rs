@@ -9,14 +9,17 @@ fn main() {
 #[cfg(all(target_os = "macos", debug_assertions))]
 fn main() {
     use gallery::{
-        Assets, COMPONENTS, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER, WIDTH, has_page,
+        Assets, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMPONENTS, GROUP_BUTTON_WIDTH, Gallery,
+        HEIGHT, ICON, PAPER, WIDTH, has_page,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
         TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::{badge, button_group_connected as connected, button_small};
+    use rustline_design::component::{
+        badge, button_group_connected as connected, button_small, card_outlined,
+    };
     use std::path::PathBuf;
 
     /// A box in the picture, in picture pixels.
@@ -147,6 +150,36 @@ fn main() {
                 words.extend(boxes.into_iter().map(|b| self.centre(b)));
             }
             words
+        }
+
+        /// Bands at least `height` px tall, for things whose shadows make them taller.
+        fn tall_bands(&self, height: f32) -> Vec<(u32, u32)> {
+            let mut bands: Vec<(u32, u32)> = Vec::new();
+            for y in 0..self.image.height() {
+                let filled = (0..self.width).any(|x| !self.is_paper(x, y));
+                match bands.last_mut() {
+                    Some(band) if filled && band.1 == y => band.1 = y + 1,
+                    _ if filled => bands.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            bands.retain(|b| self.logical(b.1 - b.0) >= height);
+            bands
+        }
+
+        /// A box's width plus whatever is not paper just outside its left and right edges along
+        /// one row, in logical pixels: a card with its own shadow, and not a neighbour's.
+        fn span(&self, b: Box, y: u32) -> f32 {
+            let left = (0..b.left).rev().take_while(|&x| !self.is_paper(x, y)).count() as u32;
+            let right = (b.right..self.width).take_while(|&x| !self.is_paper(x, y)).count() as u32;
+            self.logical(b.right - b.left + left + right)
+        }
+
+        /// How many pixels in a row are not paper from the first one on: an outline's width.
+        fn edge(&self, b: Box, y: u32) -> f32 {
+            let first = (b.left..b.right).find(|&x| !self.is_paper(x, y)).unwrap();
+            let run = (first..b.right).take_while(|&x| !self.is_paper(x, y)).count();
+            self.logical(run as u32)
         }
 
         /// The paper between the first two buttons of a connected group, 1 px below the top:
@@ -412,6 +445,101 @@ fn main() {
             "a selected button's inner corners are fully round: {selected}"
         );
         assert!(pressed < at_rest - 1., "a pressed button's inner corners are tighter: {pressed}");
+    }
+
+    // Card: six columns of three cards. Shadows make a column taller than its cards.
+    open(&mut cx, "Card");
+    {
+        let shot = picture(&mut cx, "card");
+        let stack = 3. * CARD_HEIGHT + 2. * 12.;
+        let tall = shot.tall_bands(stack);
+        assert_eq!(tall.len(), 1, "one band of stacked cards at least {stack} px tall: {tall:?}");
+        // Shadows blur across the gaps, so the columns are found from the filled card's own colour
+        // along the middle of its row, then spaced by a card and a gap.
+        let scale = shot.scale;
+        let middle = |row: usize| {
+            tall[0].0 + ((row as f32 * (CARD_HEIGHT + 12.) + CARD_HEIGHT / 2.) * scale) as u32
+        };
+        let fill = [
+            (CARD_FILLED >> 16) as u8,
+            (CARD_FILLED >> 8 & 0xff) as u8,
+            (CARD_FILLED & 0xff) as u8,
+        ];
+        let first = (0..shot.width)
+            .find(|&x| {
+                let p = shot.image.get_pixel(x, middle(1)).0;
+                [p[0], p[1], p[2]] == fill
+            })
+            .expect("a filled card at rest");
+        let pitch = ((CARD_WIDTH + 32.) * scale) as u32;
+        let columns: Vec<Box> = (0..6)
+            .map(|i| {
+                let left = first + i * pitch;
+                Box {
+                    left,
+                    right: left + (CARD_WIDTH * scale) as u32,
+                    top: tall[0].0,
+                    bottom: tall[0].1,
+                }
+            })
+            .collect();
+        let mut spans = [[0f32; 6]; 3];
+        for (row, spans) in spans.iter_mut().enumerate() {
+            for (i, column) in columns.iter().enumerate() {
+                spans[i] = shot.span(*column, middle(row));
+            }
+        }
+        let [elevated, filled, outlined] = spans;
+        // At rest a flat card is its own width; an elevated one carries a 1 px shadow each side.
+        assert!((filled[0] - CARD_WIDTH).abs() <= 1., "the filled card is {} px wide", filled[0]);
+        assert!(
+            (outlined[0] - CARD_WIDTH).abs() <= 1.,
+            "the outlined card is {} px wide",
+            outlined[0]
+        );
+        // GPUI blurs further than a browser: level 1 reaches about 5 px each side, not 1.
+        assert!(
+            elevated[0] > CARD_WIDTH && elevated[0] <= CARD_WIDTH + 2. * 8.,
+            "the elevated card casts a shadow at rest: {} px",
+            elevated[0]
+        );
+        // Hovered lifts every card, dragged lifts it more; focus and press change nothing.
+        for (name, row) in [("elevated", elevated), ("filled", filled), ("outlined", outlined)] {
+            assert!(row[1] > row[0], "{name}: hover lifts, {row:?}");
+            assert!(row[4] > row[1], "{name}: dragging lifts more, {row:?}");
+            assert_eq!(row[2], row[0], "{name}: focus keeps the height, {row:?}");
+            assert_eq!(row[3], row[0], "{name}: press keeps the height, {row:?}");
+        }
+        let outline = shot.edge(columns[0], middle(2));
+        assert!(
+            (outline - card_outlined::OUTLINE_WIDTH).abs() < 0.5,
+            "a {outline} px outline, want 1"
+        );
+        // The filled card at rest: its top edge found from its own colour, since the elevated card's
+        // shadow fills the gap above it. A 12 px corner is paper 2 px in from the corner.
+        let centre = (columns[0].left + columns[0].right) / 2;
+        let is_fill = |x: u32, y: u32| {
+            let p = shot.image.get_pixel(x, y).0;
+            [p[0], p[1], p[2]] == fill
+        };
+        let top = (0..middle(1)).rev().take_while(|&y| is_fill(centre, y)).last().unwrap();
+        let filled_box = Box {
+            left: columns[0].left,
+            right: columns[0].right,
+            top,
+            bottom: top + (CARD_HEIGHT * scale) as u32,
+        };
+        let inset = (2. * scale) as u32;
+        assert!(
+            shot.is_paper(filled_box.left + inset, top + inset),
+            "a card's corners are rounded"
+        );
+        assert!(
+            !shot.is_paper(filled_box.left + 6 * inset, top + inset),
+            "and its top edge is there"
+        );
+        let disabled_box = Box { left: columns[5].left, right: columns[5].right, ..filled_box };
+        assert_ne!(shot.fill(filled_box), shot.fill(disabled_box), "a disabled card fades");
     }
 
     // Button again, last, through the library.
