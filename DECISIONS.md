@@ -113,6 +113,16 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Dropdown menu: two tokens, and the rest from the code
+
+The Component Gallery's Dropdown menu is Material's menu, and Google's `MenuTokens` file, version 41.1.19, holds only its colours, a 4 px corner and elevation level 2. Everything a designer would measure is in `Menu.kt`: 8 px above the first item and below the last, items 48 px tall and at least 112 px wide, at most 280, 12 px either side of an item's content and 12 px between an icon and its label with a precise pointer, 8 px with touch. The code sets the label in Label Large and sizes the icons by the list's tokens, 24 px. All of it is copied under the code's names, with the comment saying which file. The gallery shows the same three items twice, as text and with leading icons; both fit the 112 px minimum.
+
+- **Verified:** the gallery test measures the text menu at 112 by 160 px with a 4 px corner, three labels 48 px apart, the first centred in its 48 px and starting 12 px in, and a shadow under it; then the icon menu at 112 px with the icon's ink inside its box at 12 px and the label after icon and gap at 48 px. The unit test checks that three items make 160 px.
+- **Left as it is:** the trailing icon, the divider between groups and a disabled item are not drawn. Their sizes are in the module; a disabled item's opacity is a colour role and is not.
+- **Left as it is:** Combobox's menu, on its own branch, sets its items in Body Large. The code's Label Large is the right one; Combobox will take it when the two are on one `main`.
+- **Left as it is:** the icons are Google's `content_cut`, `content_copy` and `content_paste` symbols, kept beside the grid icon under the same licence.
+- **Left as it is:** the `elevation` module, the same text as on the Card, Combobox, Date input, Datepicker and Drawer branches.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

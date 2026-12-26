@@ -10,12 +10,12 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, MENU_SURFACE, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, menu};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,90 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is the menu's white, within a shade.
+        fn is_surface(&self, x: u32, y: u32) -> bool {
+            let s = [(MENU_SURFACE >> 16) as u8, (MENU_SURFACE >> 8) as u8, MENU_SURFACE as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The run of surface along one row through `x`, in logical pixels.
+        fn surface_run_across(&self, x: u32, y: u32) -> (u32, f32) {
+            let left = (0..=x).rev().take_while(|&x| self.is_surface(x, y)).count() as u32;
+            let right = (x + 1..self.width).take_while(|&x| self.is_surface(x, y)).count() as u32;
+            (x + 1 - left, self.logical(left + right))
+        }
+
+        /// The run of surface down one column through `y`, in logical pixels.
+        fn surface_run_down(&self, x: u32, y: u32) -> (u32, f32) {
+            let up = (0..=y).rev().take_while(|&y| self.is_surface(x, y)).count() as u32;
+            let down =
+                (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
+            (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The rows of ink, as (top, bottom) in device pixels, between two columns and two rows.
+        fn ink_rows(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> Vec<(u32, u32)> {
+            let mut rows = Vec::new();
+            let mut open: Option<u32> = None;
+            for y in y0..y1 {
+                let inked =
+                    (x0..x1).any(|x| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80));
+                match (inked, open) {
+                    (true, None) => open = Some(y),
+                    (false, Some(top)) => {
+                        rows.push((top, y));
+                        open = None;
+                    }
+                    _ => {}
+                }
+            }
+            rows
+        }
+
+        /// The first column of ink between two rows, from a left edge, in logical pixels.
+        fn first_ink_column(&self, x0: u32, y0: u32, y1: u32) -> f32 {
+            let x = (x0..self.width)
+                .find(|&x| {
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80))
+                })
+                .unwrap();
+            self.logical(x - x0)
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +301,90 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2, "two names in ink, Button then Dropdown menu: {words:?}");
+
+    // Dropdown menu: two white menus on the paper. The text one is the 112 px minimum wide and
+    // 160 px tall, with a 4 px corner, its three labels 48 px apart and 12 px in. The icon one
+    // puts a 24 px icon at 12 px and the label 12 px after it.
+    cx.simulate_click(window, words[1], none);
+    let shot = picture(&mut cx, "dropdown-menu");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    // The first menu's left edge is the page margin and its top is under the header and the
+    // page's 48 px gap; probe 4 px in, inside the left padding, 200 px down.
+    let probe = (at(48. + 4.), at(200.));
+    let (top, height) = shot.surface_run_down(probe.0, probe.1);
+    let menu_height = 2. * menu::VERTICAL_PADDING + 3. * menu::ITEM_CONTAINER_HEIGHT;
+    assert!(
+        (height - menu_height).abs() <= 1.,
+        "the text menu is {height} px tall, want {menu_height}"
+    );
+    let (left, width) = shot.surface_run_across(probe.0, top + at(4.));
+    assert!(
+        (width - menu::ITEM_MIN_WIDTH).abs() <= 1.,
+        "the text menu is {width} px wide, want 112"
+    );
+    assert!(!shot.is_surface(left, top), "a 4 px corner leaves the corner pixel off the surface");
+    assert!(shot.is_surface(left + at(4.), top + at(4.)), "and surface 4 px in");
+    let right = left + at(width);
+    let bottom = top + at(height);
+    let rows = shot.ink_rows(left, right, top, bottom);
+    assert_eq!(rows.len(), 3, "three labels in ink: {rows:?}");
+    let pitch = shot.logical(rows[1].0 - rows[0].0);
+    assert!((pitch - menu::ITEM_CONTAINER_HEIGHT).abs() <= 1., "labels {pitch} px apart, want 48");
+    let first_middle = shot.logical((rows[0].0 + rows[0].1) / 2 - top);
+    assert!(
+        (first_middle - (menu::VERTICAL_PADDING + menu::ITEM_CONTAINER_HEIGHT / 2.)).abs() <= 2.,
+        "the first label is centred in its 48 px: {first_middle}"
+    );
+    let inset = shot.first_ink_column(left, rows[0].0, rows[0].1);
+    assert!(
+        (inset - menu::ITEM_HORIZONTAL_PADDING).abs() <= 2.,
+        "the label starts {inset} px in, want about 12"
+    );
+    let below = bottom + at(3.);
+    assert!(
+        !shot.is_paper(left + at(56.), below) && !shot.is_surface(left + at(56.), below),
+        "a shadow falls under the menu"
+    );
+    // The icon menu, 32 px further right: the icon's ink starts within its box at 12 px, and
+    // the label's ink starts after 12 + 24 + 12.
+    let (left2, width2) = shot.surface_run_across(right + at(32. + 4.), top + at(4.));
+    // Icon, gap and the longest label fit inside the minimum too.
+    assert!(
+        (width2 - menu::ITEM_MIN_WIDTH).abs() <= 1.,
+        "the icon menu is {width2} px wide, want 112"
+    );
+    let rows2 = shot.ink_rows(left2, left2 + at(width2), top, bottom);
+    assert_eq!(rows2.len(), 3, "three icon rows in ink: {rows2:?}");
+    let icon_start = shot.first_ink_column(left2, rows2[0].0, rows2[0].1);
+    assert!(
+        (12. ..16.).contains(&icon_start),
+        "the icon's ink starts inside its box at 12 px: {icon_start}"
+    );
+    let label_start =
+        shot.first_ink_column(left2 + at(12. + 24. + 4.), rows2[0].0, rows2[0].1) + 12. + 24. + 4.;
+    assert!(
+        (48. ..52.).contains(&label_start),
+        "the label starts after icon and gap, at about 48 px: {label_start}"
+    );
+
+    // Back to the library, then Button.
+    cx.simulate_click(window, library_icon, none);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2);
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; text menu {width} by {height} px"
     );
 }
