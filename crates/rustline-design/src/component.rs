@@ -37,3 +37,36 @@ pub mod button_filled {
     /// `DisabledLabelTextOpacity`
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
+
+/// The segmented button: two to five segments in one outlined pill, one or more selected and
+/// marked with a check. Its colours are Material's roles, which Rustline does not have, so
+/// only the sizes, shape and type are here. Source: the `OutlinedSegmentedButtonTokens` file
+/// in Google's Jetpack Compose code, version 41.1.19, then the paddings `SegmentedButton.kt`
+/// keeps.
+pub mod segmented_button {
+    use crate::system::{Corner, TypeStyle, shape, typescale};
+
+    /// `Shape`: the pill round the whole row.
+    pub const SHAPE: Corner = shape::CORNER_FULL;
+    /// `ContainerHeight`
+    pub const CONTAINER_HEIGHT: f32 = 40.;
+    /// `OutlineWidth`: the line round the row and between segments.
+    pub const OUTLINE_WIDTH: f32 = 1.;
+    /// `IconSize`: the check, or a segment's own icon.
+    pub const ICON_SIZE: f32 = 18.;
+    /// `LabelTextFont`
+    pub const LABEL_TEXT_FONT: TypeStyle = typescale::LABEL_LARGE;
+    /// `DisabledIconOpacity`
+    pub const DISABLED_ICON_OPACITY: f32 = 0.38;
+    /// `DisabledLabelTextOpacity`
+    pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
+    /// `DisabledOutlineOpacity`
+    pub const DISABLED_OUTLINE_OPACITY: f32 = 0.12;
+
+    /// `SegmentedButtonDefaults.ContentPadding` in `SegmentedButton.kt`, start and end.
+    pub const CONTENT_HORIZONTAL_PADDING: f32 = 12.;
+    /// The same padding's top and bottom, which it takes from the button's 8 px.
+    pub const CONTENT_VERTICAL_PADDING: f32 = 8.;
+    /// `IconSpacing` in `SegmentedButton.kt`: from the check or icon to the label.
+    pub const ICON_SPACING: f32 = 8.;
+}

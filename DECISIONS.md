@@ -113,6 +113,15 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Segmented control: Material's segmented button, and a shared line
+
+The Component Gallery's Segmented control is Material's segmented button, and Google has one token file for it, `OutlinedSegmentedButtonTokens`, version 41.1.19: a fully round 40 px container, a 1 px outline, 18 px icons, Label Large, and three disabled opacities. `SegmentedButton.kt` adds 12 px of padding at each end of a segment, the button's 8 px above and below, and 8 px from the check or icon to the label. The gallery shows three segments in one pill with the first selected: filled, with its check. Neighbouring segments share one line; Compose overlaps the outlines by their width, and the gallery pulls each segment after the first back 1 px to the same effect.
+
+- **Verified:** the gallery test measures the row at 40 px tall at the margin with round ends, counts four 1 px lines across a row above the labels, measures the first segment's fill 38 px tall inside its line and reaching the line between, finds the check's ink near 12 px in and within 18 px, the label about 8 px after the check, and 12 px clear after the label. The unit tests check the file and the code, the 38 px before a selected label, the 11 and 10 px that centre the check and the label, and that the row is 8 px short of the target.
+- **Left as it is:** the segment widths follow their labels. Material sizes segments by content, or equally in a row that fills its width; the gallery takes the first.
+- **Left as it is:** the disabled form is three opacities in the module and not on the page, as Radio button's and Checkbox's are.
+- **Left as it is:** the selected fill is a reference grey. Material's is the secondary container role, which Rustline does not have.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
     Window, div, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, segmented_button as segmented};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -133,16 +133,56 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The segments, and the selected one's fill.
+pub const SEGMENTS: [&str; 3] = ["Day", "Week", "Month"];
+pub const SEGMENT_SELECTED: u32 = 0xe5e5ea;
+
+/// One segment: 40 px tall with a 1 px outline, 12 px of padding either side, the label in
+/// Label Large, and when selected a light fill and an 18 px check 8 px before the label.
+/// Segments after the first pull back 1 px so neighbours share one line, as Compose does.
+fn segment(label: &'static str, selected: bool, first: bool, last: bool) -> Div {
+    let radius = segmented::CONTAINER_HEIGHT / 2.;
+    let mut cell = div()
+        .h(px(segmented::CONTAINER_HEIGHT))
+        .px(px(segmented::CONTENT_HORIZONTAL_PADDING))
+        .border(px(segmented::OUTLINE_WIDTH))
+        .border_color(rgb(INK))
+        .flex()
+        .items_center()
+        .gap(px(segmented::ICON_SPACING));
+    if first {
+        cell = cell.rounded_l(px(radius));
+    } else {
+        cell = cell.ml(px(-segmented::OUTLINE_WIDTH));
+    }
+    if last {
+        cell = cell.rounded_r(px(radius));
+    }
+    if selected {
+        cell = cell.bg(rgb(SEGMENT_SELECTED)).child(
+            svg().path("icons/check.svg").size(px(segmented::ICON_SIZE)).text_color(rgb(INK)),
+        );
+    }
+    cell.child(typed(div(), segmented::LABEL_TEXT_FONT).text_color(rgb(INK)).child(label))
+}
+
+/// The segmented button: three segments in one pill, the first selected.
+pub fn segmented_button() -> Div {
+    let last = SEGMENTS.len() - 1;
+    div().flex().children(
+        SEGMENTS.iter().enumerate().map(|(i, label)| segment(label, i == 0, i == 0, i == last)),
+    )
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +264,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Segmented control")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -235,6 +275,9 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            "icons/check.svg" => {
+                Some(include_bytes!("../assets/icons/check.svg").as_slice().into())
             }
             _ => None,
         })
@@ -347,14 +390,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +417,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Segmented control page: Material's outlined segmented button, three segments.
+    fn segmented_control_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Segmented control", "Outlined, three segments, first selected", cx))
+            .child(div().flex().child(segmented_button()))
     }
 }
 
@@ -393,6 +449,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Segmented control") => self.segmented_control_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
