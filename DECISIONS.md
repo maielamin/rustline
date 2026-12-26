@@ -113,6 +113,15 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Radio button: two tokens, three sizes from the code, and a hover to measure the layer
+
+Google's `RadioButtonTokens`, version 41.1.19, is a short file: a 20 px icon, a 40 px state layer, and the disabled opacities. Everything that makes the icon a radio button is in `RadioButton.kt`: a 2 px line, a 12 px dot, and 2 px of padding round the layer. The module keeps all of it, each constant named for its source. The gallery shows one chosen and one not. The state layer shows nothing at rest, so the page could not prove it is 40 px until the test moved the pointer onto the first ring; the layer tints at the hover opacity and the test measures it, round, 10 px out from the ring on every side. That is the first hover in the gallery's tests.
+
+- **Verified:** the gallery test measures both rings at 20 px, the lines 2 px each side across the middle, the dot 12 px with 2 px clear of the line, the unselected ring clear inside, and the hovered state layer 40 px round and centred. The unit tests check the file and the code, the 2 px clear, and that layer plus padding is 44 px, 4 px short of the target the code pads out to.
+- **Left as it is:** the items sit where their captions put them. A captioned item is centred over its caption, so the test finds each ring by its drawn run rather than a predicted place.
+- **Left as it is:** the disabled form is two opacities in the module and not on the page; the Checkbox row made the same call.
+- **Left as it is:** the ring is ink. Material's colours are roles, which Rustline does not have.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
