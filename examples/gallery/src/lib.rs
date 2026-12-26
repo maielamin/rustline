@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
     Window, div, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, search_bar as search};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -133,16 +133,49 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The search bar's surface, its hint, and the avatar's grey.
+pub const SEARCH_SURFACE: u32 = 0xffffff;
+pub const SEARCH_HINT: &str = "Search";
+pub const SEARCH_HINT_INK: u32 = 0x6e6e73;
+pub const SEARCH_AVATAR: u32 = 0xc7c7cc;
+
+/// The search bar at rest, at its minimum width: a round 360 by 56 px field with the search
+/// icon 16 px in, the hint 16 px after it, and a 30 px avatar 16 px from the end. The code
+/// draws it at level 0 by default, so there is no shadow.
+pub fn search_bar() -> Div {
+    shaped(div(), search::CONTAINER_SHAPE)
+        .w(px(search::MIN_WIDTH))
+        .h(px(search::CONTAINER_HEIGHT))
+        .bg(rgb(SEARCH_SURFACE))
+        .flex()
+        .items_center()
+        .pl(px(search::LEADING_SPACE))
+        .pr(px(search::TRAILING_SPACE))
+        .child(svg().path("icons/search.svg").size(px(search::ICON_SIZE)).text_color(rgb(INK)))
+        .child(
+            typed(div(), search::SUPPORTING_TEXT_FONT)
+                .flex_1()
+                .ml(px(search::LEADING_ICON_LABEL_SPACE))
+                .mr(px(search::LABEL_TRAILING_ICON_SPACE))
+                .text_color(rgb(SEARCH_HINT_INK))
+                .child(SEARCH_HINT),
+        )
+        .child(
+            shaped(div(), search::AVATAR_SHAPE)
+                .size(px(search::AVATAR_SIZE))
+                .bg(rgb(SEARCH_AVATAR)),
+        )
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +257,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Search input")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -235,6 +268,9 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            "icons/search.svg" => {
+                Some(include_bytes!("../assets/icons/search.svg").as_slice().into())
             }
             _ => None,
         })
@@ -347,14 +383,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +410,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Search input page: Material's search bar at rest, at its minimum width.
+    fn search_input_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Search input", "Search bar at rest, 360 px", cx))
+            .child(search_bar())
     }
 }
 
@@ -393,6 +442,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Search input") => self.search_input_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
