@@ -113,6 +113,17 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Header: Material's top app bar, small first
+
+The Component Gallery's Header is the strip along the top of a page with its title and controls. In Material that is the top app bar, and Google splits it across files: `AppBarTokens` for what every size shares, then `AppBarSmallTokens`, `AppBarMediumTokens`, `AppBarLargeTokens` and their flexible kinds, all version 41.1.19. The crate takes the shared file and the small one, as Button took small first: a square container at level 0 that lifts to level 2 when content scrolls under it, 24 px icons, a 32 px avatar, 4 px before the first icon button and after the last with none between, a 64 px height, Title Large for the title and Label Medium for a subtitle, and a 56 px fully round search field that can stand in for the title. The 4 px end padding and the 12 px title inset are not tokens; `AppBar.kt` keeps them so a title starts 16 px in without a navigation icon and 64 px in with one. The gallery shows the bar across the page twice, at rest and scrolled, with a menu icon, the title and two actions.
+
+- **Verified:** the gallery test measures each bar at the page's width and 64 px tall with square corners, four runs of ink across it: the menu glyph inside a 48 px target 4 px in, the title at 64 px, and the two action glyphs inside targets that touch at the end; no shadow under the bar at rest and one under the scrolled bar. The unit tests check the files' values and that padding, target and inset make 64.
+- **Left as it is:** the medium and large bars and the flexible kinds. Each has its own file and waits for a reader who wants it; the module's name says which one it is.
+- **Left as it is:** the icon buttons are 24 px symbols centred in 48 px targets. Their own files, `IconButtonTokens` and its sizes, are read under Button.
+- **Left as it is:** the bar is white on the paper so the test can find it. Material's bar is the surface colour, the same as the page, until it scrolls.
+- **Left as it is:** the icons are Google's `menu`, `search` and `more_vert` symbols, kept beside the grid icon under the same licence.
+- **Left as it is:** the `elevation` module, the same text as on the Card, Combobox, Date input, Datepicker, Drawer and Dropdown menu branches.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

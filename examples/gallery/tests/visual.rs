@@ -10,12 +10,12 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, BAR_SURFACE, Gallery, HEIGHT, PAPER, WIDTH};
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{app_bar_small as app_bar, button_small};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,80 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is the bar's white, within a shade.
+        fn is_surface(&self, x: u32, y: u32) -> bool {
+            let s = [(BAR_SURFACE >> 16) as u8, (BAR_SURFACE >> 8) as u8, BAR_SURFACE as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The run of surface along one row through `x`, in logical pixels.
+        fn surface_run_across(&self, x: u32, y: u32) -> (u32, f32) {
+            let left = (0..=x).rev().take_while(|&x| self.is_surface(x, y)).count() as u32;
+            let right = (x + 1..self.width).take_while(|&x| self.is_surface(x, y)).count() as u32;
+            (x + 1 - left, self.logical(left + right))
+        }
+
+        /// The run of surface down one column through `y`, in logical pixels.
+        fn surface_run_down(&self, x: u32, y: u32) -> (u32, f32) {
+            let up = (0..=y).rev().take_while(|&y| self.is_surface(x, y)).count() as u32;
+            let down =
+                (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
+            (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The columns of ink between two rows, as (first, last) in device pixels, merged
+        /// across gaps up to 4 logical px, so a word or a glyph is one column.
+        fn ink_columns(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> Vec<(u32, u32)> {
+            let gap = (4. * self.scale) as u32;
+            let mut columns: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                let inked =
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80));
+                if !inked {
+                    continue;
+                }
+                match columns.last_mut() {
+                    Some(last) if x - last.1 <= gap => last.1 = x,
+                    _ => columns.push((x, x)),
+                }
+            }
+            columns
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +291,80 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2, "two names in ink, Button then Header: {words:?}");
+
+    // Header: two white bars across the page, 64 px tall and square. In each, four runs of
+    // ink: the menu glyph inside its target 4 px in, the title 64 px in, and the two actions at
+    // the end with their targets touching. The second bar casts a shadow; the first does not.
+    cx.simulate_click(window, words[1], none);
+    let shot = picture(&mut cx, "header");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    // The first bar's left edge is the page margin. Probe 300 px in, clear of the title.
+    let (top, height) = shot.surface_run_down(at(48. + 300.), at(200.));
+    assert!(
+        (height - app_bar::CONTAINER_HEIGHT).abs() <= 1.,
+        "the bar is {height} px tall, want 64"
+    );
+    let (left, width) = shot.surface_run_across(at(48. + 300.), top + at(4.));
+    assert!((width - (WIDTH - 96.)).abs() <= 1., "the bar runs the page's width: {width}");
+    assert!(shot.is_surface(left, top), "the corners are square");
+    let right = left + at(width);
+    let bottom = top + at(height);
+    let columns = shot.ink_columns(left, right, top, bottom);
+    assert_eq!(columns.len(), 4, "menu, title, search, more: {columns:?}");
+    let from_left = |c: (u32, u32)| (shot.logical(c.0 - left), shot.logical(c.1 + 1 - left));
+    let (menu_l, menu_r) = from_left(columns[0]);
+    assert!(
+        menu_l >= 4. + 2. && menu_r <= 4. + 48. - 2.,
+        "the menu glyph sits inside a 48 px target 4 px in: {menu_l}..{menu_r}"
+    );
+    let (title_l, _) = from_left(columns[1]);
+    assert!(
+        (title_l - 64.).abs() <= 2.,
+        "the title starts 64 px in, after padding, target and inset: {title_l}"
+    );
+    let (search_l, search_r) = from_left(columns[2]);
+    let (more_l, more_r) = from_left(columns[3]);
+    let end = width;
+    assert!(
+        more_r <= end - 4. - 2. && more_l >= end - 4. - 48. + 2.,
+        "the last glyph sits inside a target 4 px from the end: {more_l}..{more_r}"
+    );
+    assert!(
+        search_r <= end - 4. - 48. - 2. && search_l >= end - 4. - 96. + 2.,
+        "the search glyph sits in the target before it, touching: {search_l}..{search_r}"
+    );
+    let under = |y: u32| shot.is_paper(left + at(300.), y);
+    assert!(under(bottom + at(2.)), "no shadow under the bar at rest");
+    // The second bar: 24 px gap, caption, 48 px gap below the first.
+    let (top2, height2) = shot.surface_run_down(at(48. + 300.), bottom + at(24. + 20. + 48. + 8.));
+    assert!(
+        (height2 - app_bar::CONTAINER_HEIGHT).abs() <= 1.,
+        "the scrolled bar is {height2} px tall"
+    );
+    let bottom2 = top2 + at(height2);
+    assert!(
+        !under(bottom2 + at(2.)) && !shot.is_surface(left + at(300.), bottom2 + at(2.)),
+        "a shadow falls under the scrolled bar"
+    );
+
+    // Back to the library, then Button.
+    cx.simulate_click(window, library_icon, none);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 2);
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; top app bar {width} by {height} px"
     );
 }
