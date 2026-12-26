@@ -113,6 +113,11 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+The Component Gallery's Heading is a title over a section of text. In Material that is not a component but the type scale: Display, Headline and Title at Large, Medium and Small, which the crate already holds in `system::typescale` from Google's `TypeScaleTokens` file. Google's Jetpack Compose token set has no heading file; Material Web's token set has none; and the Material 3 site covers it under Typography. Rustline will not add a component for what the system layer has.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for heading, which found only the Typography pages.
+- **Left as it is:** the gallery's page titles are set in Title Large, and its section titles in Title Small, from that module.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
