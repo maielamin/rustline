@@ -1,4 +1,4 @@
-use rustline_design::component::button_small;
+use rustline_design::component::{button_small, divider};
 use rustline_design::reference::*;
 use rustline_design::system::{target, typescale};
 
@@ -40,4 +40,16 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_divider_matches_googles_file() {
+    assert_eq!(divider::THICKNESS, 1.);
+    assert_eq!(
+        divider::hairline(1.),
+        divider::THICKNESS,
+        "on a 1x screen the hairline is the token"
+    );
+    assert_eq!(divider::hairline(2.), 0.5);
+    assert_eq!(divider::hairline(3.), 1. / 3.);
 }
