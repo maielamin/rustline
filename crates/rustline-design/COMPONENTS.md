@@ -15,7 +15,6 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Carousel
 - Checkbox
 - Color picker
 - Combobox
@@ -76,3 +75,4 @@ These have been looked for in Google's token files and are not there. Each has a
 - Alert: a Material 2 banner, dropped in Material 3; Snackbar and Dialog are Toast and Modal in this list. See "Alert: Material has no tokens, so there is no row".
 - Avatar: a part of List, Chips, Search and App bars in Material 3, not a component. See "Avatar: a part of other components, so there is no row".
 - Breadcrumbs: never a Material component, in version 2 or 3. See "Breadcrumbs: Material has no tokens, so there is no row".
+- Carousel: a Material 3 component whose sizes are in code and on the site, with no token file; see the open question. See "Carousel: a Material component with no token file".
