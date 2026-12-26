@@ -113,6 +113,15 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### Toggle: Material's switch, and a handle that grows
+
+The Component Gallery's Toggle is Material's switch. Google's `SwitchTokens`, version 41.1.19, gives a 52 by 32 px pill track with a 2 px outline, a round handle that is 16 px off, 24 px on and 28 px pressed, a 16 px icon inside it, a 40 px state layer, and the disabled opacities, the handle staying solid when on. The file notes its state layer shape is outdated and kept so nothing moves. `Switch.kt` takes every size from the token file and derives the rest: the handle's padding from the track's edge, 4 px on and 8 px off, and its travel, the track's width less its height, 20 px, so the handle's centre moves from 16 px to 36 px. The gallery shows on and off side by side: on is an ink track with a white handle, off an outlined track with an ink handle, as Material fills the track when on and outlines it when off.
+
+- **Verified:** the gallery test measures both tracks at 52 by 32 px with round ends and a shared top; the on handle at 24 px, 4 px from the end and the top; across the off track's middle, 2 px of outline, the 16 px handle 8 px in, 2 px of outline, and paper between; and the off handle 16 px tall, 8 px down. The unit tests check the file and the derived sizes, the handle's travel from 16 px to 36 px, the 2 px the pressed handle clears the track by, and the 8 px the state layer falls short of the 48 px target.
+- **Left as it is:** the pressed handle, the icons, the state layer and the disabled forms are tokens only.
+- **Left as it is:** the on handle is white, not the page's paper, so the test can tell it from the page; Material's is the on primary role, which Rustline does not have.
+- **Left as it is:** the off handle's padding is derived like the on handle's, though the code names only the on one. Both are half of what the track is taller than the handle.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
