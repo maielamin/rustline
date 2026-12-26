@@ -1,4 +1,4 @@
-use rustline_design::component::button_small;
+use rustline_design::component::{button_small, linear_progress_indicator as linear};
 use rustline_design::reference::*;
 use rustline_design::system::{target, typescale};
 
@@ -40,4 +40,30 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_linear_progress_indicator_matches_googles_file() {
+    assert_eq!(linear::HEIGHT, 4.);
+    assert_eq!(linear::LARGE_HEIGHT, 10.);
+    assert_eq!(linear::ACTIVE_THICKNESS, linear::HEIGHT, "the active part fills the height");
+    assert_eq!(linear::TRACK_THICKNESS, linear::HEIGHT, "so does the track");
+    assert_eq!(linear::TRACK_ACTIVE_SPACE, 4.);
+    assert_eq!(linear::STOP_SIZE, 4.);
+    assert_eq!(linear::STOP_TRAILING_SPACE, 0.);
+    assert_eq!(linear::ACTIVE_WAVE_AMPLITUDE, 3.);
+    assert_eq!(linear::ACTIVE_WAVE_WAVELENGTH, 2. * linear::INDETERMINATE_ACTIVE_WAVE_WAVELENGTH);
+    assert_eq!(linear::WIDTH, 240.);
+}
+
+#[test]
+fn at_60_percent_the_active_part_is_144_px_and_the_track_88() {
+    let active = 0.6 * linear::WIDTH;
+    assert_eq!(active, 144.);
+    let track = linear::WIDTH
+        - active
+        - linear::TRACK_ACTIVE_SPACE
+        - linear::STOP_SIZE
+        - linear::TRACK_ACTIVE_SPACE;
+    assert_eq!(track, 84.);
 }

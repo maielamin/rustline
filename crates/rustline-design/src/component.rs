@@ -37,3 +37,35 @@ pub mod button_filled {
     /// `DisabledLabelTextOpacity`
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
+
+/// The linear progress indicator: a track with an active part that grows, a gap between them,
+/// and a stop dot at the end. Its colours are Material's roles, which Rustline does not have,
+/// so only the sizes are here. Source: the `LinearProgressIndicatorTokens` file in Google's
+/// Jetpack Compose code, version 41.1.19, then the width `ProgressIndicator.kt` keeps.
+pub mod linear_progress_indicator {
+    use crate::reference::SPACE_50;
+
+    /// `Height`
+    pub const HEIGHT: f32 = 4.;
+    /// `LargeHeight`: the thick form.
+    pub const LARGE_HEIGHT: f32 = 10.;
+    /// `ActiveThickness`
+    pub const ACTIVE_THICKNESS: f32 = 4.;
+    /// `TrackThickness`
+    pub const TRACK_THICKNESS: f32 = 4.;
+    /// `TrackActiveSpace`: the gap between the active part and the track.
+    pub const TRACK_ACTIVE_SPACE: f32 = SPACE_50;
+    /// `StopSize`: the dot at the end of the track.
+    pub const STOP_SIZE: f32 = 4.;
+    /// `StopTrailingSpace`
+    pub const STOP_TRAILING_SPACE: f32 = 0.;
+    /// `ActiveWaveAmplitude`: how far the wavy form rises and falls.
+    pub const ACTIVE_WAVE_AMPLITUDE: f32 = 3.;
+    /// `ActiveWaveWavelength`
+    pub const ACTIVE_WAVE_WAVELENGTH: f32 = 40.;
+    /// `IndeterminateActiveWaveWavelength`
+    pub const INDETERMINATE_ACTIVE_WAVE_WAVELENGTH: f32 = 20.;
+
+    /// `LinearIndicatorWidth` in `ProgressIndicator.kt`: the width when nothing else sets one.
+    pub const WIDTH: f32 = 240.;
+}
