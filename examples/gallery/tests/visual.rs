@@ -371,17 +371,34 @@ fn main() {
     let top = at(140.) + at(outer.1);
     let width = outer.2;
     assert!(shot.is_paper(left + at(2.), top + at(2.)), "the ends are round");
-    let lines = shot.ink_runs_across(left, left + at(width + 2.), top + at(6.));
-    assert_eq!(lines.len(), 4, "four lines across the row: two ends and two between: {lines:?}");
+    // The ends curve, so at 1x their outline is not solid ink 6 px down; they are measured on
+    // the middle row, where it stands straight, and the lines between on a row clear of text.
+    let mid = top + at(segmented::CONTAINER_HEIGHT / 2.);
+    let first = shot.ink_runs_across(left, left + at(3.), mid);
+    let last = shot.ink_runs_across(left + at(width - 3.), left + at(width + 1.), mid);
     assert!(
-        lines.iter().skip(1).take(2).all(|l| (l.1 - segmented::OUTLINE_WIDTH).abs() <= 0.5),
-        "the lines between are 1 px: {lines:?}"
+        first.len() == 1
+            && last.len() == 1
+            && first[0].0 == 0.
+            && (0.5..=1.5).contains(&first[0].1)
+            && (0.5..=1.5).contains(&last[0].1),
+        "a 1 px line at each end: {first:?} {last:?}"
+    );
+    let between: Vec<(f32, f32)> = shot
+        .ink_runs_across(left + at(8.), left + at(width - 8.), top + at(6.))
+        .into_iter()
+        .map(|(start, w)| (start + 8., w))
+        .collect();
+    assert_eq!(between.len(), 2, "two lines between the three segments: {between:?}");
+    assert!(
+        between.iter().all(|l| (l.1 - segmented::OUTLINE_WIDTH).abs() <= 0.5),
+        "the lines between are 1 px: {between:?}"
     );
     let fill = shot.colour_box(
         SEGMENT_SELECTED,
         left,
         top,
-        at(lines[1].0 + 2.),
+        at(between[0].0 + 2.),
         at(segmented::CONTAINER_HEIGHT),
     );
     assert!(
@@ -389,9 +406,9 @@ fn main() {
         "the first segment is filled inside its 1 px line: {fill:?}"
     );
     assert!(
-        (fill.0 + fill.2 - lines[1].0).abs() <= 1.5,
+        (fill.0 + fill.2 - between[0].0).abs() <= 1.5,
         "the fill reaches the line between: {fill:?} to {}",
-        lines[1].0
+        between[0].0
     );
     let check = shot.ink_box(left + at(8.), top + at(8.), at(24.), at(24.));
     assert!(
@@ -400,12 +417,12 @@ fn main() {
     );
     let icon_right = left + at(segmented::CONTENT_HORIZONTAL_PADDING + segmented::ICON_SIZE);
     let label =
-        shot.first_ink_column(icon_right, left + at(lines[1].0), top + at(10.), top + at(30.));
+        shot.first_ink_column(icon_right, left + at(between[0].0), top + at(10.), top + at(30.));
     assert!(
         (label - segmented::ICON_SPACING).abs() <= 3.,
         "the label's ink begins {label} px after the check, want about 8"
     );
-    let label_right = left + at(lines[1].0) - at(segmented::CONTENT_HORIZONTAL_PADDING);
+    let label_right = left + at(between[0].0) - at(segmented::CONTENT_HORIZONTAL_PADDING);
     assert!(
         (top + at(10.)..top + at(30.)).all(|y| !shot.is_ink(label_right + at(1.), y)),
         "12 px of padding after the label"
