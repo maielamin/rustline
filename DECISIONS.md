@@ -160,6 +160,16 @@ Material 3 has a carousel: items that scroll on and off the screen in large, med
 - **Open:** Badge took its padding and offsets from `Badge.kt` beside its token file. Carousel would take everything from code. Whether that counts as a source is a call for the designer; if yes, this entry becomes a row.
 - **Left as it is:** nothing of the carousel is in the crate.
 
+### Checkbox: the first state layer you can see whole
+
+Google's `CheckboxTokens`, version 41.1.19, is mostly colour roles. What is left is the shape of the thing: an 18 px box with 2 px corners, an 18 px check icon, a 2 px outline when unselected and none when selected, 38% when disabled, and a 40 px round state layer. On a button the state layer is the button's own shape and shows as a change of fill; here it is bigger than the box, so hover, focus and press each show as a disc behind it. The gallery page is two rows of five, unselected then selected. The check is Google's `check` symbol, kept beside the grid icon under the same licence.
+
+- **Verified:** the gallery test measures the box at 18 px and the state layer at 40 px in both rows, a 2 px outline with paper inside when unselected, an ink box with a light check inside when selected, and the disabled one fading in both.
+- **Left as it is:** the layer's strengths are the shared `StateLayerTokens`, 8%, 10% and 10%, as on the Button page. The checkbox file names no strengths of its own.
+- **Left as it is:** no indeterminate state. Compose draws it with the same tokens and a dash; it can join the page when a designer asks for it.
+- **Left as it is:** the layer is 40 px and Material's minimum target is 48. Compose wraps the checkbox in a 48 px touch area; the gallery shows the layer only, so what is drawn is what is measured.
+- **Left as it is:** the five outline widths that Google lists for the unselected states are all 2 px, and the five for selected all 0. Each is kept under its own name so a later change in Google's file lands in one place.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
