@@ -113,7 +113,7 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
-### Text input: Material's text field, two files, and a focus width the code halves
+### Text input: Material's text field, two files, and a focus width the code trims
 
 The Component Gallery's Text input is Material's text field, which Google gives two files, `FilledTextFieldTokens` and `OutlinedTextFieldTokens`, version 41.1.19. Most of each file is colour roles, which Rustline does not have. What is left is shared, Body Large for the input and the label, Body Small for the supporting line, 24 px icons, and a 0.38 disabled opacity, or belongs to one form: the filled field's top corners at 4 px with a 1 px indicator along its foot, 2 px when focused, and the outlined field's 4 px corners with a 1 px outline, 3 px when focused. The code keeps the rest: `TextFieldDefaults.kt` sets 280 by 56 px as the minimum and draws the focused indicator and outline at 2 px, so the outlined token's 3 px is never drawn; `TextField.kt` and `TextFieldImpl.kt` keep 16 px round the content, 8 px above and below when a label floats, 4 px to the supporting line, and the line heights, 24 px for the input and 16 px for a floated label. Those stack to 56 px exactly: 8, 16, 24, 8. One module holds both forms, shared constants named once and the rest carrying their form. The gallery shows each at rest, the label on the centre line.
 
