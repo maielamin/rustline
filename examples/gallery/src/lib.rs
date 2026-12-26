@@ -164,6 +164,8 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
 /// A dialog's surface, and the month this picker shows: August 2026 starts on a Saturday and
 /// runs to six weeks. The 17th is selected and the 20th is today.
 pub const DIALOG_SURFACE: u32 = 0xffffff;
+/// The gallery's own space after the actions, not Material's.
+const DIALOG_ACTIONS_END: f32 = 32.;
 pub const PICKER_FIRST_WEEKDAY: usize = 6;
 pub const PICKER_DAYS: usize = 31;
 pub const PICKER_SELECTED: usize = 17;
@@ -212,9 +214,10 @@ pub fn date_picker_dialog() -> Div {
         .flex()
         .flex_col()
         .justify_between()
-        .pt(px(16.))
-        .pb(px(12.))
-        .px(px(24.))
+        .pt(px(picker::HEADER_PADDING_TOP))
+        .pb(px(picker::HEADER_PADDING_BOTTOM))
+        .pl(px(picker::HEADER_PADDING_START))
+        .pr(px(picker::HEADER_PADDING_END))
         // The rule under the header is its bottom edge, inside the 120 px.
         .border_b(px(1.))
         .border_color(tint(INK, 0.12))
@@ -269,8 +272,14 @@ pub fn date_picker_dialog() -> Div {
             }
         }))
     });
-    let actions =
-        div().flex_1().flex().items_center().justify_end().gap(px(SPACE_400)).pr(px(32.)).children(
+    let actions = div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(px(SPACE_400))
+        .pr(px(DIALOG_ACTIONS_END))
+        .children(
             ["Cancel", "OK"]
                 .map(|word| typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child(word)),
         );

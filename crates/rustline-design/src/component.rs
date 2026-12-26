@@ -115,4 +115,13 @@ pub mod date_picker_modal {
     pub const HORIZONTAL_PADDING: f32 = 12.;
     /// `MaxCalendarRows` in `DatePicker.kt`: a month is laid out on six weeks, whatever its length.
     pub const MAX_CALENDAR_ROWS: usize = 6;
+    /// The start of `DatePickerTitlePadding` and `DatePickerHeadlinePadding`, from
+    /// `DatePicker.kt`: from the dialog's edge to the header's text.
+    pub const HEADER_PADDING_START: f32 = 24.;
+    /// The end of the same two.
+    pub const HEADER_PADDING_END: f32 = 12.;
+    /// The top of `DatePickerTitlePadding`, from `DatePicker.kt`.
+    pub const HEADER_PADDING_TOP: f32 = 16.;
+    /// The bottom of `DatePickerHeadlinePadding`, from `DatePicker.kt`.
+    pub const HEADER_PADDING_BOTTOM: f32 = 12.;
 }

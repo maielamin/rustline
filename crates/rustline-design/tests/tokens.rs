@@ -75,3 +75,9 @@ fn the_date_grid_fills_the_dialogs_width_and_height() {
     assert_eq!(picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY - picker::DATE_CONTAINER_WIDTH, 8.);
     assert_eq!(picker::DATE_STATE_LAYER_WIDTH, picker::DATE_CONTAINER_WIDTH);
 }
+
+#[test]
+fn the_date_picker_header_paddings_match_googles_code() {
+    assert_eq!((picker::HEADER_PADDING_START, picker::HEADER_PADDING_END), (24., 12.));
+    assert_eq!((picker::HEADER_PADDING_TOP, picker::HEADER_PADDING_BOTTOM), (16., 12.));
+}
