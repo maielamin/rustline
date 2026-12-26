@@ -4,10 +4,13 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
-    Window, div, prelude::*, px, rgb, svg,
+    AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, PathBuilder, Rgba,
+    SharedString, Window, canvas, div, point, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{
+    button_filled, button_small, circular_progress_indicator as circular,
+    loading_indicator as loading,
+};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -133,16 +136,73 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The progress shown, the track's grey, and the loading indicator's container.
+pub const PROGRESS: f32 = 0.6;
+pub const TRACK: u32 = 0xc7c7cc;
+pub const LOADING_CONTAINER: u32 = 0xe5e5ea;
+
+/// A circular progress indicator of the given diameter: the active arc in ink from the top,
+/// clockwise, then a 4 px gap, the track in grey, and a 4 px gap back to the top. Both arcs
+/// are 4 px thick and run along the circle 2 px inside the edge.
+pub fn circular_indicator(diameter: f32) -> Div {
+    let radius = diameter / 2. - circular::ACTIVE_THICKNESS / 2.;
+    div().size(px(diameter)).child(
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let centre = bounds.center();
+                let on_ring = |degrees: f32| {
+                    let a = degrees.to_radians();
+                    point(centre.x + px(radius * a.cos()), centre.y + px(radius * a.sin()))
+                };
+                let gap = (circular::TRACK_ACTIVE_SPACE / radius).to_degrees();
+                let active = 360. * PROGRESS;
+                let arcs = [
+                    (-90., -90. + active, circular::ACTIVE_THICKNESS, INK),
+                    (-90. + active + gap, 270. - gap, circular::TRACK_THICKNESS, TRACK),
+                ];
+                for (from, to, thickness, colour) in arcs {
+                    let mut path = PathBuilder::stroke(px(thickness));
+                    path.move_to(on_ring(from));
+                    path.arc_to(
+                        point(px(radius), px(radius)),
+                        px(0.),
+                        to - from > 180.,
+                        true,
+                        on_ring(to),
+                    );
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, rgb(colour));
+                    }
+                }
+            },
+        )
+        .size_full(),
+    )
+}
+
+/// The loading indicator in its container: a 48 px round container with the 38 px shape
+/// inside. The shape morphs in Material; the gallery shows it round, at its size.
+pub fn loading_indicator() -> Div {
+    shaped(div(), loading::CONTAINER_SHAPE)
+        .w(px(loading::CONTAINER_WIDTH))
+        .h(px(loading::CONTAINER_HEIGHT))
+        .bg(rgb(LOADING_CONTAINER))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(div().rounded_full().size(px(loading::ACTIVE_SIZE)).bg(rgb(INK)))
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +284,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "Progress indicator")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -347,14 +407,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +434,40 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Progress indicator page: the circular indicator at 60 per cent in both sizes, and
+    /// the loading indicator in its container.
+    fn progress_indicator_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header(
+                "Progress indicator",
+                "Circular, determinate, 60 per cent, and the loading indicator",
+                cx,
+            ))
+            .child(captioned([
+                (circular_indicator(circular::SIZE), "40 px"),
+                (circular_indicator(circular::LARGE_SIZE), "Large, 48 px"),
+                (loading_indicator(), "Loading indicator"),
+            ]))
     }
 }
 
@@ -393,6 +475,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("Progress indicator") => self.progress_indicator_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

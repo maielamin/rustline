@@ -10,12 +10,17 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{
+        Assets, Gallery, HEIGHT, INK as INK_HEX, LOADING_CONTAINER, PAPER, TRACK, WIDTH,
+    };
     use gpui::{
-        AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
+        AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
+        TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{
+        button_small, circular_progress_indicator as circular, loading_indicator as loading,
+    };
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +103,128 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is a given colour, within a shade.
+        fn is_colour(&self, x: u32, y: u32, hex: u32) -> bool {
+            let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The box round a colour inside a rectangle, in logical pixels from its corner.
+        fn colour_box(&self, hex: u32, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if self.is_colour(xx, yy, hex) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
+        }
+
+        /// The box round everything that is neither paper nor nearly paper inside a rectangle,
+        /// in logical pixels from its corner.
+        fn drawn_box(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    let p = self.image.get_pixel(xx, yy).0;
+                    if p[..3].iter().any(|&c| c < 225) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
+        }
+
+        /// The runs of drawn pixels across the rows between `y0` and `y1`, as (start in device
+        /// pixels, width in logical pixels), breaks under 8 px ignored. Each item in a captioned
+        /// row is centred over its caption, so this finds where each one landed.
+        fn drawn_runs_across(&self, y0: u32, y1: u32) -> Vec<(u32, f32)> {
+            let gap = (8. * self.scale) as u32;
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in 0..self.width {
+                let drawn =
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().any(|&c| c < 225));
+                if !drawn {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= gap => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (a, self.logical(b + 1 - a))).collect()
+        }
+
+        /// How many degrees of a ring are ink, track grey, and neither, sampled every degree
+        /// on the circle at `radius` logical pixels round a centre in device pixels.
+        fn ring_degrees(&self, cx: f32, cy: f32, radius: f32) -> (u32, u32, u32) {
+            let mut counts = (0, 0, 0);
+            for degrees in 0..360 {
+                let a = (degrees as f32).to_radians();
+                let x = (cx + radius * self.scale * a.cos()).round() as u32;
+                let y = (cy + radius * self.scale * a.sin()).round() as u32;
+                let p = self.image.get_pixel(x, y).0;
+                if p[..3].iter().all(|&c| c < 80) {
+                    counts.0 += 1;
+                } else if self.is_colour(x, y, TRACK) {
+                    counts.1 += 1;
+                } else {
+                    counts.2 += 1;
+                }
+            }
+            counts
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +344,136 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    // The list is taller than the window and scrolls; Progress indicator is past its first
+    // screen, so the test rolls the list to its end before it looks for the name in ink.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "on the first screen only Button is in ink: {words:?}");
+    let scroll = |cx: &mut VisualTestAppContext, dy: f32| {
+        cx.simulate_event(
+            window,
+            ScrollEvent {
+                position: point(px(WIDTH / 2.), px(HEIGHT / 2.)),
+                delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            },
+        );
+        cx.run_until_parked();
+    };
+    scroll(&mut cx, -2000.);
+    let library = picture(&mut cx, "library-end");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "at the list's end only Progress indicator is in ink: {words:?}");
+
+    // Progress indicator: two rings, 40 and 48 px, bottoms level, each with 4 px arcs 2 px in
+    // from the edge; the ink arc takes 216 degrees from the top, the track the rest less a
+    // 4 px gap at each end. Then the loading indicator: a 48 px round container with a 38 px
+    // ink disc 5 px in.
+    cx.simulate_click(window, words[0], none);
+    let shot = picture(&mut cx, "progress-indicator");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    let runs = shot.drawn_runs_across(at(146.), at(210.));
+    assert_eq!(runs.len(), 3, "two rings and the loading indicator's disc: {runs:?}");
+    assert_eq!(runs[0].0, at(48.), "the first ring starts at the margin");
+    let mut sizes = Vec::new();
+    for (name, run, diameter) in
+        [("40 px", runs[0], circular::SIZE), ("large", runs[1], circular::LARGE_SIZE)]
+    {
+        let region = (run.0 - at(4.), at(146.), at(diameter + 8.), at(64.));
+        let ring = shot.drawn_box(region.0, region.1, region.2, region.3);
+        assert!(
+            (ring.2 - diameter).abs() <= 1. && (ring.3 - diameter).abs() <= 1.,
+            "{name}: the ring is {} by {} px, want {diameter}",
+            ring.2,
+            ring.3
+        );
+        sizes.push(ring.2);
+        let cx_dev = region.0 as f32 + (ring.0 + ring.2 / 2.) * s;
+        let cy_dev = region.1 as f32 + (ring.1 + ring.3 / 2.) * s;
+        let radius = diameter / 2. - circular::ACTIVE_THICKNESS / 2.;
+        let (ink, track, other) = shot.ring_degrees(cx_dev, cy_dev, radius);
+        let gap = (circular::TRACK_ACTIVE_SPACE / radius).to_degrees();
+        let want_ink = 216.;
+        let want_track = 144. - 2. * gap;
+        // At 1x the arcs' anti-aliased ends shift a few degrees, so 10 degrees of play.
+        assert!(
+            (ink as f32 - want_ink).abs() <= 10.,
+            "{name}: {ink} degrees of ink, want about {want_ink}"
+        );
+        assert!(
+            (track as f32 - want_track).abs() <= 10.,
+            "{name}: {track} degrees of track, want about {want_track:.0}"
+        );
+        assert!(
+            (other as f32 - 2. * gap).abs() <= 8.,
+            "{name}: {other} degrees of gap, want about {:.0}",
+            2. * gap
+        );
+        // The ring's thickness: along the centre row, the ink on the right and the track on
+        // the left are each 4 px wide, and the middle is paper.
+        let row = cy_dev.round() as u32;
+        let ring_left = region.0 + at(ring.0);
+        let track_run = (ring_left..ring_left + at(diameter))
+            .filter(|&x| shot.is_colour(x, row, TRACK))
+            .count();
+        let ink_run = (ring_left..ring_left + at(diameter))
+            .filter(|&x| shot.image.get_pixel(x, row).0[..3].iter().all(|&c| c < 80))
+            .count();
+        assert!(
+            (shot.logical(track_run as u32) - circular::TRACK_THICKNESS).abs() <= 1.,
+            "{name}: the track is {} px thick",
+            shot.logical(track_run as u32)
+        );
+        assert!(
+            (shot.logical(ink_run as u32) - circular::ACTIVE_THICKNESS).abs() <= 1.,
+            "{name}: the active arc is {} px thick",
+            shot.logical(ink_run as u32)
+        );
+        assert!(shot.is_paper(cx_dev.round() as u32, row), "{name}: the ring is clear inside");
     }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let loading_left = runs[2].0 - at(10.);
+    let container = shot.colour_box(LOADING_CONTAINER, loading_left, at(146.), at(56.), at(64.));
+    assert!(
+        (container.2 - loading::CONTAINER_WIDTH).abs() <= 1.
+            && (container.3 - loading::CONTAINER_HEIGHT).abs() <= 1.,
+        "the loading indicator's container is 48 px: {container:?}"
+    );
+    let disc = shot.colour_box(INK_HEX, loading_left, at(146.), at(56.), at(64.));
+    assert!(
+        (disc.2 - loading::ACTIVE_SIZE).abs() <= 1. && (disc.3 - loading::ACTIVE_SIZE).abs() <= 1.,
+        "the shape inside is 38 px: {disc:?}"
+    );
+    assert!(
+        (disc.0 - container.0 - 5.).abs() <= 1. && (disc.1 - container.1 - 5.).abs() <= 1.,
+        "the shape sits 5 px in: {disc:?} in {container:?}"
+    );
+    assert!(
+        !shot.is_colour(
+            loading_left + at(container.0 + 1.),
+            at(146.) + at(container.1 + 1.),
+            LOADING_CONTAINER
+        ),
+        "the container is round"
+    );
+
+    // Back to the library, rolled to its top, then Button.
+    cx.simulate_click(window, library_icon, none);
+    scroll(&mut cx, 2000.);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "Button again: {words:?}");
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; rings {sizes:?} px"
     );
 }
