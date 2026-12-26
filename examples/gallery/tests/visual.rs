@@ -10,12 +10,13 @@ fn main() {
 fn main() {
     use std::path::PathBuf;
 
-    use gallery::{Assets, Gallery, HEIGHT, INK, PAPER, WIDTH};
+    use gallery::{Assets, Gallery, HEIGHT, PAPER, SNACKBAR_WIDTH, WIDTH};
     use gpui::{
-        AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
+        AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
+        TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::button_small;
+    use rustline_design::component::{button_small, button_text, snackbar};
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -98,6 +99,80 @@ fn main() {
         fn square_corner(&self, b: Box) -> bool {
             let inset = (3. * self.scale) as u32;
             !self.is_paper(b.left + inset, b.top + inset)
+        }
+
+        /// The centre of every word in ink below the heading, in reading order. On the library
+        /// page those are the names with a page. Ink is anything darker than 80: the grey names
+        /// and captions are lighter, and GitHub's 1x Mac leaves rows of a word with no pixel of
+        /// the exact ink colour, which once split one word in two.
+        fn ink_words(&self) -> Vec<gpui::Point<gpui::Pixels>> {
+            let is_ink =
+                |x: u32, y: u32| self.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let gap = (8. * self.scale) as u32;
+            let mut lines: Vec<(u32, u32)> = Vec::new();
+            for y in (120. * self.scale) as u32..self.image.height() {
+                let filled = (0..self.width).any(|x| is_ink(x, y));
+                match lines.last_mut() {
+                    Some(line) if filled && y - line.1 <= 2 => line.1 = y + 1,
+                    _ if filled => lines.push((y, y + 1)),
+                    _ => {}
+                }
+            }
+            let mut words = Vec::new();
+            for (top, bottom) in lines {
+                let mut boxes: Vec<Box> = Vec::new();
+                for x in 0..self.width {
+                    let filled = (top..bottom).any(|y| is_ink(x, y));
+                    match boxes.last_mut() {
+                        Some(b) if filled && x - b.right <= gap => b.right = x + 1,
+                        _ if filled => boxes.push(Box { left: x, right: x + 1, top, bottom }),
+                        _ => {}
+                    }
+                }
+                words.extend(boxes.into_iter().map(|b| self.centre(b)));
+            }
+            words
+        }
+
+        /// Whether a pixel is ink: darker than 80 in every channel.
+        fn is_ink(&self, x: u32, y: u32) -> bool {
+            self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80)
+        }
+
+        /// Whether a pixel is light: above 160 in every channel.
+        fn is_light(&self, x: u32, y: u32) -> bool {
+            self.image.get_pixel(x, y).0[..3].iter().all(|&c| c > 160)
+        }
+
+        /// The box round the pixels where a test holds inside a rectangle, in logical pixels
+        /// from its corner, or all zeros when there are none.
+        fn box_where(
+            &self,
+            x: u32,
+            y: u32,
+            w: u32,
+            h: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if holds(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            if xs.0 == u32::MAX {
+                return (0., 0., 0., 0.);
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The fill colour, sampled inside the left padding.
@@ -217,34 +292,97 @@ fn main() {
     let back = shot.boxes(shot.bands(want)[1])[0];
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
-    // The library: the icon top right lists every component; Button, in ink, opens its page.
-    cx.simulate_click(window, point(px(WIDTH - 48. - 24.), px(48. + 24.)), none);
+    // The library: the icon top right lists every component; names in ink open their pages.
+    // The list is taller than the window and scrolls; Toast is past its first screen, so the
+    // test rolls the list to its end before it looks for the name in ink.
+    let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
+    cx.simulate_click(window, library_icon, none);
     let library = picture(&mut cx, "library");
     assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    // The one name in ink below the heading is Button.
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in (120. * library.scale) as u32..library.image.height() {
-        for x in 0..library.width {
-            let p = library.image.get_pixel(x, y).0;
-            if (p[0], p[1], p[2])
-                == ((INK >> 16) as u8, (INK >> 8 & 0xff) as u8, (INK & 0xff) as u8)
-            {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    assert!(x1 > x0 && y1 > y0, "a name in ink on the library page");
-    assert!(y1 - y0 < (24. * library.scale) as u32, "one line of ink, not several: {y0}..{y1}");
-    let centre =
-        point(px((x0 + x1) as f32 / 2. / library.scale), px((y0 + y1) as f32 / 2. / library.scale));
-    cx.simulate_click(window, centre, none);
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "on the first screen only Button is in ink: {words:?}");
+    let scroll = |cx: &mut VisualTestAppContext, dy: f32| {
+        cx.simulate_event(
+            window,
+            ScrollEvent {
+                position: point(px(WIDTH / 2.), px(HEIGHT / 2.)),
+                delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            },
+        );
+        cx.run_until_parked();
+    };
+    scroll(&mut cx, -2000.);
+    let library = picture(&mut cx, "library-end");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "at the list's end only Toast is in ink: {words:?}");
+
+    // Toast: one ink bar 360 by 48 px at the margin with 4 px corners and a shadow under it.
+    // The message's light text begins 16 px in and sits on the centre line; the action's
+    // light text ends 20 px before the end, the button's 12 px and the bar's 8.
+    cx.simulate_click(window, words[0], none);
+    let shot = picture(&mut cx, "toast");
+    let s = shot.scale;
+    let at = |v: f32| (v * s) as u32;
+    let ink = |x, y| shot.is_ink(x, y);
+    let light = |x, y| shot.is_light(x, y);
+    let bar = shot.box_where(at(40.), at(140.), at(380.), at(72.), ink);
+    assert!(
+        (bar.2 - SNACKBAR_WIDTH).abs() <= 1. && (bar.3 - snackbar::CONTAINER_HEIGHT).abs() <= 1.,
+        "the bar is 360 by 48 px: {bar:?}"
+    );
+    assert_eq!(at(40.) + at(bar.0), at(48.), "the bar starts at the margin");
+    let bx = at(40.) + at(bar.0);
+    let by = at(140.) + at(bar.1);
+    assert!(!ink(bx, by) && ink(bx + at(4.), by), "the corners are round");
+    let message = shot.box_where(
+        bx + at(2.),
+        by + at(2.),
+        at(160.),
+        at(snackbar::CONTAINER_HEIGHT - 4.),
+        light,
+    );
+    assert!(
+        (message.0 + 2. - snackbar::HORIZONTAL_SPACING).abs() <= 3.,
+        "the message begins about 16 px in: {message:?}"
+    );
+    assert!(
+        (message.1 + 2. + message.3 / 2. - snackbar::CONTAINER_HEIGHT / 2.).abs() <= 3.,
+        "the message sits on the centre line: {message:?}"
+    );
+    let action = shot.box_where(
+        bx + at(260.),
+        by + at(2.),
+        at(SNACKBAR_WIDTH - 262.),
+        at(snackbar::CONTAINER_HEIGHT - 4.),
+        light,
+    );
+    let action_end = 260. + action.0 + action.2;
+    let want_end =
+        SNACKBAR_WIDTH - snackbar::HORIZONTAL_SPACING_BUTTON_SIDE - button_text::HORIZONTAL_PADDING;
+    assert!(
+        (action_end - want_end).abs() <= 3.,
+        "the action's text ends about 20 px before the end: {action_end}"
+    );
+    let below = by + at(snackbar::CONTAINER_HEIGHT + 3.);
+    assert!(
+        !shot.is_paper(bx + at(180.), below) && !ink(bx + at(180.), below),
+        "a shadow falls under the bar"
+    );
+
+    // Back to the library, rolled to its top, then Button.
+    cx.simulate_click(window, library_icon, none);
+    scroll(&mut cx, 2000.);
+    let library = picture(&mut cx, "library-again");
+    let words = library.ink_words();
+    assert_eq!(words.len(), 1, "Button again: {words:?}");
+    cx.simulate_click(window, words[0], none);
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; snackbar {bar:?}"
     );
 }

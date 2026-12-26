@@ -48,6 +48,59 @@ pub mod shape {
     pub const CORNER_FULL: Corner = Corner::Full;
 }
 
+/// Elevation: how far a surface stands above the one beneath, in pixels. Source: the
+/// `ElevationTokens` file in Google's Jetpack Compose code.
+pub mod elevation {
+    /// `Level0`
+    pub const LEVEL_0: f32 = 0.;
+    /// `Level1`
+    pub const LEVEL_1: f32 = 1.;
+    /// `Level2`
+    pub const LEVEL_2: f32 = 3.;
+    /// `Level3`
+    pub const LEVEL_3: f32 = 6.;
+    /// `Level4`
+    pub const LEVEL_4: f32 = 8.;
+    /// `Level5`
+    pub const LEVEL_5: f32 = 12.;
+
+    /// One of the two shadows that draw an elevation: cast straight down, black at `opacity`.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Shadow {
+        pub y: f32,
+        pub blur: f32,
+        pub spread: f32,
+        pub opacity: f32,
+    }
+
+    /// The level, 0 to 5, that an elevation height stands for. Heights between levels round down.
+    pub fn level(height: f32) -> f32 {
+        [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5].iter().filter(|&&h| height >= h).count()
+            as f32
+    }
+
+    /// The key shadow at 30% and the ambient shadow at 15% for an elevation height. Source: the
+    /// `_elevation.scss` file in Google's Material Web code, which builds each value from clamped
+    /// steps between levels; the sums are copied here as they are written there.
+    pub fn shadows(height: f32) -> [Shadow; 2] {
+        let l = level(height);
+        let step = |from: f32, up_to: f32| (l - from).clamp(0., up_to);
+        let key = Shadow {
+            y: step(0., 1.) + step(3., 1.) + 2. * step(4., 1.),
+            blur: 2. * step(0., 1.) + step(2., 1.) + step(4., 1.),
+            spread: 0.,
+            opacity: 0.3,
+        };
+        let ambient = Shadow {
+            y: step(0., 1.) + step(1., 1.) + 2. * step(2., 3.),
+            blur: 3. * step(0., 2.) + 2. * step(2., 3.),
+            spread: step(0., 4.) + 2. * step(4., 1.),
+            opacity: 0.15,
+        };
+        [key, ambient]
+    }
+}
+
 /// The type scale. Source: the `TypeScaleTokens` file in Google's Jetpack Compose code.
 pub mod typescale {
     use super::TypeStyle;
