@@ -123,6 +123,13 @@ Badge is the first component after Button with a Google token file. `BadgeTokens
 - **Left as it is:** the large badge takes any label. Material's guidance caps it at four characters, such as 999+, and that is a writing rule, not a token.
 - **Left as it is:** a 16 px pill's round ends are checked 1 px in from the corner, where a 40 px button's are checked 3 px in. At 16 px the 3 px point is inside the curve.
 
+### Breadcrumbs: Material has no tokens, so there is no row
+
+The Component Gallery's Breadcrumbs is the trail of links that shows where a page sits, each level a step back. Material has never had one, in version 2 or 3. Google's Jetpack Compose token set at version 41.1.19 has no file for it; Material Web's token set has none; and the Material 3 site has no page for it, only the navigation bar, rail and drawer, and the top app bar's back arrow. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose and Material Web `tokens` directories listed on 2026-12-25; a search of m3.material.io for breadcrumbs, which found only the navigation components.
+- **Left as it is:** an app that wants a trail can set it in text with Material's type scale and the Link row, when that row exists. Hypothesis: that is how Material apps on the web do it today.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
