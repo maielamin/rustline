@@ -152,6 +152,14 @@ Google gives cards three token files, `ElevatedCardTokens`, `FilledCardTokens` a
 - **Left as it is:** the shadows are Material Web's shapes drawn by GPUI's blur, which may not match a browser's pixel for pixel. Hypothesis: close enough for a designer to judge the levels against each other; the test checks the order, not the pixels.
 - **Left as it is:** the focused state shows no focus ring, as on the Button page.
 
+### Carousel: a Material component with no token file
+
+Material 3 has a carousel: items that scroll on and off the screen in large, medium and small sizes. Google's Jetpack Compose token set at version 41.1.19 has no file for it, though Compose ships the component in its `carousel` folder, and Material Web has no carousel at all. Its sizes live on the Material 3 site and in Compose's code: 8 px between items, 16 px at the edges, a 28 px corner, and small items from 40 to 56 px wide. The rule for a row is that Google's token file has been read, and there is none, so Carousel goes to the checked list for now rather than getting a row built from code and a web page.
+
+- **Verified:** the Compose `tokens` directory listed on 2026-12-25 through GitHub's API has no carousel file; the Compose `carousel` folder holds `Carousel.kt`, `Keylines.kt` and `Strategy.kt`; the Material 3 site has a carousel specs page with the values above.
+- **Open:** Badge took its padding and offsets from `Badge.kt` beside its token file. Carousel would take everything from code. Whether that counts as a source is a call for the designer; if yes, this entry becomes a row.
+- **Left as it is:** nothing of the carousel is in the crate.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
