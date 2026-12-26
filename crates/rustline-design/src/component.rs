@@ -61,4 +61,13 @@ pub mod date_input_modal {
     pub const HEADER_HEADLINE_FONT: TypeStyle = typescale::HEADLINE_LARGE;
     /// `HeaderSupportingTextFont`
     pub const HEADER_SUPPORTING_TEXT_FONT: TypeStyle = typescale::LABEL_LARGE;
+    /// The start of `DatePickerTitlePadding` and `DatePickerHeadlinePadding`, from
+    /// `DatePicker.kt`: from the dialog's edge to the header's text.
+    pub const HEADER_PADDING_START: f32 = 24.;
+    /// The end of the same two.
+    pub const HEADER_PADDING_END: f32 = 12.;
+    /// The top of `DatePickerTitlePadding`, from `DatePicker.kt`.
+    pub const HEADER_PADDING_TOP: f32 = 16.;
+    /// The bottom of `DatePickerHeadlinePadding`, from `DatePicker.kt`.
+    pub const HEADER_PADDING_BOTTOM: f32 = 12.;
 }

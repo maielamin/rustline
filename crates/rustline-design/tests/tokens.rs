@@ -53,3 +53,15 @@ fn the_date_input_dialog_matches_googles_file() {
     assert_eq!(date_input_modal::HEADER_HEADLINE_FONT, typescale::HEADLINE_LARGE);
     assert_eq!(date_input_modal::HEADER_SUPPORTING_TEXT_FONT, typescale::LABEL_LARGE);
 }
+
+#[test]
+fn the_date_input_header_paddings_match_googles_code() {
+    assert_eq!(
+        (date_input_modal::HEADER_PADDING_START, date_input_modal::HEADER_PADDING_END),
+        (24., 12.)
+    );
+    assert_eq!(
+        (date_input_modal::HEADER_PADDING_TOP, date_input_modal::HEADER_PADDING_BOTTOM),
+        (16., 12.)
+    );
+}

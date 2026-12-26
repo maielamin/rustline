@@ -163,6 +163,14 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
 
 /// A dialog's surface and the words in this one.
 pub const DIALOG_SURFACE: u32 = 0xffffff;
+/// The stand-in field's sizes, the Combobox row's values until Text input's file is read.
+const DATE_FIELD_HEIGHT: f32 = 56.;
+const DATE_FIELD_CORNER: f32 = 4.;
+const DATE_FIELD_PADDING: f32 = 16.;
+const DATE_FIELD_LABEL_CUT: f32 = 4.;
+/// The gallery's own spaces round the field and after the actions, not Material's.
+const DIALOG_PADDING: f32 = 24.;
+const DIALOG_ACTIONS_END: f32 = 32.;
 pub const DATE_INPUT_SUPPORTING: &str = "Select date";
 pub const DATE_INPUT_HEADLINE: &str = "Enter date";
 pub const DATE_INPUT_VALUE: &str = "17/08/2026";
@@ -178,9 +186,10 @@ pub fn date_input_dialog() -> Div {
         .flex()
         .flex_col()
         .justify_between()
-        .pt(px(16.))
-        .pb(px(12.))
-        .px(px(24.))
+        .pt(px(date_input::HEADER_PADDING_TOP))
+        .pb(px(date_input::HEADER_PADDING_BOTTOM))
+        .pl(px(date_input::HEADER_PADDING_START))
+        .pr(px(date_input::HEADER_PADDING_END))
         // The rule under the header is its bottom edge, inside the 120 px.
         .border_b(px(1.))
         .border_color(tint(INK, 0.12))
@@ -196,9 +205,9 @@ pub fn date_input_dialog() -> Div {
         );
     let label = typed(div(), typescale::BODY_SMALL)
         .absolute()
-        .top(px(-8.))
-        .left(px(12.))
-        .px(px(4.))
+        .top(px(-typescale::BODY_SMALL.line_height / 2.))
+        .left(px(DATE_FIELD_PADDING - DATE_FIELD_LABEL_CUT))
+        .px(px(DATE_FIELD_LABEL_CUT))
         .bg(rgb(DIALOG_SURFACE))
         .text_color(tint(INK, 0.6))
         .child("Date");
@@ -206,14 +215,14 @@ pub fn date_input_dialog() -> Div {
         .relative()
         .child(
             div()
-                .h(px(56.))
+                .h(px(DATE_FIELD_HEIGHT))
                 .w_full()
-                .rounded(px(4.))
+                .rounded(px(DATE_FIELD_CORNER))
                 .border(px(1.))
                 .border_color(tint(INK, 0.6))
                 .flex()
                 .items_center()
-                .pl(px(16.))
+                .pl(px(DATE_FIELD_PADDING))
                 .child(
                     typed(div(), typescale::BODY_LARGE)
                         .text_color(rgb(INK))
@@ -221,10 +230,16 @@ pub fn date_input_dialog() -> Div {
                 ),
         )
         .child(label);
-    let actions = div().flex().justify_end().gap(px(SPACE_400)).pr(px(32.)).pb(px(24.)).children(
-        ["Cancel", "OK"]
-            .map(|word| typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child(word)),
-    );
+    let actions = div()
+        .flex()
+        .justify_end()
+        .gap(px(SPACE_400))
+        .pr(px(DIALOG_ACTIONS_END))
+        .pb(px(DIALOG_PADDING))
+        .children(
+            ["Cancel", "OK"]
+                .map(|word| typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child(word)),
+        );
     shaped(div(), date_input::CONTAINER_SHAPE)
         .w(px(date_input::CONTAINER_WIDTH))
         .h(px(date_input::CONTAINER_HEIGHT))
@@ -233,7 +248,7 @@ pub fn date_input_dialog() -> Div {
         .flex()
         .flex_col()
         .child(header)
-        .child(div().flex_1().px(px(24.)).pt(px(24.)).child(field))
+        .child(div().flex_1().px(px(DIALOG_PADDING)).pt(px(DIALOG_PADDING)).child(field))
         .child(actions)
 }
 
