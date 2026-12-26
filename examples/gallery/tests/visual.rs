@@ -8,14 +8,16 @@ fn main() {
 
 #[cfg(all(target_os = "macos", debug_assertions))]
 fn main() {
-    use std::path::PathBuf;
-
-    use gallery::{Assets, Gallery, HEIGHT, ICON, PAPER, WIDTH};
+    use gallery::{
+        Assets, COMPONENTS, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER, WIDTH, has_page,
+    };
     use gpui::{
-        AnyWindowHandle, Modifiers, MouseButton, VisualTestAppContext, point, prelude::*, px, size,
+        AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
+        TouchPhase, VisualTestAppContext, point, prelude::*, px, size,
     };
     use image::RgbaImage;
-    use rustline_design::component::{badge, button_small};
+    use rustline_design::component::{badge, button_group_connected as connected, button_small};
+    use std::path::PathBuf;
 
     /// A box in the picture, in picture pixels.
     #[derive(Clone, Copy, Debug)]
@@ -147,6 +149,24 @@ fn main() {
             words
         }
 
+        /// The paper between the first two buttons of a connected group, 1 px below the top:
+        /// wider as the corners that meet there are rounder.
+        fn top_gap(&self, b: Box) -> f32 {
+            let y = b.top + self.scale as u32;
+            let mut x = b.left;
+            while x < b.right && self.is_paper(x, y) {
+                x += 1;
+            }
+            while x < b.right && !self.is_paper(x, y) {
+                x += 1;
+            }
+            let start = x;
+            while x < b.right && self.is_paper(x, y) {
+                x += 1;
+            }
+            self.logical(x - start)
+        }
+
         /// The fill colour, sampled inside the left padding.
         fn fill(&self, b: Box) -> [u8; 4] {
             self.image.get_pixel(b.left + (6. * self.scale) as u32, (b.top + b.bottom) / 2).0
@@ -265,62 +285,141 @@ fn main() {
     assert_eq!(back.right - back.left, live.right - live.left, "backspace brings the width back");
 
     // The library: the icon top right lists every component; names in ink open their pages.
+    // The list is taller than the window, so a name is looked for on the first screen and then
+    // at the list's end. Names are in ink in the list's order, which says which word is whose.
     let library_icon = point(px(WIDTH - 48. - 24.), px(48. + 24.));
-    cx.simulate_click(window, library_icon, none);
-    let library = picture(&mut cx, "library");
-    assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
-    let words = library.ink_words();
-    assert_eq!(words.len(), 2, "two names in ink, Badge then Button: {words:?}");
+    let scroll = |cx: &mut VisualTestAppContext, dy: f32| {
+        cx.simulate_event(
+            window,
+            ScrollEvent {
+                position: point(px(WIDTH / 2.), px(HEIGHT / 2.)),
+                delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            },
+        );
+        cx.run_until_parked();
+    };
+    let paged: Vec<&str> = COMPONENTS.iter().copied().filter(|name| has_page(name)).collect();
+    let open = |cx: &mut VisualTestAppContext, name: &str| {
+        let index = paged.iter().position(|n| *n == name).expect("the component has a page");
+        cx.simulate_click(window, library_icon, none);
+        scroll(cx, 4000.);
+        let library = picture(cx, "library");
+        assert!(library.bands(want).is_empty(), "the states row is gone on the library page");
+        let first = library.ink_words();
+        // The last word on the first screen may be cut by the window's edge.
+        if index + 1 < first.len() || first.len() == paged.len() {
+            cx.simulate_click(window, first[index], none);
+            return;
+        }
+        scroll(cx, -4000.);
+        let last = picture(cx, "library-end").ink_words();
+        let from_end = paged.len() - index;
+        assert!(last.len() >= from_end, "{name} is on neither screen: {first:?} {last:?}");
+        cx.simulate_click(window, last[last.len() - from_end], none);
+    };
 
     // Badge: a 6 px dot and a 16 px pill that grows with its digits, then each on an icon.
-    cx.simulate_click(window, words[0], none);
-    let shot = picture(&mut cx, "badge");
-    let big = badge::LARGE_SIZE;
-    let rows: Vec<(u32, u32)> =
-        shot.bands(big).into_iter().filter(|&b| shot.boxes(b).len() == 4).collect();
-    assert_eq!(rows.len(), 1, "one row of four badges about {big} px tall: {rows:?}");
-    let badges = shot.boxes(rows[0]);
-    let badge_height = shot.logical(rows[0].1 - rows[0].0);
-    assert!((badge_height - big).abs() <= 0.5, "large badge {badge_height} px tall, want {big}");
-    let widths: Vec<f32> = badges.iter().map(|b| shot.logical(b.right - b.left)).collect();
-    assert!((widths[0] - badge::SIZE).abs() <= 1., "the dot is {} px wide, want 6", widths[0]);
-    let dot_height = shot.own_height(badges[0]);
-    assert!((dot_height - badge::SIZE).abs() <= 1., "the dot is {dot_height} px tall, want 6");
-    assert!((widths[1] - big).abs() <= 1., "one digit: as wide as tall, got {} px", widths[1]);
-    assert!(
-        widths[2] > widths[1] + 4. && widths[3] > widths[2] + 4.,
-        "more digits, wider: {widths:?}"
-    );
-    assert!(shot.round_corner(badges[3]), "the large badge has fully round ends");
-    assert!(shot.round_corner(badges[0]), "and the dot is round");
-    let proud = ICON + big - badge::WITH_CONTENT_VERTICAL_OFFSET;
-    let icons: Vec<(u32, u32)> =
-        shot.bands(proud).into_iter().filter(|&b| shot.boxes(b).len() == 2).collect();
-    assert_eq!(
-        icons.len(),
-        1,
-        "one row of two icons, {proud} px tall as the large badge stands proud"
-    );
-    let on = shot.boxes(icons[0]);
-    let inside = shot.logical(on[0].right - on[0].left);
-    assert!((inside - ICON).abs() <= 1., "the dot stays inside its icon: {inside} px wide");
-    let out = shot.logical(on[1].right - on[1].left);
-    let want_out = ICON - badge::WITH_CONTENT_HORIZONTAL_OFFSET + widths[1];
-    assert!(
-        (out - want_out).abs() <= 1.,
-        "the large badge stands out to the right: {out} px, want {want_out}"
-    );
+    open(&mut cx, "Badge");
+    {
+        let shot = picture(&mut cx, "badge");
+        let big = badge::LARGE_SIZE;
+        let rows: Vec<(u32, u32)> =
+            shot.bands(big).into_iter().filter(|&b| shot.boxes(b).len() == 4).collect();
+        assert_eq!(rows.len(), 1, "one row of four badges about {big} px tall: {rows:?}");
+        let badges = shot.boxes(rows[0]);
+        let badge_height = shot.logical(rows[0].1 - rows[0].0);
+        assert!(
+            (badge_height - big).abs() <= 0.5,
+            "large badge {badge_height} px tall, want {big}"
+        );
+        let widths: Vec<f32> = badges.iter().map(|b| shot.logical(b.right - b.left)).collect();
+        assert!((widths[0] - badge::SIZE).abs() <= 1., "the dot is {} px wide, want 6", widths[0]);
+        let dot_height = shot.own_height(badges[0]);
+        assert!((dot_height - badge::SIZE).abs() <= 1., "the dot is {dot_height} px tall, want 6");
+        assert!((widths[1] - big).abs() <= 1., "one digit: as wide as tall, got {} px", widths[1]);
+        assert!(
+            widths[2] > widths[1] + 4. && widths[3] > widths[2] + 4.,
+            "more digits, wider: {widths:?}"
+        );
+        assert!(shot.round_corner(badges[3]), "the large badge has fully round ends");
+        assert!(shot.round_corner(badges[0]), "and the dot is round");
+        let proud = ICON + big - badge::WITH_CONTENT_VERTICAL_OFFSET;
+        let icons: Vec<(u32, u32)> =
+            shot.bands(proud).into_iter().filter(|&b| shot.boxes(b).len() == 2).collect();
+        assert_eq!(
+            icons.len(),
+            1,
+            "one row of two icons, {proud} px tall as the large badge stands proud"
+        );
+        let on = shot.boxes(icons[0]);
+        let inside = shot.logical(on[0].right - on[0].left);
+        assert!((inside - ICON).abs() <= 1., "the dot stays inside its icon: {inside} px wide");
+        let out = shot.logical(on[1].right - on[1].left);
+        let want_out = ICON - badge::WITH_CONTENT_HORIZONTAL_OFFSET + widths[1];
+        assert!(
+            (out - want_out).abs() <= 1.,
+            "the large badge stands out to the right: {out} px, want {want_out}"
+        );
+    }
 
-    // Back to the library, then Button.
-    cx.simulate_click(window, library_icon, none);
-    let library = picture(&mut cx, "library-again");
-    let words = library.ink_words();
-    assert_eq!(words.len(), 2);
-    cx.simulate_click(window, words[1], none);
+    // Button group: two rows of 40 px groups, standard then connected.
+    open(&mut cx, "Button group");
+    {
+        let shot = picture(&mut cx, "button-group");
+        let rows = shot.bands(want);
+        assert_eq!(rows.len(), 2, "a standard row and a connected row: {rows:?}");
+        let standard = shot.boxes(rows[0]);
+        assert_eq!(standard.len(), 6, "two standard groups of three buttons: {standard:?}");
+        let w: Vec<f32> = standard.iter().map(|b| shot.logical(b.right - b.left)).collect();
+        let base = GROUP_BUTTON_WIDTH;
+        for i in 0..3 {
+            assert!((w[i] - base).abs() <= 1., "at rest each button is {base} px wide: {w:?}");
+        }
+        let growth = base * 0.15;
+        assert!((w[4] - (base + growth)).abs() <= 1., "the pressed middle grows 15%: {w:?}");
+        assert!(
+            (w[3] - (base - growth / 2.)).abs() <= 1.,
+            "its left neighbour gives up half: {w:?}"
+        );
+        assert!(
+            (w[5] - (base - growth / 2.)).abs() <= 1.,
+            "and so does its right neighbour: {w:?}"
+        );
+        let rest: f32 = w[0..3].iter().sum();
+        let pressed: f32 = w[3..6].iter().sum();
+        assert!((rest - pressed).abs() <= 1.5, "the group keeps its width: {rest} and {pressed}");
+        let gap = shot.logical(standard[1].left - standard[0].right);
+        assert!((gap - 12.).abs() <= 1., "12 px between standard buttons: {gap}");
+        let connected_row = shot.boxes(rows[1]);
+        assert_eq!(
+            connected_row.len(),
+            3,
+            "three connected groups, each one box: {connected_row:?}"
+        );
+        let total = 3. * base + 2. * connected::BETWEEN_SPACE;
+        for b in &connected_row {
+            let got = shot.logical(b.right - b.left);
+            assert!((got - total).abs() <= 1., "a connected group is {total} px wide: {got}");
+            assert!(!shot.square_corner(*b), "and fully round at its outer ends");
+        }
+        let [at_rest, selected, pressed] = [0, 1, 2].map(|i| shot.top_gap(connected_row[i]));
+        assert!(at_rest > 2. + 4., "small inner corners open the top of the 2 px gap: {at_rest}");
+        assert!(
+            selected > at_rest + 6.,
+            "a selected button's inner corners are fully round: {selected}"
+        );
+        assert!(pressed < at_rest - 1., "a pressed button's inner corners are tighter: {pressed}");
+    }
+
+    // Button again, last, through the library.
+    open(&mut cx, "Button");
     let back = picture(&mut cx, "library-back");
     assert_eq!(back.bands(want).len(), 2, "Button's page is back");
 
     println!(
-        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing; badge dot {dot_height} px, large {badge_height} px tall and {widths:?} px wide, on an icon {inside} and {out} px"
+        "PASS: 5 states, {height} px tall, {left} px left and {right} px right padding, round and pressed corners, 4 state colours; live button hovers, presses square, focuses, grows {grown:.0} px with typing"
     );
 }

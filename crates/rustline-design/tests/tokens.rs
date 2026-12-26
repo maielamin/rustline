@@ -1,4 +1,6 @@
-use rustline_design::component::{badge, button_small};
+use rustline_design::component::{
+    badge, button_group_connected, button_group_standard, button_small,
+};
 use rustline_design::reference::*;
 use rustline_design::system::{Corner, target, typescale};
 
@@ -40,6 +42,30 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_button_groups_match_googles_files() {
+    assert_eq!(button_group_standard::CONTAINER_HEIGHT, button_small::CONTAINER_HEIGHT);
+    assert_eq!(button_group_standard::BETWEEN_SPACE, 12.);
+    assert_eq!(button_group_standard::PRESSED_ITEM_WIDTH_MULTIPLIER_PERCENT, 15.);
+    assert_eq!(button_group_connected::CONTAINER_HEIGHT, button_small::CONTAINER_HEIGHT);
+    assert_eq!(button_group_connected::CONTAINER_SHAPE, Corner::Full);
+    assert_eq!(button_group_connected::BETWEEN_SPACE, 2.);
+    assert_eq!(button_group_connected::INNER_CORNER_CORNER_SIZE, 8.);
+    assert_eq!(button_group_connected::PRESSED_INNER_CORNER_CORNER_SIZE, 4.);
+    assert_eq!(button_group_connected::SELECTED_INNER_CORNER_CORNER_SIZE_PERCENT, 50.);
+}
+
+/// Google's `ButtonGroup.kt` splits a middle button's growth between its two neighbours, so a
+/// 96 px button pressed grows 14.4 px and each neighbour gives up 7.2 px.
+#[test]
+fn a_pressed_middle_button_takes_its_width_from_both_sides() {
+    let width = 96.;
+    let growth = width * button_group_standard::PRESSED_ITEM_WIDTH_MULTIPLIER_PERCENT / 100.;
+    assert_eq!(growth, 14.4);
+    assert_eq!(growth / 2., 7.2);
+    assert!(growth / 2. < button_small::LEADING_SPACE, "within a neighbour's padding, the cap");
 }
 
 #[test]

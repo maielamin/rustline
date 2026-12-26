@@ -7,7 +7,10 @@ use gpui::{
     AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
     Window, div, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{badge, button_filled, button_small};
+use rustline_design::component::{
+    badge, button_filled, button_group_connected as connected, button_group_standard as standard,
+    button_small,
+};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -114,8 +117,8 @@ fn target(container: impl IntoElement) -> Div {
     div().h(px(target::MINIMUM)).flex().items_center().child(container)
 }
 
-/// A small filled button fixed in one state, built only from its tokens.
-pub fn small_button(label: &'static str, state: State) -> Div {
+/// A small filled button's container in one state, built only from its tokens.
+fn small_in_state(label: &'static str, state: State) -> Div {
     let mut container = small_container(div()).relative().child(label);
     if state == State::Pressed {
         container = shaped(container, button_small::PRESSED_CONTAINER_SHAPE);
@@ -128,7 +131,77 @@ pub fn small_button(label: &'static str, state: State) -> Div {
     if let Some(opacity) = state.layer_opacity() {
         container = container.bg(layered(INK, ON_INK, opacity));
     }
-    target(container)
+    container
+}
+
+/// A small filled button fixed in one state, in the area you can press.
+pub fn small_button(label: &'static str, state: State) -> Div {
+    target(small_in_state(label, state))
+}
+
+/// The buttons in a group, and the width each gets so the group fits the page.
+pub const GROUP_LABELS: [&str; 3] = ["Day", "Week", "Month"];
+
+pub const GROUP_BUTTON_WIDTH: f32 = 80.;
+
+/// A standard button group: three small buttons with Material's space between. When one is
+/// pressed it grows by the token's share of its width, and its neighbours give that up between
+/// them, as Google's `ButtonGroup.kt` does for a middle button.
+pub fn standard_group(pressed: Option<usize>) -> Div {
+    let width = GROUP_BUTTON_WIDTH;
+    let growth = width * standard::PRESSED_ITEM_WIDTH_MULTIPLIER_PERCENT / 100.;
+    let buttons = GROUP_LABELS.iter().enumerate().map(|(i, label)| {
+        let (state, w) = match pressed {
+            Some(p) if p == i => (State::Pressed, width + growth),
+            Some(p) if p.abs_diff(i) == 1 => (State::Enabled, width - growth / 2.),
+            _ => (State::Enabled, width),
+        };
+        small_in_state(label, state).w(px(w)).h(px(standard::CONTAINER_HEIGHT))
+    });
+    target(div().flex().gap(px(standard::BETWEEN_SPACE)).children(buttons))
+}
+
+/// What a button in a connected group is doing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Connected {
+    Unselected,
+    Selected,
+    Pressed,
+}
+
+/// A connected button group: three buttons almost touching. The outer ends are fully round and
+/// the corners between buttons are small, unless a button is selected, which rounds its inner
+/// corners fully, or pressed, which rounds them less. Unselected buttons are tonal, our ink at
+/// 12%, so the selected one reads as filled.
+pub fn connected_group(doing: [Connected; 3]) -> Div {
+    let height = connected::CONTAINER_HEIGHT;
+    let outer = match connected::CONTAINER_SHAPE {
+        Corner::Full => height / 2.,
+        Corner::Radius(r) => r,
+    };
+    let buttons = GROUP_LABELS.iter().enumerate().map(|(i, label)| {
+        let inner = match doing[i] {
+            Connected::Unselected => connected::INNER_CORNER_CORNER_SIZE,
+            Connected::Selected => {
+                height * connected::SELECTED_INNER_CORNER_CORNER_SIZE_PERCENT / 100.
+            }
+            Connected::Pressed => connected::PRESSED_INNER_CORNER_CORNER_SIZE,
+        };
+        let (left, right) =
+            (if i == 0 { outer } else { inner }, if i == 2 { outer } else { inner });
+        let mut button = small_in_state(label, State::Enabled)
+            .w(px(GROUP_BUTTON_WIDTH))
+            .h(px(height))
+            .rounded_l(px(left))
+            .rounded_r(px(right));
+        button = match doing[i] {
+            Connected::Selected => button,
+            Connected::Pressed => button.bg(layered(INK, ON_INK, state::PRESSED_OPACITY)),
+            Connected::Unselected => button.bg(tint(INK, 0.12)).text_color(rgb(INK)),
+        };
+        button
+    });
+    target(div().flex().gap(px(connected::BETWEEN_SPACE)).children(buttons))
 }
 
 /// A component in every state, each with its name underneath.
@@ -265,7 +338,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    matches!(name, "Badge" | "Button")
+    matches!(name, "Badge" | "Button" | "Button group")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -432,6 +505,28 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Button group page: the standard group at rest and with its middle button pressed, then
+    /// the connected group at rest, with its middle button selected, and with it pressed.
+    fn button_group_page(&self, cx: &mut Context<Self>) -> Div {
+        use Connected::*;
+        let standard = captioned([
+            (standard_group(None), "Standard"),
+            (standard_group(Some(1)), "Middle pressed"),
+        ]);
+        let connected = captioned([
+            (connected_group([Unselected; 3]), "Connected"),
+            (connected_group([Unselected, Selected, Unselected]), "Middle selected"),
+            (connected_group([Unselected, Pressed, Unselected]), "Middle pressed"),
+        ]);
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Button group", "Small: standard and connected", cx))
+            .child(standard)
+            .child(connected)
+    }
+
     /// The Badge page: name, the two sizes with one, two and more digits, then each on an icon.
     /// Material defines no states for a badge, so there is no state row and no playground.
     fn badge_page(&self, cx: &mut Context<Self>) -> Div {
@@ -459,6 +554,7 @@ impl Render for Gallery {
         let page = match self.page {
             Some("Badge") => self.badge_page(cx),
             Some("Button") => self.button_page(cx),
+            Some("Button group") => self.button_group_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

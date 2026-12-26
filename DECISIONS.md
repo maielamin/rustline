@@ -130,6 +130,17 @@ The Component Gallery's Breadcrumbs is the trail of links that shows where a pag
 - **Verified:** the Compose and Material Web `tokens` directories listed on 2026-12-25; a search of m3.material.io for breadcrumbs, which found only the navigation components.
 - **Left as it is:** an app that wants a trail can set it in text with Material's type scale and the Link row, when that row exists. Hypothesis: that is how Material apps on the web do it today.
 
+### Button group: two files, one row
+
+Google gives the small button group two token files, `StandardButtonGroupSmallTokens` and `ConnectedButtonGroupSmallTokens`, version 41.1.19, and the crate keeps them as two modules under one row, because the Component Gallery has one name for both. Standard: 40 px tall, 12 px between buttons, and a pressed button grows by 15% of its width. Connected: 40 px tall, 2 px between, round at the outer ends, 8 px corners where buttons meet, 4 px when pressed, fully round when selected. How the 15% is paid for is not in the token file. Google's `ButtonGroup.kt` takes it from the neighbours, half from each side for a middle button, so the group keeps its width; the gallery does the same and the unit test spells it out. The gallery page shows the standard group at rest and with its middle button pressed, then the connected group at rest, with its middle selected, and with its middle pressed.
+
+- **Verified:** the gallery test measures three buttons of 80 px at rest, then 74, 92 and 74 px with the middle pressed, 12 px apart; each connected group 244 px wide and round at its ends; and the paper that opens at the top of the 2 px gap between the first two buttons, wider when the middle is selected and narrower when it is pressed, which is the inner corners at work.
+- **Left as it is:** the gallery fixes each group button at 80 px so the growth is a whole number and the page fits. Real groups size buttons by their labels.
+- **Left as it is:** unselected buttons in the connected group are ink at 12% with ink text, so the selected one reads as filled. Material uses its tonal and primary colours; the gallery's colours are its own.
+- **Left as it is:** Material animates the growth and the corner change. The gallery shows the end states; motion is not in a token file.
+- **Left as it is:** only the small size. Google has token files for the other four sizes of button and the groups follow them; Button's row is small only too.
+- **Changed with this row:** the gallery test opens a page by its name in the library, scrolling to the list's end when the name is past the first screen, and measures each component in its own block. Counting the names in ink stopped working once a second component had a page, and every later row would have had to edit the same lines.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
