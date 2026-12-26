@@ -45,5 +45,11 @@ fn the_area_you_can_press_adds_4_px_above_and_below() {
 #[test]
 fn the_divider_matches_googles_file() {
     assert_eq!(divider::THICKNESS, 1.);
-    assert_eq!(divider::HAIRLINE_AT_2X, divider::THICKNESS / 2.);
+    assert_eq!(
+        divider::hairline(1.),
+        divider::THICKNESS,
+        "on a 1x screen the hairline is the token"
+    );
+    assert_eq!(divider::hairline(2.), 0.5);
+    assert_eq!(divider::hairline(3.), 1. / 3.);
 }

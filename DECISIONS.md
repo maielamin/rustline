@@ -115,9 +115,9 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 
 ### Separator: Material's divider, one token
 
-The Component Gallery's Separator is Material's divider, and Google's `DividerTokens`, version 41.1.19, is the shortest file in the set: a colour role and a 1 px thickness. `Divider.kt` draws it across or down and offers a hairline, one device pixel, as the one thickness below the token. The module keeps the thickness and the hairline's value at 2x, and the gallery shows a horizontal divider 360 px across and a vertical one 56 px tall, the height of a list item. The List row already draws dividers at this thickness between its items; this row is where the thickness lives.
+The Component Gallery's Separator is Material's divider, and Google's `DividerTokens`, version 41.1.19, is the shortest file in the set: a colour role and a 1 px thickness. `Divider.kt` draws it across or down and offers a hairline, one device pixel, as the one thickness below the token. The module keeps the thickness, and the hairline as a function of the screen's scale, one device pixel being 1 px at 1x and 0.5 px at 2x, and the gallery shows a horizontal divider 360 px across and a vertical one 56 px tall, the height of a list item. The List row already draws dividers at this thickness between its items; this row is where the thickness lives.
 
-- **Verified:** the gallery test finds two grey patches on the page and measures them at 360 by 1 px and 1 by 56 px, the first at the margin, their bottoms level, with paper above and below the line. The unit test checks the token and that the hairline is half of it at 2x.
+- **Verified:** the gallery test finds two grey patches on the page and measures them at 360 by 1 px and 1 by 56 px, the first at the margin, their bottoms level, with paper above and below the line. The unit test checks the token and the hairline at 1x, 2x and 3x.
 - **Left as it is:** the inset divider, 16 px in from the start, is the list's business and is measured on List's page.
 - **Left as it is:** the line is the reference grey. Material's colour is the outline variant role, which Rustline does not have.
 

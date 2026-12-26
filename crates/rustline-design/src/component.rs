@@ -45,7 +45,11 @@ pub mod button_filled {
 pub mod divider {
     /// `Thickness`
     pub const THICKNESS: f32 = 1.;
+
     /// `HorizontalDivider` and `VerticalDivider` in `Divider.kt` take a thickness of
-    /// `Dp.Hairline`, one device pixel, as the one value below the token; at 2x that is 0.5 px.
-    pub const HAIRLINE_AT_2X: f32 = 0.5;
+    /// `Dp.Hairline`, one device pixel, as the one value below the token. What that is in
+    /// logical pixels depends on the screen: 1 px at 1x, 0.5 px at 2x, a third at 3x.
+    pub fn hairline(scale: f32) -> f32 {
+        1. / scale
+    }
 }
