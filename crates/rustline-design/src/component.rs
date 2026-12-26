@@ -38,6 +38,42 @@ pub mod button_filled {
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
 
+/// A standard button group: small buttons in a row with space between them. Pressing one widens
+/// it and narrows its neighbours. Source: the `StandardButtonGroupSmallTokens` file in Google's
+/// Jetpack Compose code.
+pub mod button_group_standard {
+    use crate::reference::SPACE_150;
+
+    /// `ContainerHeight`
+    pub const CONTAINER_HEIGHT: f32 = 40.;
+    /// `BetweenSpace`
+    pub const BETWEEN_SPACE: f32 = SPACE_150;
+    /// `PressedItemWidthMultiplierPercent`: the pressed button grows by this share of its width,
+    /// and its neighbours give that width up between them.
+    pub const PRESSED_ITEM_WIDTH_MULTIPLIER_PERCENT: f32 = 15.;
+}
+
+/// A connected button group: small buttons almost touching, round at the two outer ends, with
+/// the corners between them only slightly rounded. A selected button rounds them fully, a pressed
+/// one less. Source: the `ConnectedButtonGroupSmallTokens` file in Google's Jetpack Compose code.
+pub mod button_group_connected {
+    use crate::reference::SPACE_25;
+    use crate::system::{Corner, shape};
+
+    /// `ContainerHeight`
+    pub const CONTAINER_HEIGHT: f32 = 40.;
+    /// `ContainerShape`: the outer ends of the group
+    pub const CONTAINER_SHAPE: Corner = shape::CORNER_FULL;
+    /// `BetweenSpace`
+    pub const BETWEEN_SPACE: f32 = SPACE_25;
+    /// `InnerCornerCornerSize`, `CornerValueSmall`
+    pub const INNER_CORNER_CORNER_SIZE: f32 = 8.;
+    /// `PressedInnerCornerCornerSize`, `CornerValueExtraSmall`
+    pub const PRESSED_INNER_CORNER_CORNER_SIZE: f32 = 4.;
+    /// `SelectedInnerCornerCornerSizePercent`: half the height, so fully round
+    pub const SELECTED_INNER_CORNER_CORNER_SIZE_PERCENT: f32 = 50.;
+}
+
 /// A badge: a small dot, or a large container with a short label, set on the corner of an icon.
 /// Source: the `BadgeTokens` file in Google's Jetpack Compose code. Its colours are Material's
 /// error roles, which Rustline does not have, so only the sizes and shapes are here. The padding
