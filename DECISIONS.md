@@ -113,6 +113,18 @@ The Component Gallery's Avatar is a small picture or pair of initials that stand
 - **Left as it is:** those list values are not copied into the crate yet. They belong to List's row, with that file read in full, so a reader finds them where Material keeps them.
 - **Left as it is:** Material Web marks its list item's `leading-avatar` tokens unsupported. That is a web library's choice and does not change Google's token file.
 
+### List: the biggest file so far, and three heights
+
+Google's `ListTokens`, version 41.1.19, is the largest token file the queue has met: the list's 16 px corner, a square item that rounds to 16 px when selected, the expressive list's shapes for each state, items 56, 72 and 88 px tall for one, two and three lines, 16 px at either end, 12 px between the parts, 10 px above and below, Body Large for the label, Body Medium for supporting text, Label Small for the overline and trailing text, a 24 px icon, a 40 px round avatar with a Title Medium initial, a 56 px picture, two video sizes, a divider inset 16 px, level 0 at rest and level 4 when dragged, and the disabled opacities. `ListItem.kt` adds no sizes; its paddings read these tokens. All of it is in the module. The gallery shows one list with one item of each height: an icon and a label; an avatar, a label and supporting text with a time at the end; a picture, an overline, a label and supporting text.
+
+- **Verified:** the gallery test measures the list at 360 by 216 px with a 16 px corner, dividers at 55 and 127 px running 16 px in from each side, the leading icon's ink inside its box at 16 px, the label at 52 px, the avatar a 40 px circle 16 px in and 16 px down, and the picture a 56 px square 16 px in. The unit tests check the file and that each line adds 16 px.
+- **Left as it is:** each divider is its item's bottom edge inside the item's height, as Header's and Datepicker's rules are, so the three heights add up to the list. Material's divider is 1 px with no space above or below, which is the same thing.
+- **Left as it is:** the three-line item's picture is centred. Material aligns a three-line item's leading content to the top with the 10 px top space when the supporting text runs to two lines; this one's does not.
+- **Left as it is:** the selected item, the expressive shapes, the video and the dragged elevation are tokens only. The avatar is ink with a white initial and the picture a grey square; a real list would show a face and a photograph.
+- **Left as it is:** the Avatar and Image entries pointed here. Their values are now in this module, where Material keeps them.
+- **Left as it is:** the icons are Google's `inbox` and `chevron_right` symbols, kept beside the grid icon under the same licence.
+- **Left as it is:** the `elevation` module, the same text as on the other component branches.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

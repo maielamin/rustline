@@ -7,7 +7,7 @@ use gpui::{
     AssetSource, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba, SharedString,
     Window, div, prelude::*, px, rgb, svg,
 };
-use rustline_design::component::{button_filled, button_small};
+use rustline_design::component::{button_filled, button_small, list};
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, state, target, typescale};
 
@@ -133,16 +133,122 @@ pub fn small_button(label: &'static str, state: State) -> Div {
 
 /// A component in every state, each with its name underneath.
 fn states(make: impl Fn(State) -> Div) -> Div {
-    let states = State::ALL.map(|state| {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(SPACE_300))
-            .child(make(state))
-            .child(caption(state.name()))
+    captioned(State::ALL.map(|state| (make(state), state.name())))
+}
+
+/// A row of things, each with a caption underneath.
+fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
+    let items = items.into_iter().map(|(item, text)| {
+        div().flex().flex_col().items_center().gap(px(SPACE_300)).child(item).child(caption(text))
     });
-    div().flex().gap(px(SPACE_400)).children(states)
+    div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The list's surface, its width on the page, and the grey of a picture that is not there.
+pub const LIST_SURFACE: u32 = 0xffffff;
+pub const LIST_WIDTH: f32 = 360.;
+pub const LIST_IMAGE: u32 = 0xc7c7cc;
+
+/// A list item's text column: an overline, the label, and supporting text, whichever are given.
+fn list_text(
+    overline: Option<&'static str>,
+    label: &'static str,
+    supporting: Option<&'static str>,
+) -> Div {
+    let mut column = div().flex_1().flex().flex_col();
+    if let Some(overline) = overline {
+        column = column.child(
+            typed(div(), list::ITEM_OVERLINE_FONT).text_color(tint(INK, 0.6)).child(overline),
+        );
+    }
+    column =
+        column.child(typed(div(), list::ITEM_LABEL_TEXT_FONT).text_color(rgb(INK)).child(label));
+    if let Some(supporting) = supporting {
+        column = column.child(
+            typed(div(), list::ITEM_SUPPORTING_TEXT_FONT)
+                .text_color(tint(INK, 0.6))
+                .child(supporting),
+        );
+    }
+    column
+}
+
+/// One item: its height for its lines, 16 px at either end, 12 px between the parts, and a
+/// divider along its foot, 16 px in from each side, drawn as its own bottom edge.
+fn list_item(height: f32, leading: Div, text: Div, trailing: Div, last: bool) -> Div {
+    let row = div()
+        .h(px(height))
+        .flex()
+        .items_center()
+        .pl(px(list::ITEM_LEADING_SPACE))
+        .pr(px(list::ITEM_TRAILING_SPACE))
+        .gap(px(list::ITEM_BETWEEN_SPACE))
+        .child(leading)
+        .child(text)
+        .child(trailing);
+    if last {
+        return row;
+    }
+    let divider = div()
+        .absolute()
+        .bottom(px(0.))
+        .left(px(list::DIVIDER_LEADING_SPACE))
+        .right(px(list::DIVIDER_TRAILING_SPACE))
+        .h(px(1.))
+        .bg(tint(INK, 0.12));
+    div().relative().child(row).child(divider)
+}
+
+/// A list of three items, one for each height: an icon and a label; an avatar, a label and
+/// supporting text; a picture, an overline, a label and supporting text.
+pub fn list_of_three() -> Div {
+    let icon = |path: &'static str, size: f32| {
+        div().child(svg().path(path).size(px(size)).text_color(rgb(INK)))
+    };
+    let avatar = shaped(div(), list::ITEM_LEADING_AVATAR_SHAPE)
+        .size(px(list::ITEM_LEADING_AVATAR_SIZE))
+        .bg(rgb(INK))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            typed(div(), list::ITEM_LEADING_AVATAR_LABEL_FONT)
+                .text_color(rgb(LIST_SURFACE))
+                .child("A"),
+        );
+    let image = shaped(div(), list::ITEM_LEADING_IMAGE_SHAPE)
+        .w(px(list::ITEM_LEADING_IMAGE_WIDTH))
+        .h(px(list::ITEM_LEADING_IMAGE_HEIGHT))
+        .bg(rgb(LIST_IMAGE));
+    let time = typed(div(), list::ITEM_TRAILING_SUPPORTING_TEXT_FONT)
+        .text_color(tint(INK, 0.6))
+        .child("10:42");
+    shaped(div(), list::CONTAINER_SHAPE)
+        .w(px(LIST_WIDTH))
+        .bg(rgb(LIST_SURFACE))
+        .flex()
+        .flex_col()
+        .child(list_item(
+            list::ITEM_ONE_LINE_CONTAINER_HEIGHT,
+            icon("icons/inbox.svg", list::ITEM_LEADING_ICON_SIZE),
+            list_text(None, "Inbox", None),
+            icon("icons/chevron_right.svg", list::ITEM_TRAILING_ICON_SIZE),
+            false,
+        ))
+        .child(list_item(
+            list::ITEM_TWO_LINE_CONTAINER_HEIGHT,
+            avatar,
+            list_text(None, "Ana", Some("Sent you the plans")),
+            time,
+            false,
+        ))
+        .child(list_item(
+            list::ITEM_THREE_LINE_CONTAINER_HEIGHT,
+            image,
+            list_text(Some("Album"), "Harbour at dusk", Some("Twelve photos")),
+            icon("icons/chevron_right.svg", list::ITEM_TRAILING_ICON_SIZE),
+            true,
+        ))
 }
 
 fn caption(text: impl Into<SharedString>) -> Div {
@@ -224,7 +330,7 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    name == "Button"
+    matches!(name, "Button" | "List")
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -235,6 +341,12 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
+            }
+            "icons/inbox.svg" => {
+                Some(include_bytes!("../assets/icons/inbox.svg").as_slice().into())
+            }
+            "icons/chevron_right.svg" => {
+                Some(include_bytes!("../assets/icons/chevron_right.svg").as_slice().into())
             }
             _ => None,
         })
@@ -347,14 +459,14 @@ impl Gallery {
         div().size_full().flex().flex_col().gap(px(SPACE_600)).child(heading).child(list)
     }
 
-    /// The Button page: name, the five states, the playground.
-    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+    /// A page's top line: the component's name and a word on which form, and the library icon.
+    fn header(&self, name: &'static str, which: &'static str, cx: &mut Context<Self>) -> Div {
         let heading = div()
             .flex()
             .flex_col()
             .gap(px(SPACE_150))
-            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child("Button"))
-            .child(caption("Small, filled"));
+            .child(typed(div(), typescale::TITLE_LARGE).text_color(rgb(INK)).child(name))
+            .child(caption(which));
         // The library icon, top right: back to the list of components. Its 48 px target bleeds
         // into the margin, plus the 3 px the symbol keeps inside its own box, so the ink sits flush
         // with the page edge and level with the heading's cap height. Optical, not box maths.
@@ -374,18 +486,31 @@ impl Gallery {
             .child(svg().path("icons/grid_view.svg").size(px(24.)).text_color(rgb(INK)));
         div()
             .flex()
+            .justify_between()
+            .items_start()
+            .child(heading)
+            .child(library.mr(px(-15.)).mt(px(-9.)))
+    }
+
+    /// The Button page: name, the five states, the playground.
+    fn button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_start()
-                    .child(heading)
-                    .child(library.mr(px(-15.)).mt(px(-9.))),
-            )
+            .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The List page: one list with a one-line, a two-line and a three-line item.
+    fn list_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("List", "One, two and three lines", cx))
+            .child(list_of_three())
     }
 }
 
@@ -393,6 +518,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Some("Button") => self.button_page(cx),
+            Some("List") => self.list_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
