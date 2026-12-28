@@ -228,9 +228,18 @@ pub const ICON_SYMBOLS: [(&str, &str); 4] = [
     ("Notifications", "icons/notifications.svg"),
 ];
 
-/// One symbol at 24 px, in ink.
-pub fn symbol(path: &'static str) -> Div {
-    div().child(svg().path(path).size(px(icon::SIZE)).text_color(rgb(INK)))
+/// The sizes Google draws each symbol at. The file differs for each, because the lines are drawn
+/// thinner for their size as the symbol grows; stretching the 24 px one would make them heavy.
+pub const ICON_SIZES: [(f32, &str, &str); 4] = [
+    (20., "20 px", "icons/home_20.svg"),
+    (icon::SIZE, "24 px, default", "icons/home.svg"),
+    (40., "40 px", "icons/home_40.svg"),
+    (48., "48 px", "icons/home_48.svg"),
+];
+
+/// One symbol in ink, at the size its file is drawn for.
+pub fn symbol(path: &'static str, size: f32) -> Div {
+    div().child(svg().path(path).size(px(size)).text_color(rgb(INK)))
 }
 
 /// A checkbox fixed in one state, built only from its tokens: the 18 px box inside its 40 px
@@ -1086,6 +1095,15 @@ impl AssetSource for Assets {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
             }
+            "icons/home_20.svg" => {
+                Some(include_bytes!("../assets/icons/home_20.svg").as_slice().into())
+            }
+            "icons/home_40.svg" => {
+                Some(include_bytes!("../assets/icons/home_40.svg").as_slice().into())
+            }
+            "icons/home_48.svg" => {
+                Some(include_bytes!("../assets/icons/home_48.svg").as_slice().into())
+            }
             "icons/home.svg" => Some(include_bytes!("../assets/icons/home.svg").as_slice().into()),
             "icons/inbox.svg" => {
                 Some(include_bytes!("../assets/icons/inbox.svg").as_slice().into())
@@ -1259,14 +1277,19 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
-    /// The Icon page: four symbols at 24 px, each with its name beneath.
+    /// The Icon page: four symbols at the default 24 px, then one symbol at each size.
     fn icon_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Icon", "Material Symbols Outlined, 24 px", cx))
-            .child(captioned(ICON_SYMBOLS.map(|(name, path)| (symbol(path), name))))
+            .child(self.header("Icon", "Material Symbols Outlined", cx))
+            .child(captioned(ICON_SYMBOLS.map(|(name, path)| (symbol(path, icon::SIZE), name))))
+            .child(
+                section("Sizes").child(captioned(
+                    ICON_SIZES.map(|(size, name, path)| (symbol(path, size), name)),
+                )),
+            )
     }
 
     /// The Header page: Material's small top app bar at rest, then scrolled, each across the

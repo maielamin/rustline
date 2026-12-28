@@ -1274,10 +1274,11 @@ fn main() {
         let shot = picture(&mut cx, "icon");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
-        // The captions are grey, so the row's ink words are the four symbols, each found at its
-        // middle. Its 24 px box is centred there.
-        let items = shot.ink_words();
-        assert_eq!(items.len(), 4, "four symbols in ink: {items:?}");
+        // The captions are grey, so the ink words are the four symbols, the title Sizes, then the
+        // same symbol at four sizes. Each is found at its middle, and its box is centred there.
+        let words = shot.ink_words();
+        assert_eq!(words.len(), 9, "four symbols, a title and four sizes in ink: {words:?}");
+        let (items, sizes) = (&words[..4], &words[5..]);
         let mut last_right = 0.;
         for (i, item) in items.iter().enumerate() {
             // The symbol's box is centred over its caption; look 16 px either side of its middle.
@@ -1294,6 +1295,27 @@ fn main() {
             let left = shot.logical(centre - at(16.)) + l;
             assert!(left > last_right, "symbols run left to right: {left} after {last_right}");
             last_right = left + w;
+        }
+        // Home at each size: how wide its ink is, and how thick its left wall is, from the
+        // numbers in Google's files. The wall is what a stretched 24 px file would get wrong.
+        for (item, (size, wide, wall)) in
+            sizes.iter().zip([(20., 12., 1.5), (24., 16., 2.), (40., 26.7, 2.8), (48., 32., 3.)])
+        {
+            // They stand on one line, so the middle of the row is the tallest one's middle only.
+            let (x, row) = ((f32::from(item.x) * s) as u32, (f32::from(item.y) * s) as u32);
+            let (l, t, w, h) = shot.ink_box(x - at(26.), x + at(26.), row - at(26.), row + at(26.));
+            assert!((w - wide).abs() <= 1.5, "home at {size} px is {w} px wide, want {wide}");
+            assert!(h <= size, "home at {size} px is inside its box: {h}");
+            let start = x - at(26.) + at(l);
+            // Halfway down the ink, under the roof.
+            let y = row - at(26.) + at(t + h / 2.);
+            let ink = |x: u32| shot.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let from = (start..x).find(|&x| ink(x)).expect("a left wall");
+            let thick = shot.logical((from..x).take_while(|&x| ink(x)).count() as u32);
+            assert!(
+                thick > wall - 1.1 && thick <= wall + 0.6,
+                "home at {size} px has a {thick} px wall, want {wall}"
+            );
         }
     }
 
