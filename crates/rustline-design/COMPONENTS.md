@@ -23,7 +23,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 
 - Header
 - Icon
-- Image
 - Label
 - Link
 - List
@@ -80,3 +79,4 @@ These have been looked for in Google's token files and are not there. Each has a
 
 These are parts of other Material components, not components of their own. Their tokens come into the crate with the parent component's row. Each has an entry in [DECISIONS.md](../../DECISIONS.md).
 - Heading: the type scale's Display, Headline and Title roles, already in the system layer. See "Heading: the type scale, so there is no row".
+- Image: a picture inside cards and lists; List's file sizes it, so it is a part of that row. See "Image: a part of List and Card, so there is no row".
