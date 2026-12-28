@@ -15,12 +15,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Date input | Date picker, input mode (the modal) | container, header, headline, supporting text | `DateInputModalTokens`, version v0_161 | The dialog at full size with a date typed | |
 | Datepicker | Date picker, calendar mode (the modal) | container, header, headline, supporting text, month row, weekday labels, date container, today's outline, year container, range selection | `DatePickerModalTokens`, version 41.1.19; cell, month row and side padding from `DatePicker.kt` | The dialog at full size with one date picked and today ringed | |
 | Drawer | Navigation drawer (standard, modal) | container, active indicator, icon, label text, headline, large badge label | `NavigationDrawerTokens`, version v0_210; item paddings from `NavigationDrawer.kt` | Modal, the page's full height, one destination active | |
+| Dropdown menu | Menu (dropdown) | container, list item, label text, leading icon, trailing icon | `MenuTokens`, version 41.1.19; item and padding sizes from `Menu.kt`, icon sizes from `ListTokens` | Three items, open: text only, with leading icons | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Dropdown menu
 - Empty state
 - Fieldset
 - File

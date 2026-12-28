@@ -11,7 +11,7 @@ use rustline_design::component::{
     badge, button_filled, button_group_connected as connected, button_group_standard as standard,
     button_small, card_elevated, card_filled, card_outlined, checkbox,
     combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
-    navigation_drawer as drawer,
+    menu, navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -365,6 +365,44 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
             inset: false,
         })
         .collect()
+}
+
+/// A menu's surface and its three items.
+pub const MENU_SURFACE: u32 = 0xffffff;
+
+pub const MENU_ITEMS: [(&str, &str); 3] = [
+    ("Cut", "icons/content_cut.svg"),
+    ("Copy", "icons/content_copy.svg"),
+    ("Paste", "icons/content_paste.svg"),
+];
+
+/// A dropdown menu of the three items: 8 px above and below, each item 48 px tall with 12 px
+/// either side of its content, at least 112 px wide. With icons, the icon's 24 px box comes
+/// first and the label 12 px after it.
+pub fn dropdown_menu(with_icons: bool) -> Div {
+    let items = MENU_ITEMS.map(|(label, icon)| {
+        let mut item = div()
+            .h(px(menu::ITEM_CONTAINER_HEIGHT))
+            .min_w(px(menu::ITEM_MIN_WIDTH))
+            .flex()
+            .items_center()
+            .px(px(menu::ITEM_HORIZONTAL_PADDING))
+            .gap(px(menu::ICON_TEXT_PADDING));
+        if with_icons {
+            item = item.child(
+                svg().path(icon).size(px(menu::ITEM_LEADING_ICON_SIZE)).text_color(rgb(INK)),
+            );
+        }
+        item.child(typed(div(), menu::ITEM_LABEL_TEXT_FONT).text_color(rgb(INK)).child(label))
+    });
+    shaped(div(), menu::CONTAINER_SHAPE)
+        .py(px(menu::VERTICAL_PADDING))
+        .bg(rgb(MENU_SURFACE))
+        .shadow(shadows(menu::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .items_start()
+        .children(items)
 }
 
 /// A drawer's surface, its height on this page, which is all of the page, and its items. The
@@ -934,6 +972,7 @@ pub fn has_page(name: &str) -> bool {
             | "Date input"
             | "Datepicker"
             | "Drawer"
+            | "Dropdown menu"
     )
 }
 
@@ -957,6 +996,15 @@ impl AssetSource for Assets {
             }
             "icons/chevron_right.svg" => {
                 Some(include_bytes!("../assets/icons/chevron_right.svg").as_slice().into())
+            }
+            "icons/content_copy.svg" => {
+                Some(include_bytes!("../assets/icons/content_copy.svg").as_slice().into())
+            }
+            "icons/content_cut.svg" => {
+                Some(include_bytes!("../assets/icons/content_cut.svg").as_slice().into())
+            }
+            "icons/content_paste.svg" => {
+                Some(include_bytes!("../assets/icons/content_paste.svg").as_slice().into())
             }
             "icons/delete.svg" => {
                 Some(include_bytes!("../assets/icons/delete.svg").as_slice().into())
@@ -1126,6 +1174,16 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Dropdown menu page: the same three items as text, then with leading icons.
+    fn dropdown_menu_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Dropdown menu", "Three items, open", cx))
+            .child(captioned([(dropdown_menu(false), "Text"), (dropdown_menu(true), "With icons")]))
+    }
+
     /// The Drawer page: the drawer down the left at the page's full height, as it would stand
     /// against a window's edge, and the heading beside it.
     fn drawer_page(&self, cx: &mut Context<Self>) -> Div {
@@ -1265,6 +1323,7 @@ impl Render for Gallery {
             Some("Date input") => self.date_input_page(cx),
             Some("Datepicker") => self.datepicker_page(cx),
             Some("Drawer") => self.drawer_page(cx),
+            Some("Dropdown menu") => self.dropdown_menu_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
