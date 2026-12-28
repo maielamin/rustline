@@ -10,7 +10,7 @@ use gpui::{
 use rustline_design::component::{
     badge, button_filled, button_group_connected as connected, button_group_standard as standard,
     button_small, card_elevated, card_filled, card_outlined, checkbox,
-    combobox_outlined as combobox, date_input_modal as date_input,
+    combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -383,6 +383,146 @@ const DIALOG_PADDING: f32 = 24.;
 
 const DIALOG_ACTIONS_END: f32 = 32.;
 
+pub const PICKER_FIRST_WEEKDAY: usize = 6;
+
+pub const PICKER_DAYS: usize = 31;
+
+pub const PICKER_SELECTED: usize = 17;
+
+pub const PICKER_TODAY: usize = 20;
+
+/// Which row and column of the grid a day of this month falls on.
+pub fn picker_cell(day: usize) -> (usize, usize) {
+    let index = PICKER_FIRST_WEEKDAY + day - 1;
+    (index / 7, index % 7)
+}
+
+/// One day's cell: 48 px square, with the 40 px round container inside it. The selected day's
+/// container is filled; today's is a 1 px ring.
+fn picker_day(day: usize) -> Div {
+    let label = typed(div(), picker::DATE_LABEL_TEXT_FONT).child(day.to_string());
+    let mut container = shaped(div(), picker::DATE_CONTAINER_SHAPE)
+        .size(px(picker::DATE_CONTAINER_WIDTH))
+        .flex()
+        .items_center()
+        .justify_center();
+    container = if day == PICKER_SELECTED {
+        container.bg(rgb(INK)).child(label.text_color(rgb(DIALOG_SURFACE)))
+    } else if day == PICKER_TODAY {
+        container
+            .border(px(picker::DATE_TODAY_CONTAINER_OUTLINE_WIDTH))
+            .border_color(rgb(INK))
+            .child(label.text_color(rgb(INK)))
+    } else {
+        container.child(label.text_color(rgb(INK)))
+    };
+    div()
+        .size(px(picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(container)
+}
+
+/// The date picker dialog at its token size: the header, the month row, the weekday row, six
+/// weeks of days, and the two actions at the foot. The actions borrow Button's label style;
+/// their own file is read under Button.
+pub fn date_picker_dialog() -> Div {
+    let header = div()
+        .h(px(picker::HEADER_CONTAINER_HEIGHT))
+        .w(px(picker::HEADER_CONTAINER_WIDTH))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .pt(px(picker::HEADER_PADDING_TOP))
+        .pb(px(picker::HEADER_PADDING_BOTTOM))
+        .pl(px(picker::HEADER_PADDING_START))
+        .pr(px(picker::HEADER_PADDING_END))
+        // The rule under the header is its bottom edge, inside the 120 px.
+        .border_b(px(1.))
+        .border_color(tint(INK, 0.12))
+        .child(
+            typed(div(), picker::HEADER_SUPPORTING_TEXT_FONT)
+                .text_color(tint(INK, 0.6))
+                .child("Select date"),
+        )
+        .child(
+            typed(div(), picker::HEADER_HEADLINE_FONT).text_color(rgb(INK)).child("Mon, Aug 17"),
+        );
+    let icon = |path: &'static str| svg().path(path).size(px(24.)).text_color(rgb(INK));
+    let month_year = div()
+        .h(px(picker::MONTH_YEAR_HEIGHT))
+        .flex()
+        .items_center()
+        .justify_between()
+        .pl(px(SPACE_400))
+        .pr(px(SPACE_150))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_150))
+                .child(
+                    typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child("August 2026"),
+                )
+                .child(icon("icons/arrow_drop_down.svg")),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(px(SPACE_600))
+                .child(icon("icons/chevron_left.svg"))
+                .child(icon("icons/chevron_right.svg")),
+        );
+    let weekdays = div().flex().children(["S", "M", "T", "W", "T", "F", "S"].map(|day| {
+        div()
+            .size(px(picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(typed(div(), picker::WEEKDAYS_LABEL_TEXT_FONT).text_color(rgb(INK)).child(day))
+    }));
+    let weeks = (0..picker::MAX_CALENDAR_ROWS).map(|row| {
+        div().flex().children((0..7).map(move |column| {
+            let index = row * 7 + column;
+            if (PICKER_FIRST_WEEKDAY..PICKER_FIRST_WEEKDAY + PICKER_DAYS).contains(&index) {
+                picker_day(index + 1 - PICKER_FIRST_WEEKDAY)
+            } else {
+                div().size(px(picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY))
+            }
+        }))
+    });
+    let actions = div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(px(SPACE_400))
+        .pr(px(DIALOG_ACTIONS_END))
+        .children(
+            ["Cancel", "OK"]
+                .map(|word| typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child(word)),
+        );
+    shaped(div(), picker::CONTAINER_SHAPE)
+        .w(px(picker::CONTAINER_WIDTH))
+        .h(px(picker::CONTAINER_HEIGHT))
+        .bg(rgb(DIALOG_SURFACE))
+        .shadow(shadows(picker::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .child(header)
+        .child(
+            div()
+                .px(px(picker::HORIZONTAL_PADDING))
+                .flex()
+                .flex_col()
+                .child(month_year)
+                .child(weekdays)
+                .children(weeks),
+        )
+        .child(actions)
+}
+
 pub const DATE_INPUT_SUPPORTING: &str = "Select date";
 
 pub const DATE_INPUT_HEADLINE: &str = "Enter date";
@@ -723,7 +863,14 @@ pub const COMPONENTS: [&str; 60] = [
 pub fn has_page(name: &str) -> bool {
     matches!(
         name,
-        "Badge" | "Button" | "Button group" | "Card" | "Checkbox" | "Combobox" | "Date input"
+        "Badge"
+            | "Button"
+            | "Button group"
+            | "Card"
+            | "Checkbox"
+            | "Combobox"
+            | "Date input"
+            | "Datepicker"
     )
 }
 
@@ -741,6 +888,12 @@ impl AssetSource for Assets {
             }
             "icons/check.svg" => {
                 Some(include_bytes!("../assets/icons/check.svg").as_slice().into())
+            }
+            "icons/chevron_left.svg" => {
+                Some(include_bytes!("../assets/icons/chevron_left.svg").as_slice().into())
+            }
+            "icons/chevron_right.svg" => {
+                Some(include_bytes!("../assets/icons/chevron_right.svg").as_slice().into())
             }
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
@@ -900,6 +1053,14 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Datepicker page: the dialog at full size on the left, since it is taller than a
+    /// heading leaves room for, and the heading beside it.
+    fn datepicker_page(&self, cx: &mut Context<Self>) -> Div {
+        div().flex().items_start().gap(px(SPACE_600)).child(date_picker_dialog()).child(
+            div().flex_1().child(self.header("Datepicker", "The dialog, one date picked", cx)),
+        )
+    }
+
     /// The Date input page: the dialog at full size on the left, since it is taller than a
     /// heading leaves room for, and the heading beside it.
     fn date_input_page(&self, cx: &mut Context<Self>) -> Div {
@@ -1018,6 +1179,7 @@ impl Render for Gallery {
             Some("Checkbox") => self.checkbox_page(cx),
             Some("Combobox") => self.combobox_page(cx),
             Some("Date input") => self.date_input_page(cx),
+            Some("Datepicker") => self.datepicker_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

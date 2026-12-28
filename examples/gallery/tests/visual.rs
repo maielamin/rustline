@@ -10,7 +10,8 @@ fn main() {
 fn main() {
     use gallery::{
         Assets, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS, DIALOG_SURFACE,
-        GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER, WIDTH, has_page,
+        GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER, PICKER_SELECTED, PICKER_TODAY, WIDTH,
+        has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -19,7 +20,7 @@ fn main() {
     use image::RgbaImage;
     use rustline_design::component::{
         badge, button_group_connected as connected, button_small, card_outlined, checkbox,
-        combobox_outlined as combobox, date_input_modal as date_input,
+        combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
     };
     use std::path::PathBuf;
 
@@ -153,6 +154,11 @@ fn main() {
             words
         }
 
+        /// Whether a pixel is lighter than mid grey in every channel.
+        fn is_light(&self, x: u32, y: u32) -> bool {
+            self.image.get_pixel(x, y).0[..3].iter().all(|&c| c > 160)
+        }
+
         /// Whether a pixel is the dialog's white, within a shade.
         fn is_surface(&self, x: u32, y: u32) -> bool {
             let s =
@@ -174,6 +180,27 @@ fn main() {
             let down =
                 (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
             (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The box round everything that is not surface inside a square, in logical pixels:
+        /// (left, top, width, height) from the square's corner.
+        fn not_surface_box(&self, x: u32, y: u32, size: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + size {
+                for xx in x..x + size {
+                    if !self.is_surface(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// Bands at least `height` px tall, for things whose shadows make them taller.
@@ -744,6 +771,85 @@ fn main() {
         );
         assert!(shot.is_surface(mid_x, header_bottom + (3. * s) as u32), "and just below it");
         let below = top + ((date_input::CONTAINER_HEIGHT + 3.) * s) as u32;
+        assert!(
+            !shot.is_paper(mid_x, below) && !shot.is_surface(mid_x, below),
+            "a shadow falls under the dialog"
+        );
+    }
+
+    // Datepicker: the dialog at its token size, white on the paper, with a 28 px corner, a
+    // header 120 px tall closed by a rule, the grid of 48 px cells under the month and weekday
+    // rows, the selected day a filled 40 px circle and today a 1 px ring, and a shadow under it.
+    open(&mut cx, "Datepicker");
+    {
+        let shot = picture(&mut cx, "datepicker");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The page margin is 48 px; the dialog's left edge is there. Probe 48 px in and down, clear
+        // of the corner and between the header's two lines.
+        let (left, width) = shot.surface_run_across(at(48. + 48.), at(48. + 48.));
+        assert!(
+            (width - picker::CONTAINER_WIDTH).abs() <= 1.,
+            "the dialog is {width} px wide, want 360"
+        );
+        // The top from a column through the header's empty right side; the bottom from one through
+        // the foot's empty left side, where the actions do not reach.
+        let (top, _) =
+            shot.surface_run_down(left + at(picker::CONTAINER_WIDTH - 40.), at(48. + 48.));
+        let (foot_start, foot_run) =
+            shot.surface_run_down(left + at(40.), top + at(picker::CONTAINER_HEIGHT - 8.));
+        let height = shot.logical(foot_start + at(foot_run) - top);
+        assert!(
+            (height - picker::CONTAINER_HEIGHT).abs() <= 1.5,
+            "the dialog is {height} px tall, want 568"
+        );
+        let corner = at(8.);
+        assert!(
+            !shot.is_surface(left + corner, top + corner),
+            "a 28 px corner leaves no surface 8 px in"
+        );
+        assert!(shot.is_surface(left + 4 * corner, top + 4 * corner), "and surface 32 px in");
+        let header_bottom = top + at(picker::HEADER_CONTAINER_HEIGHT);
+        let mid_x = left + at(picker::CONTAINER_WIDTH / 2.);
+        assert!(!shot.is_surface(mid_x, header_bottom - 1), "a rule closes the header at 120 px");
+        assert!(shot.is_surface(mid_x, header_bottom - at(3.)), "surface just above the rule");
+        assert!(shot.is_surface(mid_x, header_bottom + at(3.)), "and just below it");
+        let cell = picker::RECOMMENDED_SIZE_FOR_ACCESSIBILITY;
+        let grid_top = picker::HEADER_CONTAINER_HEIGHT + picker::MONTH_YEAR_HEIGHT + cell;
+        let cell_origin = |day: usize| {
+            let (row, column) = picker_cell(day);
+            (
+                left + at(picker::HORIZONTAL_PADDING + column as f32 * cell),
+                top + at(grid_top + row as f32 * cell),
+            )
+        };
+        let (x, y) = cell_origin(PICKER_SELECTED);
+        let selected = shot.not_surface_box(x, y, at(cell));
+        assert_eq!(
+            selected,
+            (4., 4., 40., 40.),
+            "the selected day fills a 40 px circle 4 px into its cell"
+        );
+        // Its number is white on the fill: light pixels somewhere inside the circle's middle.
+        let light_inside = (y + at(16.)..y + at(32.))
+            .flat_map(|yy| (x + at(12.)..x + at(36.)).map(move |xx| (xx, yy)))
+            .filter(|&(xx, yy)| shot.is_light(xx, yy))
+            .count();
+        assert!(light_inside > 0, "its number is light on the fill");
+        let (x, y) = cell_origin(PICKER_TODAY);
+        let today = shot.not_surface_box(x, y, at(cell));
+        assert_eq!(today, (4., 4., 40., 40.), "today is ringed by a 40 px circle: {today:?}");
+        let ring = (x + at(4.)..x + at(cell))
+            .take_while(|&xx| !shot.is_surface(xx, y + at(cell / 2.)))
+            .count();
+        assert!(
+            (shot.logical(ring as u32) - picker::DATE_TODAY_CONTAINER_OUTLINE_WIDTH).abs() <= 0.5,
+            "a 1 px ring"
+        );
+        let (x, y) = cell_origin(PICKER_SELECTED + 1);
+        let plain = shot.not_surface_box(x, y, at(cell));
+        assert!(plain.2 < 20. && plain.3 < 20., "a plain day is only its number: {plain:?}");
+        let below = top + at(picker::CONTAINER_HEIGHT + 3.);
         assert!(
             !shot.is_paper(mid_x, below) && !shot.is_surface(mid_x, below),
             "a shadow falls under the dialog"
