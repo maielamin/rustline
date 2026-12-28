@@ -10,14 +10,14 @@ use gpui::{
 use rustline_design::component::{
     badge, button_filled, button_group_connected as connected, button_group_standard as standard,
     button_small, card_elevated, card_filled, card_outlined, checkbox,
-    combobox_outlined as combobox,
+    combobox_outlined as combobox, date_input_modal as date_input,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
 pub const WIDTH: f32 = 960.;
-pub const HEIGHT: f32 = 520.;
+pub const HEIGHT: f32 = 672.;
 /// GPUI's inspector pane, which holds the Rustline panel, is 30 rem wide.
 pub const PANEL: f32 = 480.;
 
@@ -366,6 +366,106 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
         .collect()
 }
 
+/// A dialog's surface and the words in this one.
+pub const DIALOG_SURFACE: u32 = 0xffffff;
+
+/// The stand-in field's sizes, the Combobox row's values until Text input's file is read.
+const DATE_FIELD_HEIGHT: f32 = 56.;
+
+const DATE_FIELD_CORNER: f32 = 4.;
+
+const DATE_FIELD_PADDING: f32 = 16.;
+
+const DATE_FIELD_LABEL_CUT: f32 = 4.;
+
+/// The gallery's own spaces round the field and after the actions, not Material's.
+const DIALOG_PADDING: f32 = 24.;
+
+const DIALOG_ACTIONS_END: f32 = 32.;
+
+pub const DATE_INPUT_SUPPORTING: &str = "Select date";
+
+pub const DATE_INPUT_HEADLINE: &str = "Enter date";
+
+pub const DATE_INPUT_VALUE: &str = "17/08/2026";
+
+/// The date input dialog at its token size: a header 120 px tall with supporting text and a
+/// headline, a rule under it, an outlined field for the date, and the two actions at the foot.
+/// The field and the actions borrow from the Combobox and Button rows; their own files are read
+/// under Text input and Button.
+pub fn date_input_dialog() -> Div {
+    let header = div()
+        .h(px(date_input::HEADER_CONTAINER_HEIGHT))
+        .w(px(date_input::HEADER_CONTAINER_WIDTH))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .pt(px(date_input::HEADER_PADDING_TOP))
+        .pb(px(date_input::HEADER_PADDING_BOTTOM))
+        .pl(px(date_input::HEADER_PADDING_START))
+        .pr(px(date_input::HEADER_PADDING_END))
+        // The rule under the header is its bottom edge, inside the 120 px.
+        .border_b(px(1.))
+        .border_color(tint(INK, 0.12))
+        .child(
+            typed(div(), date_input::HEADER_SUPPORTING_TEXT_FONT)
+                .text_color(tint(INK, 0.6))
+                .child(DATE_INPUT_SUPPORTING),
+        )
+        .child(
+            typed(div(), date_input::HEADER_HEADLINE_FONT)
+                .text_color(rgb(INK))
+                .child(DATE_INPUT_HEADLINE),
+        );
+    let label = typed(div(), typescale::BODY_SMALL)
+        .absolute()
+        .top(px(-typescale::BODY_SMALL.line_height / 2.))
+        .left(px(DATE_FIELD_PADDING - DATE_FIELD_LABEL_CUT))
+        .px(px(DATE_FIELD_LABEL_CUT))
+        .bg(rgb(DIALOG_SURFACE))
+        .text_color(tint(INK, 0.6))
+        .child("Date");
+    let field = div()
+        .relative()
+        .child(
+            div()
+                .h(px(DATE_FIELD_HEIGHT))
+                .w_full()
+                .rounded(px(DATE_FIELD_CORNER))
+                .border(px(1.))
+                .border_color(tint(INK, 0.6))
+                .flex()
+                .items_center()
+                .pl(px(DATE_FIELD_PADDING))
+                .child(
+                    typed(div(), typescale::BODY_LARGE)
+                        .text_color(rgb(INK))
+                        .child(DATE_INPUT_VALUE),
+                ),
+        )
+        .child(label);
+    let actions = div()
+        .flex()
+        .justify_end()
+        .gap(px(SPACE_400))
+        .pr(px(DIALOG_ACTIONS_END))
+        .pb(px(DIALOG_PADDING))
+        .children(
+            ["Cancel", "OK"]
+                .map(|word| typed(div(), typescale::LABEL_LARGE).text_color(rgb(INK)).child(word)),
+        );
+    shaped(div(), date_input::CONTAINER_SHAPE)
+        .w(px(date_input::CONTAINER_WIDTH))
+        .h(px(date_input::CONTAINER_HEIGHT))
+        .bg(rgb(DIALOG_SURFACE))
+        .shadow(shadows(date_input::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .child(header)
+        .child(div().flex_1().px(px(DIALOG_PADDING)).pt(px(DIALOG_PADDING)).child(field))
+        .child(actions)
+}
+
 /// A combobox in the gallery is narrower than Compose's 280 px minimum, so five fit in a row.
 pub const COMBOBOX_WIDTH: f32 = 144.;
 
@@ -621,7 +721,10 @@ pub const COMPONENTS: [&str; 60] = [
 
 /// Which components have a page so far.
 pub fn has_page(name: &str) -> bool {
-    matches!(name, "Badge" | "Button" | "Button group" | "Card" | "Checkbox" | "Combobox")
+    matches!(
+        name,
+        "Badge" | "Button" | "Button group" | "Card" | "Checkbox" | "Combobox" | "Date input"
+    )
 }
 
 /// The gallery's own files, for the one icon it draws: a grid, for the library of components.
@@ -797,6 +900,14 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Date input page: the dialog at full size on the left, since it is taller than a
+    /// heading leaves room for, and the heading beside it.
+    fn date_input_page(&self, cx: &mut Context<Self>) -> Div {
+        div().flex().items_start().gap(px(SPACE_600)).child(date_input_dialog()).child(
+            div().flex_1().child(self.header("Date input", "The dialog, with a date typed", cx)),
+        )
+    }
+
     /// The Combobox page: the outlined field at rest, hovered, focused and disabled, then open
     /// with its menu under it.
     fn combobox_page(&self, cx: &mut Context<Self>) -> Div {
@@ -906,6 +1017,7 @@ impl Render for Gallery {
             Some("Card") => self.card_page(cx),
             Some("Checkbox") => self.checkbox_page(cx),
             Some("Combobox") => self.combobox_page(cx),
+            Some("Date input") => self.date_input_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
