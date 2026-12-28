@@ -12,12 +12,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Card | Card (elevated, filled, outlined) | container, outline, shadow | `ElevatedCardTokens`, `FilledCardTokens`, `OutlinedCardTokens`, `ElevationTokens`, version 41.1.19; shadow shapes from Material Web's `_elevation.scss` | All three kinds in enabled, hovered, focused, pressed, dragged and disabled | |
 | Checkbox | Checkbox | container, icon, outline, state layer | `CheckboxTokens`, version 41.1.19 | Unselected and selected in enabled, hovered, focused, pressed and disabled | |
 | Combobox | Exposed dropdown menu, also called autocomplete (outlined) | container, outline, label text, input text, trailing icon, menu container | `OutlinedAutocompleteTokens`, version 41.1.19; field and menu sizes from `TextFieldDefaults.kt`, `Menu.kt`, `ExposedDropdownMenu.kt` | Outlined, with a value: enabled, hovered, focused, disabled, open | |
+| Date input | Date picker, input mode (the modal) | container, header, headline, supporting text | `DateInputModalTokens`, version v0_161 | The dialog at full size with a date typed | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Date input
 - Datepicker
 - Drawer
 - Dropdown menu
