@@ -248,6 +248,13 @@ The Component Gallery's Fieldset is HTML's group of related fields under one leg
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for fieldset, which found nothing.
 - **Left as it is:** a group of fields in a Rustline app is a heading in the type scale over Text input rows, with the reference spacing between them.
 
+### File: Material has no tokens, so there is no row
+
+The Component Gallery's File is a document shown on screen, with its name, kind and size. Material has no component for it: a file is a list item with a leading icon, or a card. Google's Jetpack Compose token set has no file for it; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for file, which found only Lists and Cards.
+- **Left as it is:** a file in a Rustline app is a List row or a Card row, with the file's icon as its leading icon.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
