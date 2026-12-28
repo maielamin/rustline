@@ -255,6 +255,13 @@ The Component Gallery's File is a document shown on screen, with its name, kind 
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for file, which found only Lists and Cards.
 - **Left as it is:** a file in a Rustline app is a List row or a Card row, with the file's icon as its leading icon.
 
+### File upload: Material has no tokens, so there is no row
+
+The Component Gallery's File upload is the drop zone or button that takes a file from the person's machine. Material has no component for it; picking a file is the platform's dialog, and the button that opens it is a Button. Google's Jetpack Compose token set has no file for it; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for file upload, which found nothing.
+- **Left as it is:** an upload in a Rustline app is a Button that opens the system's file dialog, and a Progress bar while the file goes up.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
