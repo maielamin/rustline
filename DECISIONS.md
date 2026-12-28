@@ -234,6 +234,13 @@ The Component Gallery's Dropdown menu is Material's menu, and Google's `MenuToke
 - **Left as it is:** the icons are Google's `content_cut`, `content_copy` and `content_paste` symbols, kept beside the grid icon under the same licence.
 - **Left as it is:** the `elevation` module, the same text as on the Card, Combobox, Date input, Datepicker and Drawer branches.
 
+### Empty state: Material has no tokens, so there is no row
+
+The Component Gallery's Empty state is what a list, a search or a page shows when it has nothing to show: a picture, a line, and often a button. Material 3 writes about it in its guidance for lists and search, but has no component for it. Google's Jetpack Compose token set has no file for it; Material Web's token set has none; and the Material 3 site has no component page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for empty state, which found only guidance pages, under Lists and Search.
+- **Left as it is:** an empty state in a Rustline app is a layout of an image, text in the type scale and a Button. Each part comes from its own row.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
