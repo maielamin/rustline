@@ -11,7 +11,7 @@ use rustline_design::component::{
     app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
     button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
     checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-    date_picker_modal as picker, menu, navigation_drawer as drawer,
+    date_picker_modal as picker, icon, menu, navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -218,6 +218,31 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The symbols the Icon page shows, each at the token size.
+pub const ICON_SYMBOLS: [(&str, &str); 4] = [
+    ("Home", "icons/home.svg"),
+    ("Settings", "icons/settings.svg"),
+    ("Favourite", "icons/favorite.svg"),
+    ("Notifications", "icons/notifications.svg"),
+];
+
+/// The checkbox's 18 px, then the sizes Google draws each symbol at. Google has no 18 px file, so
+/// that one is the 24 px file scaled down, as in the checkbox. The others each have their own file,
+/// because the lines are drawn thinner for their size as the symbol grows; stretching the 24 px one
+/// would make them heavy.
+pub const ICON_SIZES: [(f32, &str, &str); 5] = [
+    (checkbox::ICON_SIZE, "18 px, in checkbox", "icons/home.svg"),
+    (20., "20 px", "icons/home_20.svg"),
+    (icon::SIZE, "24 px, default", "icons/home.svg"),
+    (40., "40 px", "icons/home_40.svg"),
+    (48., "48 px", "icons/home_48.svg"),
+];
+
+/// One symbol in ink, at the size its file is drawn for.
+pub fn symbol(path: &'static str, size: f32) -> Div {
+    div().child(svg().path(path).size(px(size)).text_color(rgb(INK)))
 }
 
 /// A checkbox fixed in one state, built only from its tokens: the 18 px box inside its 40 px
@@ -1030,6 +1055,7 @@ pub fn has_page(name: &str) -> bool {
             | "Drawer"
             | "Dropdown menu"
             | "Header"
+            | "Icon"
     )
 }
 
@@ -1072,6 +1098,16 @@ impl AssetSource for Assets {
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
             }
+            "icons/home_20.svg" => {
+                Some(include_bytes!("../assets/icons/home_20.svg").as_slice().into())
+            }
+            "icons/home_40.svg" => {
+                Some(include_bytes!("../assets/icons/home_40.svg").as_slice().into())
+            }
+            "icons/home_48.svg" => {
+                Some(include_bytes!("../assets/icons/home_48.svg").as_slice().into())
+            }
+            "icons/home.svg" => Some(include_bytes!("../assets/icons/home.svg").as_slice().into()),
             "icons/inbox.svg" => {
                 Some(include_bytes!("../assets/icons/inbox.svg").as_slice().into())
             }
@@ -1079,10 +1115,16 @@ impl AssetSource for Assets {
             "icons/more_vert.svg" => {
                 Some(include_bytes!("../assets/icons/more_vert.svg").as_slice().into())
             }
+            "icons/notifications.svg" => {
+                Some(include_bytes!("../assets/icons/notifications.svg").as_slice().into())
+            }
             "icons/search.svg" => {
                 Some(include_bytes!("../assets/icons/search.svg").as_slice().into())
             }
             "icons/send.svg" => Some(include_bytes!("../assets/icons/send.svg").as_slice().into()),
+            "icons/settings.svg" => {
+                Some(include_bytes!("../assets/icons/settings.svg").as_slice().into())
+            }
             _ => None,
         })
     }
@@ -1236,6 +1278,21 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Icon page: four symbols at the default 24 px, then one symbol at each size.
+    fn icon_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Icon", "Material Symbols Outlined", cx))
+            .child(captioned(ICON_SYMBOLS.map(|(name, path)| (symbol(path, icon::SIZE), name))))
+            .child(
+                section("Sizes").child(captioned(
+                    ICON_SIZES.map(|(size, name, path)| (symbol(path, size), name)),
+                )),
+            )
     }
 
     /// The Header page: Material's small top app bar at rest, then scrolled, each across the
@@ -1410,6 +1467,7 @@ impl Render for Gallery {
             Some("Drawer") => self.drawer_page(cx),
             Some("Dropdown menu") => self.dropdown_menu_page(cx),
             Some("Header") => self.header_page(cx),
+            Some("Icon") => self.icon_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

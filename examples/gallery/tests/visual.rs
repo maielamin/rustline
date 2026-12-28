@@ -21,7 +21,7 @@ fn main() {
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
         card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-        date_picker_modal as picker, menu, navigation_drawer as drawer,
+        date_picker_modal as picker, icon, menu, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -153,6 +153,27 @@ fn main() {
                 words.extend(boxes.into_iter().map(|b| self.centre(b)));
             }
             words
+        }
+
+        /// The box round all ink between two rows and two columns, in logical pixels:
+        /// (left, top, width, height) from the region's corner.
+        fn ink_box(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    if self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80) {
+                        xs = (xs.0.min(x), xs.1.max(x));
+                        ys = (ys.0.min(y), ys.1.max(y));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x0),
+                self.logical(ys.0 - y0),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// Whether a pixel is the bar's white, within a shade.
@@ -1244,6 +1265,62 @@ fn main() {
             "the second bar's menu button is not hovered"
         );
         cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Icon: four symbols in a row, each drawn in a 24 px box. A symbol's ink stays inside its
+    // box and fills most of it; the boxes sit at the column pitch the captions set.
+    open(&mut cx, "Icon");
+    {
+        let shot = picture(&mut cx, "icon");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The captions are grey, so the ink words are the four symbols, the title Sizes, then the
+        // same symbol at five sizes. Each is found at its middle, and its box is centred there.
+        let words = shot.ink_words();
+        assert_eq!(words.len(), 10, "four symbols, a title and five sizes in ink: {words:?}");
+        let (items, sizes) = (&words[..4], &words[5..]);
+        let mut last_right = 0.;
+        for (i, item) in items.iter().enumerate() {
+            // The symbol's box is centred over its caption; look 16 px either side of its middle.
+            let centre = (f32::from(item.x) * s) as u32;
+            let row_top = (f32::from(item.y) * s) as u32 - at(icon::SIZE / 2.);
+            let (l, t, w, h) =
+                shot.ink_box(centre - at(16.), centre + at(16.), row_top, row_top + at(icon::SIZE));
+            assert!(w <= icon::SIZE && h <= icon::SIZE, "symbol {i} is inside 24 px: {w} by {h}");
+            assert!(w >= 14. && h >= 14., "symbol {i} fills most of its box: {w} by {h}");
+            assert!(
+                t >= 0. && t + h <= icon::SIZE,
+                "symbol {i} sits inside the box's rows: {t} + {h}"
+            );
+            let left = shot.logical(centre - at(16.)) + l;
+            assert!(left > last_right, "symbols run left to right: {left} after {last_right}");
+            last_right = left + w;
+        }
+        // Home at each size: how wide its ink is, and how thick its left wall is, from the
+        // numbers in Google's files. The wall is what a stretched 24 px file would get wrong.
+        for (item, (size, wide, wall)) in sizes.iter().zip([
+            (18., 12., 1.5),
+            (20., 12., 1.5),
+            (24., 16., 2.),
+            (40., 26.7, 2.8),
+            (48., 32., 3.),
+        ]) {
+            // They stand on one line, so the middle of the row is the tallest one's middle only.
+            let (x, row) = ((f32::from(item.x) * s) as u32, (f32::from(item.y) * s) as u32);
+            let (l, t, w, h) = shot.ink_box(x - at(26.), x + at(26.), row - at(26.), row + at(26.));
+            assert!((w - wide).abs() <= 1.5, "home at {size} px is {w} px wide, want {wide}");
+            assert!(h <= size, "home at {size} px is inside its box: {h}");
+            let start = x - at(26.) + at(l);
+            // Halfway down the ink, under the roof.
+            let y = row - at(26.) + at(t + h / 2.);
+            let ink = |x: u32| shot.image.get_pixel(x, y).0.iter().take(3).all(|&c| c < 80);
+            let from = (start..x).find(|&x| ink(x)).expect("a left wall");
+            let thick = shot.logical((from..x).take_while(|&x| ink(x)).count() as u32);
+            assert!(
+                thick > wall - 1.1 && thick <= wall + 0.6,
+                "home at {size} px has a {thick} px wall, want {wall}"
+            );
+        }
     }
 
     // Button again, last, through the library.
