@@ -17,12 +17,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Drawer | Navigation drawer (standard, modal) | container, active indicator, icon, label text, headline, large badge label | `NavigationDrawerTokens`, version v0_210; item paddings from `NavigationDrawer.kt` | Modal, the page's full height, one destination active | |
 | Dropdown menu | Menu (dropdown) | container, list item, label text, leading icon, trailing icon | `MenuTokens`, version 41.1.19; item and padding sizes from `Menu.kt`, icon sizes from `ListTokens` | Three items, open: text only, with leading icons | |
 | Header | Top app bar (small) | container, navigation icon, title, subtitle, action icons, avatar, search field | `AppBarTokens` and `AppBarSmallTokens`, version 41.1.19; end padding and title inset from `AppBar.kt` | Small, across the page: at rest, scrolled | |
+| Icon | Icon (a Material Symbol) | the symbol | Material Web's `_md-comp-icon.scss`, two tokens; the size agrees with Compose's `Icon.kt` default | Four outlined symbols at 24 px | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Icon
 - List
 - Modal
 - Navigation

@@ -21,7 +21,7 @@ fn main() {
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
         card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-        date_picker_modal as picker, menu, navigation_drawer as drawer,
+        date_picker_modal as picker, icon, menu, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -153,6 +153,27 @@ fn main() {
                 words.extend(boxes.into_iter().map(|b| self.centre(b)));
             }
             words
+        }
+
+        /// The box round all ink between two rows and two columns, in logical pixels:
+        /// (left, top, width, height) from the region's corner.
+        fn ink_box(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    if self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80) {
+                        xs = (xs.0.min(x), xs.1.max(x));
+                        ys = (ys.0.min(y), ys.1.max(y));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x0),
+                self.logical(ys.0 - y0),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// Whether a pixel is the bar's white, within a shade.
@@ -1244,6 +1265,36 @@ fn main() {
             "the second bar's menu button is not hovered"
         );
         cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Icon: four symbols in a row, each drawn in a 24 px box. A symbol's ink stays inside its
+    // box and fills most of it; the boxes sit at the column pitch the captions set.
+    open(&mut cx, "Icon");
+    {
+        let shot = picture(&mut cx, "icon");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The captions are grey, so the row's ink words are the four symbols, each found at its
+        // middle. Its 24 px box is centred there.
+        let items = shot.ink_words();
+        assert_eq!(items.len(), 4, "four symbols in ink: {items:?}");
+        let mut last_right = 0.;
+        for (i, item) in items.iter().enumerate() {
+            // The symbol's box is centred over its caption; look 16 px either side of its middle.
+            let centre = (f32::from(item.x) * s) as u32;
+            let row_top = (f32::from(item.y) * s) as u32 - at(icon::SIZE / 2.);
+            let (l, t, w, h) =
+                shot.ink_box(centre - at(16.), centre + at(16.), row_top, row_top + at(icon::SIZE));
+            assert!(w <= icon::SIZE && h <= icon::SIZE, "symbol {i} is inside 24 px: {w} by {h}");
+            assert!(w >= 14. && h >= 14., "symbol {i} fills most of its box: {w} by {h}");
+            assert!(
+                t >= 0. && t + h <= icon::SIZE,
+                "symbol {i} sits inside the box's rows: {t} + {h}"
+            );
+            let left = shot.logical(centre - at(16.)) + l;
+            assert!(left > last_right, "symbols run left to right: {left} after {last_right}");
+            last_right = left + w;
+        }
     }
 
     // Button again, last, through the library.

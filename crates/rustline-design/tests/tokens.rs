@@ -1,7 +1,7 @@
 use rustline_design::component::{
     app_bar_small as app_bar, badge, button_group_connected, button_group_standard, button_small,
     card_elevated, card_filled, card_outlined, checkbox, combobox_outlined as combobox,
-    date_input_modal, date_picker_modal as picker, menu, navigation_drawer as drawer,
+    date_input_modal, date_picker_modal as picker, icon, menu, navigation_drawer as drawer,
 };
 use rustline_design::reference::*;
 use rustline_design::system::{Corner, elevation, target, typescale};
@@ -44,6 +44,14 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn an_icon_is_24_px_in_the_symbols_font() {
+    assert_eq!(icon::SIZE, 24.);
+    assert_eq!(icon::FONT, "Material Symbols Outlined");
+    // Half the 48 px target, so an icon button centres it with 12 px all round.
+    assert_eq!(2. * icon::SIZE, target::MINIMUM);
 }
 
 #[test]
