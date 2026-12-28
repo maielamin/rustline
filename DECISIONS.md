@@ -284,6 +284,13 @@ The Component Gallery's Heading is a title over a section of text. In Material t
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for heading, which found only the Typography pages.
 - **Left as it is:** the gallery's page titles are set in Title Large, and its section titles in Title Small, from that module.
 
+### Hero: Material has no tokens, so there is no row
+
+The Component Gallery's Hero is the large opening band of a web page, with a headline, a line and a call to action over a picture. Material has nothing like it. Google's Jetpack Compose token set has no file for it; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for hero, which found nothing.
+- **Left as it is:** a hero in a Rustline app is Display or Headline type over an image, with a Button, each from its own row.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
