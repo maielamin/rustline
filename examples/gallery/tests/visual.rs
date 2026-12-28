@@ -959,7 +959,25 @@ fn main() {
             "a shadow falls off the right edge"
         );
 
-        // Hovering an item tints the same pill the active one fills: same box, same round ends.
+        // The item's corners are the drawer's own: going down from the top edge of each, the
+        // right end is cut back by the same amount.
+        let cut = |edge: u32, y: u32, drawn: &dyn Fn(u32, u32) -> bool| {
+            (0..at(40.)).find(|&i| drawn(edge - 1 - i, y)).map(|i| shot.logical(i))
+        };
+        let item_right = left + at(drawer::ITEM_PADDING + drawer::ACTIVE_INDICATOR_WIDTH);
+        // Only solid pixels count on both, so soft edges are left out of each the same way.
+        let solid = shot.image.get_pixel(left + at(180.), row_top + at(6.)).0;
+        for y in 0..at(20.) {
+            let container = cut(right, top + y, &|x, y| shot.is_surface_drawer(x, y));
+            let item = cut(item_right, row_top + y, &|x, y| shot.image.get_pixel(x, y).0 == solid);
+            let gap = container.zip(item).map(|(c, i)| (c - i).abs());
+            assert!(
+                gap.is_some_and(|g| g <= 1.5),
+                "row {y}: the item's corner matches the drawer's: {item:?}, {container:?}"
+            );
+        }
+
+        // Hovering an item tints the same shape the active one fills: same box, same corners.
         let over = |item: f32| {
             let y = row_top + at((item + 0.5) * drawer::ACTIVE_INDICATOR_HEIGHT);
             point(px(shot.logical(left + at(180.))), px(shot.logical(y)))

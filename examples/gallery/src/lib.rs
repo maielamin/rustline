@@ -384,7 +384,8 @@ pub const DRAWER_ITEMS: [(&str, &str); 4] = [
 /// in and 12 px apart. The active one is filled.
 fn drawer_item((label, icon): (&'static str, &'static str), active: bool) -> Div {
     let colour = if active { DRAWER_SURFACE } else { INK };
-    let mut pill = shaped(div(), drawer::ACTIVE_INDICATOR_SHAPE)
+    // Material's indicator is fully round. The designer asked for the drawer's own corner here.
+    let mut pill = shaped(div(), drawer::CONTAINER_END_CORNER)
         .w(px(drawer::ACTIVE_INDICATOR_WIDTH))
         .h(px(drawer::ACTIVE_INDICATOR_HEIGHT))
         .flex()
@@ -394,7 +395,7 @@ fn drawer_item((label, icon): (&'static str, &'static str), active: bool) -> Div
         .gap(px(drawer::ITEM_ICON_LABEL_SPACE))
         .child(svg().path(icon).size(px(drawer::ICON_SIZE)).text_color(rgb(colour)))
         .child(typed(div(), drawer::LABEL_TEXT_FONT).text_color(rgb(colour)).child(label));
-    // The state layer goes on the pill itself, so a hover has the pill's own round ends.
+    // The state layer goes on the item itself, so a hover has the same corners.
     let (under, layer) = if active { (INK, DRAWER_SURFACE) } else { (DRAWER_SURFACE, INK) };
     if active {
         pill = pill.bg(rgb(INK));
