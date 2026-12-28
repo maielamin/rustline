@@ -394,9 +394,12 @@ fn drawer_item((label, icon): (&'static str, &'static str), active: bool) -> Div
         .gap(px(drawer::ITEM_ICON_LABEL_SPACE))
         .child(svg().path(icon).size(px(drawer::ICON_SIZE)).text_color(rgb(colour)))
         .child(typed(div(), drawer::LABEL_TEXT_FONT).text_color(rgb(colour)).child(label));
+    // The state layer goes on the pill itself, so a hover has the pill's own round ends.
+    let (under, layer) = if active { (INK, DRAWER_SURFACE) } else { (DRAWER_SURFACE, INK) };
     if active {
         pill = pill.bg(rgb(INK));
     }
+    pill = pill.hover(move |style| style.bg(layered(under, layer, state::HOVER_OPACITY)));
     div().px(px(drawer::ITEM_PADDING)).child(pill)
 }
 

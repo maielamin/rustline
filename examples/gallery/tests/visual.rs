@@ -891,6 +891,9 @@ fn main() {
     // off its right edge.
     open(&mut cx, "Drawer");
     {
+        // The pointer is still where the library's name was; off the items, nothing is hovered.
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
         let shot = picture(&mut cx, "drawer");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
@@ -955,6 +958,39 @@ fn main() {
             !shot.is_paper(beside, mid_y) && !shot.is_surface_drawer(beside, mid_y),
             "a shadow falls off the right edge"
         );
+
+        // Hovering an item tints the same pill the active one fills: same box, same round ends.
+        let over = |item: f32| {
+            let y = row_top + at((item + 0.5) * drawer::ACTIVE_INDICATOR_HEIGHT);
+            point(px(shot.logical(left + at(180.))), px(shot.logical(y)))
+        };
+        cx.simulate_mouse_move(window, over(1.), None, none);
+        let hover = picture(&mut cx, "drawer-hover");
+        let row = row_top + at(drawer::ACTIVE_INDICATOR_HEIGHT);
+        let tinted = hover.not_surface_box_drawer(
+            left,
+            row,
+            at(drawer::CONTAINER_WIDTH),
+            at(drawer::ACTIVE_INDICATOR_HEIGHT),
+        );
+        assert_eq!(tinted, pill, "a hovered item's tint is the active pill's box");
+        // Row by row, the tint starts where the active pill does, so the curves are the same.
+        let start = |shot: &Picture, y: u32| {
+            (left..right).find(|&x| !shot.is_surface_drawer(x, y)).map(|x| shot.logical(x - left))
+        };
+        for y in 0..at(drawer::ACTIVE_INDICATOR_HEIGHT) {
+            let (active, hovered) = (start(&shot, row_top + y), start(&hover, row + y));
+            let gap = active.zip(hovered).map(|(a, h)| (a - h).abs());
+            assert!(
+                gap.is_some_and(|g| g <= 1.5),
+                "row {y}: the hovered end follows the active pill's: {hovered:?}, {active:?}"
+            );
+        }
+        let fill = |shot: &Picture| shot.image.get_pixel(left + at(180.), row_top + at(6.)).0;
+        cx.simulate_mouse_move(window, over(0.), None, none);
+        let active_hover = picture(&mut cx, "drawer-hover-active");
+        assert_ne!(fill(&active_hover), fill(&shot), "the active item answers a hover too");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.
