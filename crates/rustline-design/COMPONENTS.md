@@ -23,7 +23,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 
 - Header
 - Icon
-- Link
 - List
 - Modal
 - Navigation
@@ -73,6 +72,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - Footer: a page's foot; Material's bottom app bar is a phone toolbar, not a page footer. See "Footer: Material has no tokens, so there is no row".
 - Form: a layout of fields and buttons, each its own component. See "Form: Material has no tokens, so there is no row".
 - Hero: a web page's opening banner; Material has nothing like it. See "Hero: Material has no tokens, so there is no row".
+- Link: a word that opens a page; Material has no link, only the text button. See "Link: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
