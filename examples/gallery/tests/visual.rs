@@ -10,8 +10,8 @@ fn main() {
 fn main() {
     use gallery::{
         Assets, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS, DIALOG_SURFACE,
-        DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER,
-        PICKER_SELECTED, PICKER_TODAY, WIDTH, has_page, picker_cell,
+        DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, MENU_SURFACE,
+        PAPER, PICKER_SELECTED, PICKER_TODAY, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -21,7 +21,7 @@ fn main() {
     use rustline_design::component::{
         badge, button_group_connected as connected, button_small, card_outlined, checkbox,
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
-        navigation_drawer as drawer,
+        menu, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -155,6 +155,13 @@ fn main() {
             words
         }
 
+        /// Whether a pixel is the menu's white, within a shade.
+        fn is_surface_dropdown_menu(&self, x: u32, y: u32) -> bool {
+            let s = [(MENU_SURFACE >> 16) as u8, (MENU_SURFACE >> 8) as u8, MENU_SURFACE as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
         /// Whether a pixel is lighter than mid grey in every channel.
         fn is_light(&self, x: u32, y: u32) -> bool {
             self.image.get_pixel(x, y).0[..3].iter().all(|&c| c > 160)
@@ -189,6 +196,35 @@ fn main() {
             let down =
                 (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
             (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The rows of ink, as (top, bottom) in device pixels, between two columns and two rows.
+        fn ink_rows(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> Vec<(u32, u32)> {
+            let mut rows = Vec::new();
+            let mut open: Option<u32> = None;
+            for y in y0..y1 {
+                let inked =
+                    (x0..x1).any(|x| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80));
+                match (inked, open) {
+                    (true, None) => open = Some(y),
+                    (false, Some(top)) => {
+                        rows.push((top, y));
+                        open = None;
+                    }
+                    _ => {}
+                }
+            }
+            rows
+        }
+
+        /// The first column of ink between two rows, from a left edge, in logical pixels.
+        fn first_ink_column(&self, x0: u32, y0: u32, y1: u32) -> f32 {
+            let x = (x0..self.width)
+                .find(|&x| {
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80))
+                })
+                .unwrap();
+            self.logical(x - x0)
         }
 
         /// The box round everything that is not surface inside a rectangle, in logical pixels:
@@ -1009,6 +1045,84 @@ fn main() {
         let active_hover = picture(&mut cx, "drawer-hover-active");
         assert_ne!(fill(&active_hover), fill(&shot), "the active item answers a hover too");
         cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Dropdown menu: two white menus on the paper. The text one is the 112 px minimum wide and
+    // 160 px tall, with a 4 px corner, its three labels 48 px apart and 12 px in. The icon one
+    // puts a 24 px icon at 12 px and the label 12 px after it.
+    open(&mut cx, "Dropdown menu");
+    {
+        let shot = picture(&mut cx, "dropdown-menu");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The first menu's left edge is the page margin and its top is under the header and the
+        // page's 48 px gap; probe 4 px in, inside the left padding, 200 px down.
+        let probe = (at(48. + 4.), at(200.));
+        let (top, height) = shot.surface_run_down(probe.0, probe.1);
+        let menu_height = 2. * menu::VERTICAL_PADDING + 3. * menu::ITEM_CONTAINER_HEIGHT;
+        assert!(
+            (height - menu_height).abs() <= 1.,
+            "the text menu is {height} px tall, want {menu_height}"
+        );
+        let (left, width) = shot.surface_run_across(probe.0, top + at(4.));
+        assert!(
+            (width - menu::ITEM_MIN_WIDTH).abs() <= 1.,
+            "the text menu is {width} px wide, want 112"
+        );
+        assert!(
+            !shot.is_surface_dropdown_menu(left, top),
+            "a 4 px corner leaves the corner pixel off the surface"
+        );
+        assert!(shot.is_surface_dropdown_menu(left + at(4.), top + at(4.)), "and surface 4 px in");
+        let right = left + at(width);
+        let bottom = top + at(height);
+        let rows = shot.ink_rows(left, right, top, bottom);
+        assert_eq!(rows.len(), 3, "three labels in ink: {rows:?}");
+        let pitch = shot.logical(rows[1].0 - rows[0].0);
+        assert!(
+            (pitch - menu::ITEM_CONTAINER_HEIGHT).abs() <= 1.,
+            "labels {pitch} px apart, want 48"
+        );
+        let first_middle = shot.logical((rows[0].0 + rows[0].1) / 2 - top);
+        assert!(
+            (first_middle - (menu::VERTICAL_PADDING + menu::ITEM_CONTAINER_HEIGHT / 2.)).abs()
+                <= 2.,
+            "the first label is centred in its 48 px: {first_middle}"
+        );
+        let inset = shot.first_ink_column(left, rows[0].0, rows[0].1);
+        assert!(
+            (inset - menu::ITEM_HORIZONTAL_PADDING).abs() <= 2.,
+            "the label starts {inset} px in, want about 12"
+        );
+        let below = bottom + at(3.);
+        assert!(
+            !shot.is_paper(left + at(56.), below)
+                && !shot.is_surface_dropdown_menu(left + at(56.), below),
+            "a shadow falls under the menu"
+        );
+        // The icon menu, 32 px further right: the icon's ink starts within its box at 12 px, and
+        // the label's ink starts after 12 + 24 + 12.
+        let (left2, width2) = shot.surface_run_across(right + at(32. + 4.), top + at(4.));
+        // Icon, gap and the longest label fit inside the minimum too.
+        assert!(
+            (width2 - menu::ITEM_MIN_WIDTH).abs() <= 1.,
+            "the icon menu is {width2} px wide, want 112"
+        );
+        let rows2 = shot.ink_rows(left2, left2 + at(width2), top, bottom);
+        assert_eq!(rows2.len(), 3, "three icon rows in ink: {rows2:?}");
+        let icon_start = shot.first_ink_column(left2, rows2[0].0, rows2[0].1);
+        assert!(
+            (12. ..16.).contains(&icon_start),
+            "the icon's ink starts inside its box at 12 px: {icon_start}"
+        );
+        let label_start = shot.first_ink_column(left2 + at(12. + 24. + 4.), rows2[0].0, rows2[0].1)
+            + 12.
+            + 24.
+            + 4.;
+        assert!(
+            (48. ..52.).contains(&label_start),
+            "the label starts after icon and gap, at about 48 px: {label_start}"
+        );
     }
 
     // Button again, last, through the library.
