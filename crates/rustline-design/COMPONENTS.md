@@ -22,7 +22,6 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
 - Header
-- Hero
 - Icon
 - Image
 - Label
@@ -75,6 +74,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - File: a document shown as an item; Material shows files as list items or cards. See "File: Material has no tokens, so there is no row".
 - Footer: a page's foot; Material's bottom app bar is a phone toolbar, not a page footer. See "Footer: Material has no tokens, so there is no row".
 - Form: a layout of fields and buttons, each its own component. See "Form: Material has no tokens, so there is no row".
+- Hero: a web page's opening banner; Material has nothing like it. See "Hero: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
