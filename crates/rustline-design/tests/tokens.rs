@@ -1,7 +1,7 @@
 use rustline_design::component::{
-    badge, button_group_connected, button_group_standard, button_small, card_elevated, card_filled,
-    card_outlined, checkbox, combobox_outlined as combobox, date_input_modal,
-    date_picker_modal as picker, menu, navigation_drawer as drawer,
+    app_bar_small as app_bar, badge, button_group_connected, button_group_standard, button_small,
+    card_elevated, card_filled, card_outlined, checkbox, combobox_outlined as combobox,
+    date_input_modal, date_picker_modal as picker, menu, navigation_drawer as drawer,
 };
 use rustline_design::reference::*;
 use rustline_design::system::{Corner, elevation, target, typescale};
@@ -44,6 +44,32 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_small_top_app_bar_matches_googles_files() {
+    assert_eq!(app_bar::CONTAINER_HEIGHT, 64.);
+    assert_eq!(app_bar::CONTAINER_SHAPE, Corner::Radius(0.));
+    assert_eq!(app_bar::CONTAINER_ELEVATION, 0.);
+    assert_eq!(app_bar::ON_SCROLL_CONTAINER_ELEVATION, 3., "level 2 is 3 px");
+    assert_eq!(app_bar::ICON_SIZE, 24.);
+    assert_eq!(app_bar::AVATAR_SIZE, 32.);
+    assert_eq!(app_bar::LEADING_SPACE, 4.);
+    assert_eq!(app_bar::TRAILING_SPACE, 4.);
+    assert_eq!(app_bar::ICON_BUTTON_SPACE, 0.);
+    assert_eq!(app_bar::TITLE_FONT, typescale::TITLE_LARGE);
+    assert_eq!(app_bar::SUBTITLE_FONT, typescale::LABEL_MEDIUM);
+    assert_eq!(app_bar::SEARCH_CONTAINER_HEIGHT, 56.);
+    assert_eq!(app_bar::SEARCH_CONTAINER_SHAPE, Corner::Full);
+}
+
+#[test]
+fn the_title_starts_16_px_in_without_an_icon_and_64_with_one() {
+    assert_eq!(app_bar::HORIZONTAL_PADDING + app_bar::TITLE_INSET, 16.);
+    // With a navigation icon, the title follows its 48 px target and the inset.
+    assert_eq!(app_bar::HORIZONTAL_PADDING + target::MINIMUM + app_bar::TITLE_INSET, 64.);
+    // The bar's height leaves 8 px above and below a 48 px icon button.
+    assert_eq!(app_bar::CONTAINER_HEIGHT - target::MINIMUM, 16.);
 }
 
 #[test]

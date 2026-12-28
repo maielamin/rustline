@@ -9,9 +9,9 @@ fn main() {
 #[cfg(all(target_os = "macos", debug_assertions))]
 fn main() {
     use gallery::{
-        Assets, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS, DIALOG_SURFACE,
-        DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, MENU_SURFACE,
-        PAPER, PICKER_SELECTED, PICKER_TODAY, WIDTH, has_page, picker_cell,
+        Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
+        DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
+        MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -19,9 +19,9 @@ fn main() {
     };
     use image::RgbaImage;
     use rustline_design::component::{
-        badge, button_group_connected as connected, button_small, card_outlined, checkbox,
-        combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
-        menu, navigation_drawer as drawer,
+        app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
+        card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
+        date_picker_modal as picker, menu, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -155,6 +155,13 @@ fn main() {
             words
         }
 
+        /// Whether a pixel is the bar's white, within a shade.
+        fn is_surface_header(&self, x: u32, y: u32) -> bool {
+            let s = [(BAR_SURFACE >> 16) as u8, (BAR_SURFACE >> 8) as u8, BAR_SURFACE as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
         /// Whether a pixel is the menu's white, within a shade.
         fn is_surface_dropdown_menu(&self, x: u32, y: u32) -> bool {
             let s = [(MENU_SURFACE >> 16) as u8, (MENU_SURFACE >> 8) as u8, MENU_SURFACE as u8];
@@ -196,6 +203,25 @@ fn main() {
             let down =
                 (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
             (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The columns of ink between two rows, as (first, last) in device pixels, merged
+        /// across gaps up to 4 logical px, so a word or a glyph is one column.
+        fn ink_columns(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> Vec<(u32, u32)> {
+            let gap = (4. * self.scale) as u32;
+            let mut columns: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                let inked =
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80));
+                if !inked {
+                    continue;
+                }
+                match columns.last_mut() {
+                    Some(last) if x - last.1 <= gap => last.1 = x,
+                    _ => columns.push((x, x)),
+                }
+            }
+            columns
         }
 
         /// The rows of ink, as (top, bottom) in device pixels, between two columns and two rows.
@@ -1123,6 +1149,101 @@ fn main() {
             (48. ..52.).contains(&label_start),
             "the label starts after icon and gap, at about 48 px: {label_start}"
         );
+    }
+
+    // Header: two white bars across the page, 64 px tall and square. In each, four runs of
+    // ink: the menu glyph inside its target 4 px in, the title 64 px in, and the two actions at
+    // the end with their targets touching. The second bar casts a shadow; the first does not.
+    open(&mut cx, "Header");
+    {
+        // The pointer is still where the library's name was; off the icons, nothing is hovered.
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "header");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The first bar's left edge is the page margin. Probe 300 px in, clear of the title.
+        let (top, height) = shot.surface_run_down(at(48. + 300.), at(200.));
+        assert!(
+            (height - app_bar::CONTAINER_HEIGHT).abs() <= 1.,
+            "the bar is {height} px tall, want 64"
+        );
+        let (left, width) = shot.surface_run_across(at(48. + 300.), top + at(4.));
+        assert!((width - (WIDTH - 96.)).abs() <= 1., "the bar runs the page's width: {width}");
+        assert!(shot.is_surface_header(left, top), "the corners are square");
+        let right = left + at(width);
+        let bottom = top + at(height);
+        let columns = shot.ink_columns(left, right, top, bottom);
+        assert_eq!(columns.len(), 4, "menu, title, search, more: {columns:?}");
+        let from_left = |c: (u32, u32)| (shot.logical(c.0 - left), shot.logical(c.1 + 1 - left));
+        let (menu_l, menu_r) = from_left(columns[0]);
+        assert!(
+            menu_l >= 4. + 2. && menu_r <= 4. + 48. - 2.,
+            "the menu glyph sits inside a 48 px target 4 px in: {menu_l}..{menu_r}"
+        );
+        let (title_l, _) = from_left(columns[1]);
+        assert!(
+            (title_l - 64.).abs() <= 2.,
+            "the title starts 64 px in, after padding, target and inset: {title_l}"
+        );
+        let (search_l, search_r) = from_left(columns[2]);
+        let (more_l, more_r) = from_left(columns[3]);
+        let end = width;
+        assert!(
+            more_r <= end - 4. - 2. && more_l >= end - 4. - 48. + 2.,
+            "the last glyph sits inside a target 4 px from the end: {more_l}..{more_r}"
+        );
+        assert!(
+            search_r <= end - 4. - 48. - 2. && search_l >= end - 4. - 96. + 2.,
+            "the search glyph sits in the target before it, touching: {search_l}..{search_r}"
+        );
+        let under = |y: u32| shot.is_paper(left + at(300.), y);
+        assert!(under(bottom + at(2.)), "no shadow under the bar at rest");
+        // The second bar: 24 px gap, caption, 48 px gap below the first.
+        let (top2, height2) =
+            shot.surface_run_down(at(48. + 300.), bottom + at(24. + 20. + 48. + 8.));
+        assert!(
+            (height2 - app_bar::CONTAINER_HEIGHT).abs() <= 1.,
+            "the scrolled bar is {height2} px tall"
+        );
+        let bottom2 = top2 + at(height2);
+        assert!(
+            !under(bottom2 + at(2.)) && !shot.is_surface_header(left + at(300.), bottom2 + at(2.)),
+            "a shadow falls under the scrolled bar"
+        );
+
+        // Hovering an icon button, here at the corner of its 48 px target, tints a 40 px circle in
+        // the middle of it. The other bar's button of the same name stays as it was.
+        let corner = point(px(shot.logical(left) + 4. + 2.), px(shot.logical(top) + 8. + 2.));
+        cx.simulate_mouse_move(window, corner, None, none);
+        let hover = picture(&mut cx, "header-hover");
+        let tint = |y: u32| {
+            let mut drawn = (left..left + at(56.)).filter(|&x| !hover.is_surface_header(x, y));
+            let first = drawn.next()?;
+            let end = drawn.next_back().unwrap_or(first) + 1;
+            Some((shot.logical(first - left), shot.logical(end - left)))
+        };
+        let middle = tint(top + at(32.)).expect("the hovered icon button is tinted");
+        assert!(
+            (middle.0 - 8.).abs() <= 1. && (middle.1 - 48.).abs() <= 1.,
+            "the tint is 40 px across, 4 px inside the target: {middle:?}"
+        );
+        for (y, want) in [(11., None), (53., None), (14., Some(20.)), (50., Some(20.))] {
+            // A 40 px circle is about 17 to 23 px wide 2 px in from its top or bottom edge.
+            let width = tint(top + at(y)).map(|(start, end)| end - start);
+            let same = match (width, want) {
+                (None, None) => true,
+                (Some(w), Some(want)) => (w - want).abs() <= 6.,
+                _ => false,
+            };
+            assert!(same, "the tint is a circle, {y} px down: {width:?}");
+        }
+        let other = (left + at(12.), top2 + at(32.));
+        assert!(
+            hover.is_surface_header(other.0, other.1),
+            "the second bar's menu button is not hovered"
+        );
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.
