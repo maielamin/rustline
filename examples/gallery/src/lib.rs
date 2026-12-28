@@ -8,10 +8,10 @@ use gpui::{
     SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
 };
 use rustline_design::component::{
-    badge, button_filled, button_group_connected as connected, button_group_standard as standard,
-    button_small, card_elevated, card_filled, card_outlined, checkbox,
-    combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
-    menu, navigation_drawer as drawer,
+    app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
+    button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
+    checkbox, combobox_outlined as combobox, date_input_modal as date_input,
+    date_picker_modal as picker, menu, navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -365,6 +365,62 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
             inset: false,
         })
         .collect()
+}
+
+/// The bar's surface and its title.
+pub const BAR_SURFACE: u32 = 0xffffff;
+
+pub const BAR_TITLE: &str = "Inbox";
+
+/// The round part of a small icon button, from Google's `IconButtonSmallTokens`. Its own module
+/// comes with Button's icon buttons.
+const ICON_BUTTON_CONTAINER: f32 = 40.;
+
+/// An icon in its 48 px target, as the icon buttons on a bar are. A hover tints the 40 px circle
+/// Material clips the button to, from anywhere in the target. Their own file is read under Button.
+fn icon_target(path: &'static str) -> Div {
+    let circle = shaped(div(), Corner::Full)
+        .size(px(ICON_BUTTON_CONTAINER))
+        .flex()
+        .items_center()
+        .justify_center()
+        .group_hover(path, |style| style.bg(layered(BAR_SURFACE, INK, state::HOVER_OPACITY)))
+        .child(svg().path(path).size(px(app_bar::ICON_SIZE)).text_color(rgb(INK)));
+    div().group(path).size(px(target::MINIMUM)).flex().items_center().justify_center().child(circle)
+}
+
+/// The small top app bar across the page: 64 px tall, 4 px of padding at either end, a
+/// navigation icon, the title 12 px after it, and two actions touching at the end. Scrolled, it
+/// lifts to level 2.
+pub fn top_app_bar(scrolled: bool) -> Div {
+    let height = if scrolled {
+        app_bar::ON_SCROLL_CONTAINER_ELEVATION
+    } else {
+        app_bar::CONTAINER_ELEVATION
+    };
+    shaped(div(), app_bar::CONTAINER_SHAPE)
+        .w_full()
+        .h(px(app_bar::CONTAINER_HEIGHT))
+        .px(px(app_bar::HORIZONTAL_PADDING))
+        .bg(rgb(BAR_SURFACE))
+        .shadow(shadows(height))
+        .flex()
+        .items_center()
+        .child(icon_target("icons/menu.svg"))
+        .child(
+            typed(div(), app_bar::TITLE_FONT)
+                .flex_1()
+                .pl(px(app_bar::TITLE_INSET))
+                .text_color(rgb(INK))
+                .child(BAR_TITLE),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(px(app_bar::ICON_BUTTON_SPACE))
+                .child(icon_target("icons/search.svg"))
+                .child(icon_target("icons/more_vert.svg")),
+        )
 }
 
 /// A menu's surface and its three items.
@@ -973,6 +1029,7 @@ pub fn has_page(name: &str) -> bool {
             | "Datepicker"
             | "Drawer"
             | "Dropdown menu"
+            | "Header"
     )
 }
 
@@ -1017,6 +1074,13 @@ impl AssetSource for Assets {
             }
             "icons/inbox.svg" => {
                 Some(include_bytes!("../assets/icons/inbox.svg").as_slice().into())
+            }
+            "icons/menu.svg" => Some(include_bytes!("../assets/icons/menu.svg").as_slice().into()),
+            "icons/more_vert.svg" => {
+                Some(include_bytes!("../assets/icons/more_vert.svg").as_slice().into())
+            }
+            "icons/search.svg" => {
+                Some(include_bytes!("../assets/icons/search.svg").as_slice().into())
             }
             "icons/send.svg" => Some(include_bytes!("../assets/icons/send.svg").as_slice().into()),
             _ => None,
@@ -1174,6 +1238,27 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Header page: Material's small top app bar at rest, then scrolled, each across the
+    /// page with its caption beneath.
+    fn header_page(&self, cx: &mut Context<Self>) -> Div {
+        let bar = |scrolled: bool, text: &'static str| {
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(SPACE_300))
+                .child(top_app_bar(scrolled))
+                .child(caption(text))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Header", "Small top app bar", cx))
+            .child(bar(false, "At rest"))
+            .child(bar(true, "Scrolled"))
+    }
+
     /// The Dropdown menu page: the same three items as text, then with leading icons.
     fn dropdown_menu_page(&self, cx: &mut Context<Self>) -> Div {
         div()
@@ -1324,6 +1409,7 @@ impl Render for Gallery {
             Some("Datepicker") => self.datepicker_page(cx),
             Some("Drawer") => self.drawer_page(cx),
             Some("Dropdown menu") => self.dropdown_menu_page(cx),
+            Some("Header") => self.header_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
