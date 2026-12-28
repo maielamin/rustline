@@ -298,6 +298,13 @@ The Component Gallery's Image is a picture on the page, with its fit and its cor
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for image, which found only Cards, Lists and Carousel.
 - **Left as it is:** Google's `ListTokens` holds `ItemLeadingImageWidth` and `ItemLeadingImageHeight` at 56 dp. They come in with List's row, where Material keeps them.
 
+### Label: a part of other components, so there is no row
+
+The Component Gallery's Label is the word or two that names a field or a control. Material has no label component; the label is a part of the text field, the chip, the button, the checkbox row and the switch row, and each of those files sizes its own, such as `OutlinedTextFieldTokens.LabelTextFont` at Body Large. Google's Jetpack Compose token set has no label file; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not give it an anatomy of its own.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-25; a search of m3.material.io for label, which found it only inside Text fields, Chips, Buttons and the selection controls.
+- **Left as it is:** each component's label values come in with its row. Combobox's row already holds the outlined field's, and Text input's will hold the rest.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
