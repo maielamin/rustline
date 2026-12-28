@@ -14,12 +14,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Combobox | Exposed dropdown menu, also called autocomplete (outlined) | container, outline, label text, input text, trailing icon, menu container | `OutlinedAutocompleteTokens`, version 41.1.19; field and menu sizes from `TextFieldDefaults.kt`, `Menu.kt`, `ExposedDropdownMenu.kt` | Outlined, with a value: enabled, hovered, focused, disabled, open | |
 | Date input | Date picker, input mode (the modal) | container, header, headline, supporting text | `DateInputModalTokens`, version v0_161 | The dialog at full size with a date typed | |
 | Datepicker | Date picker, calendar mode (the modal) | container, header, headline, supporting text, month row, weekday labels, date container, today's outline, year container, range selection | `DatePickerModalTokens`, version 41.1.19; cell, month row and side padding from `DatePicker.kt` | The dialog at full size with one date picked and today ringed | |
+| Drawer | Navigation drawer (standard, modal) | container, active indicator, icon, label text, headline, large badge label | `NavigationDrawerTokens`, version v0_210; item paddings from `NavigationDrawer.kt` | Modal, the page's full height, one destination active | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Drawer
 - Dropdown menu
 - Empty state
 - Fieldset

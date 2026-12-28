@@ -10,8 +10,8 @@ fn main() {
 fn main() {
     use gallery::{
         Assets, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS, DIALOG_SURFACE,
-        GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER, PICKER_SELECTED, PICKER_TODAY, WIDTH,
-        has_page, picker_cell,
+        DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, PAPER,
+        PICKER_SELECTED, PICKER_TODAY, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -21,6 +21,7 @@ fn main() {
     use rustline_design::component::{
         badge, button_group_connected as connected, button_small, card_outlined, checkbox,
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
+        navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -159,6 +160,14 @@ fn main() {
             self.image.get_pixel(x, y).0[..3].iter().all(|&c| c > 160)
         }
 
+        /// Whether a pixel is the drawer's white, within a shade.
+        fn is_surface_drawer(&self, x: u32, y: u32) -> bool {
+            let s =
+                [(DRAWER_SURFACE >> 16) as u8, (DRAWER_SURFACE >> 8) as u8, DRAWER_SURFACE as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
         /// Whether a pixel is the dialog's white, within a shade.
         fn is_surface(&self, x: u32, y: u32) -> bool {
             let s =
@@ -180,6 +189,27 @@ fn main() {
             let down =
                 (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
             (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The box round everything that is not surface inside a rectangle, in logical pixels:
+        /// (left, top, width, height) from the rectangle's corner.
+        fn not_surface_box_drawer(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if !self.is_surface_drawer(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The box round everything that is not surface inside a square, in logical pixels:
@@ -854,6 +884,131 @@ fn main() {
             !shot.is_paper(mid_x, below) && !shot.is_surface(mid_x, below),
             "a shadow falls under the dialog"
         );
+    }
+
+    // Drawer: 360 px wide and the page's full height, white on the paper, square at the left
+    // corners and 16 px round at the right, the active pill 336 by 56 px 12 px in, a shadow
+    // off its right edge.
+    open(&mut cx, "Drawer");
+    {
+        // The pointer is still where the library's name was; off the items, nothing is hovered.
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "drawer");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The page margin is 48 px; the drawer's left edge is there. Width along the headline's
+        // row, right of the word; height down a column 6 px in, where the left corners are square.
+        let (left, width) = shot.surface_run_across(at(48. + 200.), at(48. + 24.));
+        assert!(
+            (width - drawer::CONTAINER_WIDTH).abs() <= 1.,
+            "the drawer is {width} px wide, want 360"
+        );
+        let (top, height) = shot.surface_run_down(left + at(6.), at(48. + 24.));
+        assert!(
+            (height - DRAWER_HEIGHT).abs() <= 1.5,
+            "the drawer is {height} px tall, want {DRAWER_HEIGHT}"
+        );
+        assert_eq!(shot.logical(top), 48., "it starts at the page's top");
+        let right = left + at(drawer::CONTAINER_WIDTH);
+        assert!(shot.is_surface_drawer(left + 1, top + 1), "the left corners are square");
+        assert!(
+            !shot.is_surface_drawer(right - at(3.), top + at(3.)),
+            "the right corners are 16 px round"
+        );
+        assert!(shot.is_surface_drawer(right - at(20.), top + at(3.)), "and straight 20 px in");
+        // The active pill: the first item, under the 12 px top padding and the 56 px headline.
+        let row_top = top + at(12. + drawer::ACTIVE_INDICATOR_HEIGHT);
+        let pill = shot.not_surface_box_drawer(
+            left,
+            row_top,
+            at(drawer::CONTAINER_WIDTH),
+            at(drawer::ACTIVE_INDICATOR_HEIGHT),
+        );
+        assert_eq!(
+            pill,
+            (12., 0., 336., 56.),
+            "the active pill is 336 by 56 px, 12 px in: {pill:?}"
+        );
+        assert!(
+            shot.is_surface_drawer(left + at(12. + 3.), row_top + at(3.)),
+            "the pill's ends are round"
+        );
+        // Its icon and label are light on the fill: light pixels somewhere in the icon's 24 px box.
+        let light_inside = (row_top + at(16.)..row_top + at(40.))
+            .flat_map(|yy| (left + at(28.)..left + at(52.)).map(move |xx| (xx, yy)))
+            .filter(|&(xx, yy)| shot.is_light(xx, yy))
+            .count();
+        assert!(light_inside > 0, "its icon is light on the fill");
+        // The next item is only its icon and label, 16 px in from the pill's edge.
+        let next = shot.not_surface_box_drawer(
+            left,
+            row_top + at(56.),
+            at(drawer::CONTAINER_WIDTH),
+            at(56.),
+        );
+        // The symbol's ink starts a few pixels inside its 24 px box, which starts 28 px in.
+        assert!(
+            (28. ..34.).contains(&next.0) && next.2 < 200.,
+            "the inactive item has no pill: {next:?}"
+        );
+        let beside = right + at(2.);
+        let mid_y = top + at(DRAWER_HEIGHT / 2.);
+        assert!(
+            !shot.is_paper(beside, mid_y) && !shot.is_surface_drawer(beside, mid_y),
+            "a shadow falls off the right edge"
+        );
+
+        // The item's corners are the drawer's own: going down from the top edge of each, the
+        // right end is cut back by the same amount.
+        let cut = |edge: u32, y: u32, drawn: &dyn Fn(u32, u32) -> bool| {
+            (0..at(40.)).find(|&i| drawn(edge - 1 - i, y)).map(|i| shot.logical(i))
+        };
+        let item_right = left + at(drawer::ITEM_PADDING + drawer::ACTIVE_INDICATOR_WIDTH);
+        // Only solid pixels count on both, so soft edges are left out of each the same way.
+        let solid = shot.image.get_pixel(left + at(180.), row_top + at(6.)).0;
+        for y in 0..at(20.) {
+            let container = cut(right, top + y, &|x, y| shot.is_surface_drawer(x, y));
+            let item = cut(item_right, row_top + y, &|x, y| shot.image.get_pixel(x, y).0 == solid);
+            let gap = container.zip(item).map(|(c, i)| (c - i).abs());
+            assert!(
+                gap.is_some_and(|g| g <= 1.5),
+                "row {y}: the item's corner matches the drawer's: {item:?}, {container:?}"
+            );
+        }
+
+        // Hovering an item tints the same shape the active one fills: same box, same corners.
+        let over = |item: f32| {
+            let y = row_top + at((item + 0.5) * drawer::ACTIVE_INDICATOR_HEIGHT);
+            point(px(shot.logical(left + at(180.))), px(shot.logical(y)))
+        };
+        cx.simulate_mouse_move(window, over(1.), None, none);
+        let hover = picture(&mut cx, "drawer-hover");
+        let row = row_top + at(drawer::ACTIVE_INDICATOR_HEIGHT);
+        let tinted = hover.not_surface_box_drawer(
+            left,
+            row,
+            at(drawer::CONTAINER_WIDTH),
+            at(drawer::ACTIVE_INDICATOR_HEIGHT),
+        );
+        assert_eq!(tinted, pill, "a hovered item's tint is the active pill's box");
+        // Row by row, the tint starts where the active pill does, so the curves are the same.
+        let start = |shot: &Picture, y: u32| {
+            (left..right).find(|&x| !shot.is_surface_drawer(x, y)).map(|x| shot.logical(x - left))
+        };
+        for y in 0..at(drawer::ACTIVE_INDICATOR_HEIGHT) {
+            let (active, hovered) = (start(&shot, row_top + y), start(&hover, row + y));
+            let gap = active.zip(hovered).map(|(a, h)| (a - h).abs());
+            assert!(
+                gap.is_some_and(|g| g <= 1.5),
+                "row {y}: the hovered end follows the active pill's: {hovered:?}, {active:?}"
+            );
+        }
+        let fill = |shot: &Picture| shot.image.get_pixel(left + at(180.), row_top + at(6.)).0;
+        cx.simulate_mouse_move(window, over(0.), None, none);
+        let active_hover = picture(&mut cx, "drawer-hover-active");
+        assert_ne!(fill(&active_hover), fill(&shot), "the active item answers a hover too");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.

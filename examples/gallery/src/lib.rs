@@ -11,6 +11,7 @@ use rustline_design::component::{
     badge, button_filled, button_group_connected as connected, button_group_standard as standard,
     button_small, card_elevated, card_filled, card_outlined, checkbox,
     combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
+    navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -364,6 +365,67 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
             inset: false,
         })
         .collect()
+}
+
+/// A drawer's surface, its height on this page, which is all of the page, and its items. The
+/// first item is the active one.
+pub const DRAWER_SURFACE: u32 = 0xffffff;
+
+pub const DRAWER_HEIGHT: f32 = HEIGHT - 2. * 48.;
+
+pub const DRAWER_ITEMS: [(&str, &str); 4] = [
+    ("Inbox", "icons/inbox.svg"),
+    ("Outbox", "icons/send.svg"),
+    ("Favourites", "icons/favorite.svg"),
+    ("Bin", "icons/delete.svg"),
+];
+
+/// One destination: a 336 by 56 px pill 12 px in from either side, with the icon and label 16 px
+/// in and 12 px apart. The active one is filled.
+fn drawer_item((label, icon): (&'static str, &'static str), active: bool) -> Div {
+    let colour = if active { DRAWER_SURFACE } else { INK };
+    // Material's indicator is fully round. The designer asked for the drawer's own corner here.
+    let mut pill = shaped(div(), drawer::CONTAINER_END_CORNER)
+        .w(px(drawer::ACTIVE_INDICATOR_WIDTH))
+        .h(px(drawer::ACTIVE_INDICATOR_HEIGHT))
+        .flex()
+        .items_center()
+        .pl(px(drawer::ITEM_START_PADDING))
+        .pr(px(drawer::ITEM_END_PADDING))
+        .gap(px(drawer::ITEM_ICON_LABEL_SPACE))
+        .child(svg().path(icon).size(px(drawer::ICON_SIZE)).text_color(rgb(colour)))
+        .child(typed(div(), drawer::LABEL_TEXT_FONT).text_color(rgb(colour)).child(label));
+    // The state layer goes on the item itself, so a hover has the same corners.
+    let (under, layer) = if active { (INK, DRAWER_SURFACE) } else { (DRAWER_SURFACE, INK) };
+    if active {
+        pill = pill.bg(rgb(INK));
+    }
+    pill = pill.hover(move |style| style.bg(layered(under, layer, state::HOVER_OPACITY)));
+    div().px(px(drawer::ITEM_PADDING)).child(pill)
+}
+
+/// The modal navigation drawer at its token size: 360 px wide, the page's full height, round
+/// at its two end corners and square against the edge, at elevation level 1, with a section
+/// headline and four destinations.
+pub fn navigation_drawer() -> Div {
+    let Corner::Radius(end) = drawer::CONTAINER_END_CORNER else { unreachable!() };
+    let headline = div()
+        .h(px(drawer::ACTIVE_INDICATOR_HEIGHT))
+        .flex()
+        .items_center()
+        .pl(px(drawer::ITEM_PADDING + drawer::ITEM_START_PADDING))
+        .child(typed(div(), drawer::HEADLINE_FONT).text_color(tint(INK, 0.6)).child("Mail"));
+    div()
+        .w(px(drawer::CONTAINER_WIDTH))
+        .h(px(DRAWER_HEIGHT))
+        .rounded_r(px(end))
+        .bg(rgb(DRAWER_SURFACE))
+        .shadow(shadows(drawer::MODAL_CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .pt(px(SPACE_150))
+        .child(headline)
+        .children(DRAWER_ITEMS.iter().enumerate().map(|(i, item)| drawer_item(*item, i == 0)))
 }
 
 /// A dialog's surface and the words in this one.
@@ -871,6 +933,7 @@ pub fn has_page(name: &str) -> bool {
             | "Combobox"
             | "Date input"
             | "Datepicker"
+            | "Drawer"
     )
 }
 
@@ -895,9 +958,19 @@ impl AssetSource for Assets {
             "icons/chevron_right.svg" => {
                 Some(include_bytes!("../assets/icons/chevron_right.svg").as_slice().into())
             }
+            "icons/delete.svg" => {
+                Some(include_bytes!("../assets/icons/delete.svg").as_slice().into())
+            }
+            "icons/favorite.svg" => {
+                Some(include_bytes!("../assets/icons/favorite.svg").as_slice().into())
+            }
             "icons/grid_view.svg" => {
                 Some(include_bytes!("../assets/icons/grid_view.svg").as_slice().into())
             }
+            "icons/inbox.svg" => {
+                Some(include_bytes!("../assets/icons/inbox.svg").as_slice().into())
+            }
+            "icons/send.svg" => Some(include_bytes!("../assets/icons/send.svg").as_slice().into()),
             _ => None,
         })
     }
@@ -1053,6 +1126,17 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Drawer page: the drawer down the left at the page's full height, as it would stand
+    /// against a window's edge, and the heading beside it.
+    fn drawer_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .items_start()
+            .gap(px(SPACE_600))
+            .child(navigation_drawer())
+            .child(div().flex_1().child(self.header("Drawer", "Modal, one destination active", cx)))
+    }
+
     /// The Datepicker page: the dialog at full size on the left, since it is taller than a
     /// heading leaves room for, and the heading beside it.
     fn datepicker_page(&self, cx: &mut Context<Self>) -> Div {
@@ -1180,6 +1264,7 @@ impl Render for Gallery {
             Some("Combobox") => self.combobox_page(cx),
             Some("Date input") => self.date_input_page(cx),
             Some("Datepicker") => self.datepicker_page(cx),
+            Some("Drawer") => self.drawer_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
