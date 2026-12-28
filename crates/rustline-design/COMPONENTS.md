@@ -21,7 +21,6 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Footer
 - Form
 - Header
 - Heading
@@ -76,3 +75,4 @@ These have been looked for in Google's token files and are not there. Each has a
 - Fieldset: an HTML grouping of fields; Material groups fields with a heading and space, not a component. See "Fieldset: Material has no tokens, so there is no row".
 - File upload: a drop zone or picker; Material leaves picking files to the platform. See "File upload: Material has no tokens, so there is no row".
 - File: a document shown as an item; Material shows files as list items or cards. See "File: Material has no tokens, so there is no row".
+- Footer: a page's foot; Material's bottom app bar is a phone toolbar, not a page footer. See "Footer: Material has no tokens, so there is no row".
