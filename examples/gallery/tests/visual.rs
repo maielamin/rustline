@@ -1275,9 +1275,9 @@ fn main() {
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
         // The captions are grey, so the ink words are the four symbols, the title Sizes, then the
-        // same symbol at four sizes. Each is found at its middle, and its box is centred there.
+        // same symbol at five sizes. Each is found at its middle, and its box is centred there.
         let words = shot.ink_words();
-        assert_eq!(words.len(), 9, "four symbols, a title and four sizes in ink: {words:?}");
+        assert_eq!(words.len(), 10, "four symbols, a title and five sizes in ink: {words:?}");
         let (items, sizes) = (&words[..4], &words[5..]);
         let mut last_right = 0.;
         for (i, item) in items.iter().enumerate() {
@@ -1298,9 +1298,13 @@ fn main() {
         }
         // Home at each size: how wide its ink is, and how thick its left wall is, from the
         // numbers in Google's files. The wall is what a stretched 24 px file would get wrong.
-        for (item, (size, wide, wall)) in
-            sizes.iter().zip([(20., 12., 1.5), (24., 16., 2.), (40., 26.7, 2.8), (48., 32., 3.)])
-        {
+        for (item, (size, wide, wall)) in sizes.iter().zip([
+            (18., 12., 1.5),
+            (20., 12., 1.5),
+            (24., 16., 2.),
+            (40., 26.7, 2.8),
+            (48., 32., 3.),
+        ]) {
             // They stand on one line, so the middle of the row is the tallest one's middle only.
             let (x, row) = ((f32::from(item.x) * s) as u32, (f32::from(item.y) * s) as u32);
             let (l, t, w, h) = shot.ink_box(x - at(26.), x + at(26.), row - at(26.), row + at(26.));

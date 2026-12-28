@@ -228,9 +228,12 @@ pub const ICON_SYMBOLS: [(&str, &str); 4] = [
     ("Notifications", "icons/notifications.svg"),
 ];
 
-/// The sizes Google draws each symbol at. The file differs for each, because the lines are drawn
-/// thinner for their size as the symbol grows; stretching the 24 px one would make them heavy.
-pub const ICON_SIZES: [(f32, &str, &str); 4] = [
+/// The checkbox's 18 px, then the sizes Google draws each symbol at. Google has no 18 px file, so
+/// that one is the 24 px file scaled down, as in the checkbox. The others each have their own file,
+/// because the lines are drawn thinner for their size as the symbol grows; stretching the 24 px one
+/// would make them heavy.
+pub const ICON_SIZES: [(f32, &str, &str); 5] = [
+    (checkbox::ICON_SIZE, "18 px, in checkbox", "icons/home.svg"),
     (20., "20 px", "icons/home_20.svg"),
     (icon::SIZE, "24 px, default", "icons/home.svg"),
     (40., "40 px", "icons/home_40.svg"),
