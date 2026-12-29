@@ -11,7 +11,8 @@ fn main() {
     use gallery::{
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
-        MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, WIDTH, has_page, picker_cell,
+        INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
+        PICKER_TODAY, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -21,7 +22,7 @@ fn main() {
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
         card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-        date_picker_modal as picker, icon, menu, navigation_drawer as drawer,
+        date_picker_modal as picker, icon, list, menu, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -155,6 +156,18 @@ fn main() {
             words
         }
 
+        /// Whether a pixel is a given colour, within a shade.
+        fn is_colour(&self, x: u32, y: u32, hex: u32) -> bool {
+            let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
+            let p = self.image.get_pixel(x, y).0;
+            (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// Whether a pixel is the list's white, within a shade.
+        fn is_surface_list(&self, x: u32, y: u32) -> bool {
+            self.is_colour(x, y, LIST_SURFACE)
+        }
+
         /// The box round all ink between two rows and two columns, in logical pixels:
         /// (left, top, width, height) from the region's corner.
         fn ink_box(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> (f32, f32, f32, f32) {
@@ -224,6 +237,34 @@ fn main() {
             let down =
                 (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
             (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The rows down a column that are not surface, as logical offsets from `y0`.
+        fn not_surface_rows(&self, x: u32, y0: u32, y1: u32) -> Vec<f32> {
+            (y0..y1)
+                .filter(|&y| !self.is_surface_list(x, y))
+                .map(|y| self.logical(y - y0))
+                .collect()
+        }
+
+        /// The box round a colour inside a rectangle, in logical pixels from its corner.
+        fn colour_box(&self, hex: u32, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if self.is_colour(xx, yy, hex) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The columns of ink between two rows, as (first, last) in device pixels, merged
@@ -1321,6 +1362,123 @@ fn main() {
                 "home at {size} px has a {thick} px wall, want {wall}"
             );
         }
+    }
+
+    // List: one white list 360 px wide with a 16 px corner, three items of 56, 72 and 88 px
+    // with a divider along the foot of the first two, inset 16 px; the leading icon 16 px in
+    // and the label 52 px in; the avatar a 40 px circle 16 px in and 16 px down; the picture
+    // 56 px square 16 px in.
+    open(&mut cx, "List");
+    {
+        // The pointer is still where the library's name was; off the list, nothing is hovered.
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "list");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The list's left edge is the page margin. Its top comes from a column 200 px in, clear of
+        // the text, running up from inside the first item; its width from a row 52 px down, under
+        // the first item's icon and clear of the corner; its foot from the same column inside the
+        // last item.
+        let total = list::ITEM_ONE_LINE_CONTAINER_HEIGHT
+            + list::ITEM_TWO_LINE_CONTAINER_HEIGHT
+            + list::ITEM_THREE_LINE_CONTAINER_HEIGHT;
+        let (top, _) = shot.surface_run_down(at(48. + 200.), at(200.));
+        let (left, width) = shot.surface_run_across(at(48. + 8.), top + at(52.));
+        assert!((width - LIST_WIDTH).abs() <= 1., "the list is {width} px wide, want 360");
+        let (foot_start, foot_run) = shot.surface_run_down(left + at(200.), top + at(total - 8.));
+        let height = shot.logical(foot_start + at(foot_run) - top);
+        assert!((height - total).abs() <= 1., "three items make {height} px, want {total}");
+        assert!(
+            !shot.is_surface_list(left + at(2.), top + at(2.)),
+            "a 16 px corner leaves no surface 2 px in"
+        );
+        assert!(shot.is_surface_list(left + at(16.), top + at(16.)), "and surface 16 px in");
+        // Dividers: down a column 250 px in, clear of the text, the only rows off the surface.
+        let rows = shot.not_surface_rows(left + at(250.), top, top + at(total));
+        let one = list::ITEM_ONE_LINE_CONTAINER_HEIGHT;
+        let two = one + list::ITEM_TWO_LINE_CONTAINER_HEIGHT;
+        assert!(
+            rows.iter().all(|&r| (r - (one - 1.)).abs() < 1.5 || (r - (two - 1.)).abs() < 1.5),
+            "dividers at 55 and 127 px only: {rows:?}"
+        );
+        assert!(
+            rows.iter().any(|&r| (r - (one - 1.)).abs() < 1.5)
+                && rows.iter().any(|&r| (r - (two - 1.)).abs() < 1.5),
+            "both dividers drawn: {rows:?}"
+        );
+        let divider_y = top + at(one) - 1;
+        let (d_left, d_width) = {
+            let l = (left..left + at(LIST_WIDTH))
+                .find(|&x| !shot.is_surface_list(x, divider_y))
+                .unwrap();
+            let r = (left..left + at(LIST_WIDTH))
+                .rev()
+                .find(|&x| !shot.is_surface_list(x, divider_y))
+                .unwrap();
+            (shot.logical(l - left), shot.logical(r + 1 - l))
+        };
+        assert!(
+            (d_left - 16.).abs() <= 1. && (d_width - (LIST_WIDTH - 32.)).abs() <= 1.,
+            "the divider runs 16 px in from each side: {d_left} + {d_width}"
+        );
+        // The one-line item: icon ink inside a 24 px box at 16, label at 52.
+        let icon_start = shot.first_ink_column(left, top, top + at(one));
+        assert!(
+            (16. ..24.).contains(&icon_start),
+            "the leading icon's ink starts inside its box at 16 px: {icon_start}"
+        );
+        let label_start = shot.first_ink_column(left + at(44.), top, top + at(one)) + 44.;
+        assert!((52. ..56.).contains(&label_start), "the label starts 52 px in: {label_start}");
+        // The two-line item: a 40 px ink circle 16 px in and 16 px down.
+        let avatar = shot.colour_box(
+            INK_HEX,
+            left,
+            top + at(one),
+            at(60.),
+            at(list::ITEM_TWO_LINE_CONTAINER_HEIGHT),
+        );
+        assert_eq!(avatar, (16., 16., 40., 40.), "the avatar: {avatar:?}");
+        // The three-line item: a 56 px grey square 16 px in, centred.
+        let image = shot.colour_box(
+            LIST_IMAGE,
+            left,
+            top + at(two),
+            at(76.),
+            at(list::ITEM_THREE_LINE_CONTAINER_HEIGHT),
+        );
+        assert_eq!(image, (16., 16., 56., 56.), "the picture: {image:?}");
+
+        // Hovering an item tints the whole of it and nothing outside the list: every pixel off the
+        // list stays as it was, so the first and last items follow the round corners.
+        let three = total - list::ITEM_THREE_LINE_CONTAINER_HEIGHT;
+        for (name, from, to) in [
+            ("list-hover-first", 0., one),
+            ("list-hover-middle", one, two),
+            ("list-hover-last", three, total),
+        ] {
+            let middle = shot.logical(top) + (from + to) / 2.;
+            let over = point(px(shot.logical(left) + 250.), px(middle));
+            cx.simulate_mouse_move(window, over, None, none);
+            let hover = picture(&mut cx, name);
+            let same = |x: u32, y: u32| hover.image.get_pixel(x, y) == shot.image.get_pixel(x, y);
+            // Clear of the text and icons: near both sides halfway down, and near the top and foot.
+            let half = (from + to) / 2.;
+            for (x, y) in [(4., half), (LIST_WIDTH - 4., half), (250., from + 2.), (250., to - 3.)]
+            {
+                assert!(!same(left + at(x), top + at(y)), "{name}: not tinted at {x}, {y}");
+            }
+            for y in top..top + at(total) {
+                for x in left - at(2.)..left + at(LIST_WIDTH + 2.) {
+                    let inside = shot.logical(y - top) >= from && shot.logical(y - top) < to;
+                    // Paper on every side: the curve's own soft edge, a pixel wide, is left out.
+                    let paper =
+                        (x - 1..=x + 1).all(|x| (y - 1..=y + 1).all(|y| shot.is_paper(x, y)));
+                    assert!(same(x, y) || (inside && !paper), "{name}: drawn outside at {x}, {y}");
+                }
+            }
+        }
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.

@@ -18,12 +18,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Dropdown menu | Menu (dropdown) | container, list item, label text, leading icon, trailing icon | `MenuTokens`, version 41.1.19; item and padding sizes from `Menu.kt`, icon sizes from `ListTokens` | Three items, open: text only, with leading icons | |
 | Header | Top app bar (small) | container, navigation icon, title, subtitle, action icons, avatar, search field | `AppBarTokens` and `AppBarSmallTokens`, version 41.1.19; end padding and title inset from `AppBar.kt` | Small, across the page: at rest, scrolled | |
 | Icon | Icon (a Material Symbol) | the symbol | Material Web's `_md-comp-icon.scss`, two tokens; the size agrees with Compose's `Icon.kt` default | Four outlined symbols at 24 px, and Home at 18, 20, 24, 40 and 48 px | |
+| List | List (one-line, two-line, three-line items) | container, item container, leading icon, avatar, image, video, overline, label text, supporting text, trailing icon, trailing supporting text, divider | `ListTokens`, version 41.1.19 | One list: a one-line, a two-line and a three-line item | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- List
 - Modal
 - Navigation
 - Pagination
