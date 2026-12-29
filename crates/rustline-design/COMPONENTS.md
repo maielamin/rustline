@@ -31,7 +31,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 - Radio button
 - Search input
 - Segmented control
-- Select
 - Separator
 - Skeleton
 - Skip link
@@ -80,3 +79,4 @@ These are parts of other Material components, not components of their own. Their
 - Heading: the type scale's Display, Headline and Title roles, already in the system layer. See "Heading: the type scale, so there is no row".
 - Image: a picture inside cards and lists; List's file sizes it, so it is a part of that row. See "Image: a part of List and Card, so there is no row".
 - Label: a part of text fields, chips and buttons, each in its own file. See "Label: a part of other components, so there is no row".
+- Select: Material's exposed dropdown menu, which the Combobox row already reads. See "Select: the same Material component as Combobox, so there is no second row".
