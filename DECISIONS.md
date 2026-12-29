@@ -359,6 +359,18 @@ The Component Gallery's Modal is Material's dialog, and Google's `DialogTokens`,
 - **Left as it is:** the icon above the headline, the full-screen dialog and the 560 px width are tokens only. Date input and Datepicker are dialogs too, with their own files and rows.
 - **Left as it is:** the `elevation` module, the same text as on the other component branches.
 
+### Navigation: the bar first, the rail later
+
+The Component Gallery's Navigation is a general name; Material has three navigation components, the bar, the rail and the drawer, and Google gives each its own files. Drawer already has its row under its own name. This row takes the bar, the one on every phone, and the rail waits for a reader who wants it: it has four files of its own. `NavigationBarTokens` and `NavigationBarVerticalItemTokens`, version 41.1.19, give a square bar at level 2, 64 px tall in the short form and 80 px in the tall one that Compose draws, 24 px icons with nothing between the items, a fully round 56 by 32 px active indicator with 4 px to the Label Medium label under it, and 6 px between item containers. `NavigationBar.kt` adds 8 px of item padding, the indicator's 12 px offset from the top, a 44 px minimum from the item's edge to its icon, and the padding inside the indicator, which it derives from the tokens: 16 px either side of the icon and 4 px above and below. The gallery shows the tall bar across the page with four destinations and the first active.
+
+- **Verified:** the gallery test measures the bar at the page's width and 80 px tall with square corners and a shadow under it; the active pill 56 by 32 px, 12 px down, centred in its quarter with round ends and a light icon; the label's ink just under the 4 px gap; and the second destination as only its icon. The unit tests check both files and that offset, pill, gap and label line leave 16 px at the foot.
+- **Hover:** Material's 8 per cent state layer sits on the 56 by 32 px pill, wherever in the item the pointer is, so a hover has the pill's own round ends. The gallery test hovers a label and compares the pill with the active one row by row; a square hover was planted and the test caught it. GPUI's square tint still shows on top while choosing an element.
+- **Left as it is:** the rail and its four files, `NavigationRailCollapsedTokens`, `NavigationRailExpandedTokens` and the two item files. They are a row of their own when wanted, under this name or Drawer's pattern.
+- **Left as it is:** the short 64 px bar is a token only. Compose draws the tall one, so the gallery does.
+- **Left as it is:** the bar is white on the paper so the test can find it, as Header's is.
+- **Left as it is:** the icons are Google's `home`, `search`, `favorite` and `settings` symbols, kept beside the grid icon under the same licence.
+- **Left as it is:** the `elevation` module, the same text as on the other component branches.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
