@@ -406,6 +406,14 @@ The Component Gallery's Rich text editor is a text area with a toolbar of format
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for rich text editor, which found only Text fields and Toolbars.
 - **Left as it is:** an editor in a Rustline app is a Text input under a row of icon buttons. Material's `StandardToolbarTokens` and `FloatingToolbarTokens` exist and are not in the Component Gallery's queue; they wait for a reader who wants them.
 
+### Select: the same Material component as Combobox, so there is no second row
+
+The Component Gallery's Select is a field that opens a list to choose one value. In Material that is the exposed dropdown menu, and the Combobox row already reads its file, `OutlinedAutocompleteTokens`; Google's Jetpack Compose token set has no second file for a select. Material Web does have `_md-comp-filled-select.scss` and `_md-comp-outlined-select.scss`, and they repeat the text field's tokens with the menu's. Two rows for one component would put the same values in the crate twice under two names, so Select points to Combobox.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for select, which found only the Menus page, under exposed dropdown menu.
+- **Open:** whether the designer wants the Material Web select files read as well, as Icon's web file was. If so, a Select row would hold what differs from Combobox, which may be nothing.
+- **Left as it is:** the Combobox row's values stand for both names. The Component Gallery keeps them apart because HTML does: a select is native and a combobox is built.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
