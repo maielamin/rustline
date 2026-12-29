@@ -435,6 +435,13 @@ The Component Gallery's Spinner is the small turning circle that says something 
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for spinner, which found only Progress indicators and Loading indicator.
 - **Left as it is:** the sizes, 40 and 48 px at 4 px thick, are in Progress indicator's module, where Material keeps them.
 
+### Stack: a layout, so there is no row
+
+The Component Gallery's Stack is a layout primitive: things in a column or a row with even space between. It is not a component in Material; its spacing scale is the reference layer, which the crate holds in `reference::SPACE_*` from Google's `MeasurementTokens`. Google's Jetpack Compose token set has no stack file; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not add a component for what the reference layer has.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for stack, which found nothing.
+- **Left as it is:** the gallery's own rows and columns use GPUI's flex with the reference spaces, which is a stack.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
