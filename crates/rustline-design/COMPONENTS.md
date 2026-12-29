@@ -26,7 +26,6 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Pagination
 - Popover
 - Progress bar
 - Progress indicator
@@ -73,6 +72,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - Form: a layout of fields and buttons, each its own component. See "Form: Material has no tokens, so there is no row".
 - Hero: a web page's opening banner; Material has nothing like it. See "Hero: Material has no tokens, so there is no row".
 - Link: a word that opens a page; Material has no link, only the text button. See "Link: Material has no tokens, so there is no row".
+- Pagination: page numbers under a long list; Material loads more instead, with no component. See "Pagination: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
