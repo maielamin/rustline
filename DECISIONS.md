@@ -349,6 +349,16 @@ Google's `ListTokens`, version 41.1.19, is the largest token file the queue has 
 - **Left as it is:** the icons are Google's `inbox` and `chevron_right` symbols, kept beside the grid icon under the same licence.
 - **Left as it is:** the `elevation` module, the same text as on the other component branches.
 
+### Modal: Material's dialog, and its paddings from the code
+
+The Component Gallery's Modal is Material's dialog, and Google's `DialogTokens`, version 41.1.19, gives it a 28 px corner at elevation level 3, Headline Small, Body Medium for the supporting text, Label Large for the actions and a 24 px icon. Its widths and paddings are in `AlertDialog.kt`: 280 px at least and 560 at most, 24 px all round and under the supporting text with touch, 20 and 16 with a precise pointer, 16 px under the icon and under the headline, and 8 px between the actions. All of it is in the module under the code's names, with the touch values first since they are Material's defaults. The gallery shows the basic dialog at its narrowest: headline, one line of supporting text, Cancel and Discard.
+
+- **Verified:** the gallery test measures the dialog at 280 by 180 px with a 28 px corner, the headline's ink at the 24 px padding and inside its 32 px line, the two actions in the last row with the second ending 12 px inside the padding and 32 px between them, and a shadow under the dialog. The unit tests check the files and that the parts add to 180 px.
+- **Hover:** each action takes Material's 8 per cent state layer in the text button's own shape, 40 px tall and fully round. The gallery test hovers both and measures the pill; a square hover was planted and the test caught it.
+- **Left as it is:** the actions are text buttons drawn as 40 px rows with 12 px of side padding, the values `TextButtonTokens` and Button's small file hold; Button's row will replace them.
+- **Left as it is:** the icon above the headline, the full-screen dialog and the 560 px width are tokens only. Date input and Datepicker are dialogs too, with their own files and rows.
+- **Left as it is:** the `elevation` module, the same text as on the other component branches.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

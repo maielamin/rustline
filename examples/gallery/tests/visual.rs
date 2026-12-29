@@ -12,7 +12,7 @@ fn main() {
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
-        PICKER_TODAY, WIDTH, has_page, picker_cell,
+        PICKER_TODAY, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -22,7 +22,7 @@ fn main() {
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
         card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-        date_picker_modal as picker, icon, list, menu, navigation_drawer as drawer,
+        date_picker_modal as picker, dialog, icon, list, menu, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -189,6 +189,25 @@ fn main() {
             )
         }
 
+        /// The columns of ink between two rows, as (first, last) in device pixels, merged
+        /// across gaps up to 6 logical px, so a word is one column.
+        fn ink_columns_modal(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> Vec<(u32, u32)> {
+            let gap = (6. * self.scale) as u32;
+            let mut columns: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                let inked =
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80));
+                if !inked {
+                    continue;
+                }
+                match columns.last_mut() {
+                    Some(last) if x - last.1 <= gap => last.1 = x,
+                    _ => columns.push((x, x)),
+                }
+            }
+            columns
+        }
+
         /// Whether a pixel is the bar's white, within a shade.
         fn is_surface_header(&self, x: u32, y: u32) -> bool {
             let s = [(BAR_SURFACE >> 16) as u8, (BAR_SURFACE >> 8) as u8, BAR_SURFACE as u8];
@@ -237,6 +256,26 @@ fn main() {
             let down =
                 (y + 1..self.image.height()).take_while(|&y| self.is_surface(x, y)).count() as u32;
             (y + 1 - up, self.logical(up + down))
+        }
+
+        /// The box round all ink inside a rectangle, in logical pixels from its corner.
+        fn ink_box_modal(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if self.image.get_pixel(xx, yy).0[..3].iter().all(|&c| c < 80) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The rows down a column that are not surface, as logical offsets from `y0`.
@@ -1476,6 +1515,111 @@ fn main() {
                         (x - 1..=x + 1).all(|x| (y - 1..=y + 1).all(|y| shot.is_paper(x, y)));
                     assert!(same(x, y) || (inside && !paper), "{name}: drawn outside at {x}, {y}");
                 }
+            }
+        }
+        cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Modal: one white dialog 280 px wide and 180 px tall with a 28 px corner; the headline's
+    // ink inside the 24 px padding, the two actions at the end 8 px apart, and a shadow under
+    // it.
+    open(&mut cx, "Modal");
+    {
+        // The pointer is still where the library's name was; off the dialog, nothing is hovered.
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "modal");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        // The dialog's left edge is the page margin and its top is under the header; its top from
+        // a column 140 px in running up from inside the top padding, its width from the row 8 px
+        // under the headline, its foot from a column 40 px in running down inside the bottom
+        // padding, where the actions do not reach.
+        let (top, _) = shot.surface_run_down(at(48. + 140.), at(165.));
+        let headline_bottom = dialog::PADDING + dialog::HEADLINE_FONT.line_height;
+        let (left, width) = shot.surface_run_across(at(48. + 140.), top + at(headline_bottom + 8.));
+        assert!((width - dialog::MIN_WIDTH).abs() <= 1., "the dialog is {width} px wide, want 280");
+        let (foot_start, foot_run) = shot.surface_run_down(left + at(40.), top + at(172.));
+        let height = shot.logical(foot_start + at(foot_run) - top);
+        assert!((height - 180.).abs() <= 1.5, "the dialog is {height} px tall, want 180");
+        let corner = at(8.);
+        assert!(
+            !shot.is_surface(left + corner, top + corner),
+            "a 28 px corner leaves no surface 8 px in"
+        );
+        // Past the corner's 28 px the top edge is straight: surface 32 px in, 8 px down, in the
+        // padding above the headline.
+        assert!(
+            shot.is_surface(left + 4 * corner, top + corner),
+            "and surface 32 px in along the top"
+        );
+        // The headline: its ink starts at the 24 px padding and within its 32 px line.
+        let headline = shot.ink_box_modal(left, top, at(dialog::MIN_WIDTH), at(headline_bottom));
+        assert!(
+            (24. ..27.).contains(&headline.0),
+            "the headline starts at the padding: {headline:?}"
+        );
+        assert!(
+            headline.1 >= 24. && headline.1 + headline.3 <= headline_bottom,
+            "and sits in its line: {headline:?}"
+        );
+        // The actions: two words in the last 40 px above the bottom padding, the second ending 12 px
+        // inside the padding, and 32 px of space between them, 12 + 8 + 12, plus the letters'
+        // side bearings.
+        let row_top = top + at(180. - dialog::PADDING - 40.);
+        let actions =
+            shot.ink_columns_modal(left, left + at(dialog::MIN_WIDTH), row_top, row_top + at(40.));
+        assert_eq!(actions.len(), 2, "two actions: {actions:?}");
+        let end = shot.logical(actions[1].1 + 1 - left);
+        assert!(
+            (end - (dialog::MIN_WIDTH - dialog::PADDING - TEXT_BUTTON_PADDING)).abs() <= 2.,
+            "the last action ends inside the padding: {end}"
+        );
+        let between = shot.logical(actions[1].0 - actions[0].1 - 1);
+        assert!(
+            (between - (2. * TEXT_BUTTON_PADDING + dialog::BUTTONS_MAIN_AXIS_SPACING)).abs() <= 4.,
+            "the actions are 8 px apart, plus their padding: {between}"
+        );
+        let below = top + at(180. + 3.);
+        assert!(
+            !shot.is_paper(left + at(140.), below) && !shot.is_surface(left + at(140.), below),
+            "a shadow falls under the dialog"
+        );
+
+        // Hovering an action tints a 40 px pill around its word, round at both ends, and leaves the
+        // rest of the picture as it was.
+        for (name, word) in [("modal-hover-first", actions[0]), ("modal-hover", actions[1])] {
+            let middle = shot.logical(word.0 + (word.1 - word.0) / 2);
+            let over = point(px(middle), px(shot.logical(row_top) + 20.));
+            cx.simulate_mouse_move(window, over, None, none);
+            let hover = picture(&mut cx, name);
+            let run = |y: u32| {
+                let changed = |x: &u32| hover.image.get_pixel(*x, y) != shot.image.get_pixel(*x, y);
+                let mut xs = (left - at(4.)..left + at(dialog::MIN_WIDTH + 4.)).filter(changed);
+                let first = xs.next()?;
+                Some((first, xs.next_back().unwrap_or(first) + 1))
+            };
+            let rows: Vec<u32> = (top..top + at(180.)).filter(|&y| run(y).is_some()).collect();
+            let tall = shot.logical(rows.len() as u32);
+            assert!((tall - TEXT_BUTTON_HEIGHT).abs() <= 1., "{name}: {tall} px tall, want 40");
+            let wide = |y: f32| run(row_top + at(y)).map_or(0., |(l, r)| shot.logical(r - l));
+            let word_wide = shot.logical(word.1 + 1 - word.0);
+            let want = word_wide + 2. * TEXT_BUTTON_PADDING;
+            // A word's ink is up to 5 px narrower than the text box the padding goes round.
+            let more = wide(20.) - want;
+            assert!((-1. ..=5.).contains(&more), "{name}: {} px wide, want {want}", wide(20.));
+            if word == actions[1] {
+                let end = run(row_top + at(20.)).map(|(_, r)| shot.logical(r - left));
+                let inside = dialog::MIN_WIDTH - dialog::PADDING;
+                assert!(end.is_some_and(|e| (e - inside).abs() <= 1.), "{name}: ends at {end:?}");
+            }
+            // A 20 px corner takes about 11 px off each side 2 px in from the top or the foot.
+            for y in [2., 37.] {
+                let off = wide(20.) - wide(y);
+                assert!(
+                    (14. ..=30.).contains(&off),
+                    "{name}: round ends, {off} px narrower at {y}"
+                );
             }
         }
         cx.simulate_mouse_move(window, off, None, none);
