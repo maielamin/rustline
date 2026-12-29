@@ -22,7 +22,8 @@ fn main() {
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
         card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-        date_picker_modal as picker, dialog, icon, list, menu, navigation_drawer as drawer,
+        date_picker_modal as picker, dialog, icon, list, menu, navigation_bar as bar,
+        navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -161,6 +162,11 @@ fn main() {
             let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
             let p = self.image.get_pixel(x, y).0;
             (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// Whether a pixel is the bar's white, within a shade.
+        fn is_surface_navigation(&self, x: u32, y: u32) -> bool {
+            self.is_colour(x, y, BAR_SURFACE)
         }
 
         /// Whether a pixel is the list's white, within a shade.
@@ -304,6 +310,16 @@ fn main() {
                 self.logical(xs.1 + 1 - xs.0),
                 self.logical(ys.1 + 1 - ys.0),
             )
+        }
+
+        /// The first row of ink below a row, inside two columns, in logical pixels from `y0`.
+        fn first_ink_row(&self, x0: u32, x1: u32, y0: u32) -> f32 {
+            let y = (y0..self.image.height())
+                .find(|&y| {
+                    (x0..x1).any(|x| self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80))
+                })
+                .unwrap();
+            self.logical(y - y0)
         }
 
         /// The columns of ink between two rows, as (first, last) in device pixels, merged
@@ -1623,6 +1639,93 @@ fn main() {
             }
         }
         cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Navigation: one white bar across the page, 80 px tall and square, with a shadow under
+    // it. Four destinations share its width. The first has a 56 by 32 px ink pill 12 px down,
+    // centred in its quarter, with a light icon inside and its label 4 px under; the second has
+    // only its icon and label.
+    open(&mut cx, "Navigation");
+    {
+        // The pointer is still where the library's name was; off the items, nothing is hovered.
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "navigation");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let quarter = (WIDTH - 96.) / 4.;
+        // The bar's left edge is the page margin. Its height down the seam between the first two
+        // destinations, its width along the row 4 px down, above every pill.
+        let (top, height) = shot.surface_run_down(at(48. + quarter), at(200.));
+        assert!(
+            (height - bar::TALL_CONTAINER_HEIGHT).abs() <= 1.,
+            "the bar is {height} px tall, want 80"
+        );
+        let (left, width) = shot.surface_run_across(at(48. + quarter), top + at(4.));
+        assert!((width - (WIDTH - 96.)).abs() <= 1., "the bar runs the page's width: {width}");
+        assert!(shot.is_surface_navigation(left, top), "the corners are square");
+        let pill_rows = at(bar::INDICATOR_VERTICAL_OFFSET + bar::ACTIVE_INDICATOR_HEIGHT + 2.);
+        let pill = shot.colour_box(INK_HEX, left, top, at(quarter), pill_rows);
+        let pill_left = quarter / 2. - bar::ACTIVE_INDICATOR_WIDTH / 2.;
+        assert!(
+            (pill.0 - pill_left).abs() <= 1. && pill.1 == 12. && pill.2 == 56. && pill.3 == 32.,
+            "the active pill, 56 by 32 px, 12 px down, centred: {pill:?}"
+        );
+        let px0 = left + at(pill.0);
+        let py0 = top + at(12.);
+        assert!(
+            shot.is_surface_navigation(px0 + at(2.), py0 + at(2.)),
+            "the pill's ends are round"
+        );
+        let light_inside = (py0 + at(6.)..py0 + at(26.))
+            .flat_map(|yy| (px0 + at(18.)..px0 + at(38.)).map(move |xx| (xx, yy)))
+            .filter(|&(xx, yy)| shot.is_light(xx, yy))
+            .count();
+        assert!(light_inside > 0, "the icon is light on the pill");
+        let label_top =
+            shot.first_ink_row(left, left + at(quarter), py0 + at(bar::ACTIVE_INDICATOR_HEIGHT));
+        assert!(
+            (2. ..10.).contains(&label_top),
+            "the label's ink begins just under the 4 px gap: {label_top}"
+        );
+        let second = shot.colour_box(INK_HEX, left + at(quarter), top, at(quarter), pill_rows);
+        assert!(
+            second.2 <= bar::ITEM_ICON_SIZE && second.3 <= bar::ITEM_ICON_SIZE,
+            "the second destination has only its icon: {second:?}"
+        );
+        let below = top + at(bar::TALL_CONTAINER_HEIGHT + 3.);
+        assert!(
+            !shot.is_paper(left + at(quarter), below)
+                && !shot.is_surface_navigation(left + at(quarter), below),
+            "a shadow falls under the bar"
+        );
+
+        // Hovering an item, here on its label, tints the same pill the active one fills: row by row
+        // the two start and end at the same place in their quarters.
+        let item = at(quarter);
+        let over = |i: u32| {
+            let y = py0 + at(bar::ACTIVE_INDICATOR_HEIGHT + 12.);
+            point(px(shot.logical(left + i * item + item / 2)), px(shot.logical(y)))
+        };
+        cx.simulate_mouse_move(window, over(1), None, none);
+        let hover = picture(&mut cx, "navigation-hover");
+        let ends = |shot: &Picture, i: u32, y: u32| {
+            let x0 = left + i * item;
+            let mut drawn = (x0..x0 + item).filter(|&x| !shot.is_surface_navigation(x, y));
+            let first = drawn.next()?;
+            Some((shot.logical(first - x0), shot.logical(drawn.next_back().unwrap_or(first) - x0)))
+        };
+        for y in py0..py0 + at(bar::ACTIVE_INDICATOR_HEIGHT) {
+            let (active, hovered) = (ends(&shot, 0, y), ends(&hover, 1, y));
+            let same = active
+                .zip(hovered)
+                .is_some_and(|(a, h)| (a.0 - h.0).abs() <= 1.5 && (a.1 - h.1).abs() <= 1.5);
+            assert!(same, "the hovered pill follows the active one: {hovered:?}, {active:?}");
+        }
+        let fill = |shot: &Picture| shot.image.get_pixel(px0 + at(10.), py0 + at(16.)).0;
+        cx.simulate_mouse_move(window, over(0), None, none);
+        let active_hover = picture(&mut cx, "navigation-hover-active");
+        assert_ne!(fill(&active_hover), fill(&shot), "the active item answers a hover too");
     }
 
     // Button again, last, through the library.

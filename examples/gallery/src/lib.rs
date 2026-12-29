@@ -11,7 +11,8 @@ use rustline_design::component::{
     app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
     button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
     checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-    date_picker_modal as picker, dialog, icon, list, menu, navigation_drawer as drawer,
+    date_picker_modal as picker, dialog, icon, list, menu, navigation_bar as bar,
+    navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -517,6 +518,64 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
 
 /// The bar's surface and its title.
 pub const BAR_SURFACE: u32 = 0xffffff;
+
+pub const BAR_ITEMS: [(&str, &str); 4] = [
+    ("Home", "icons/home.svg"),
+    ("Search", "icons/search.svg"),
+    ("Favourites", "icons/favorite.svg"),
+    ("Settings", "icons/settings.svg"),
+];
+
+/// One destination: a 56 by 32 px pill with the icon inside it, 12 px down from the bar's top,
+/// and the label 4 px under the pill. The pill is filled when the destination is active.
+fn bar_item((label, icon): (&'static str, &'static str), active: bool) -> Div {
+    let mut pill = shaped(div(), bar::ITEM_ACTIVE_INDICATOR_SHAPE)
+        .w(px(bar::ACTIVE_INDICATOR_WIDTH))
+        .h(px(bar::ACTIVE_INDICATOR_HEIGHT))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(svg().path(icon).size(px(bar::ITEM_ICON_SIZE)).text_color(rgb(if active {
+            BAR_SURFACE
+        } else {
+            INK
+        })));
+    // Material puts the state layer on the pill, wherever in the item the pointer is.
+    let (under, layer) = if active { (INK, BAR_SURFACE) } else { (BAR_SURFACE, INK) };
+    if active {
+        pill = pill.bg(rgb(INK));
+    }
+    pill =
+        pill.group_hover(label, move |style| style.bg(layered(under, layer, state::HOVER_OPACITY)));
+    div()
+        .group(label)
+        .flex_1()
+        .flex()
+        .flex_col()
+        .items_center()
+        .pt(px(bar::INDICATOR_VERTICAL_OFFSET))
+        .px(px(bar::ITEM_HORIZONTAL_PADDING))
+        .gap(px(bar::ITEM_ACTIVE_INDICATOR_ICON_LABEL_SPACE))
+        .child(pill)
+        .child(
+            typed(div(), bar::LABEL_TEXT_FONT)
+                .text_color(if active { rgb(INK).into() } else { tint(INK, 0.6) })
+                .child(label),
+        )
+}
+
+/// The navigation bar across the page: 80 px tall, square, at level 2, its four destinations
+/// sharing the width.
+pub fn navigation_bar() -> Div {
+    shaped(div(), bar::CONTAINER_SHAPE)
+        .w_full()
+        .h(px(bar::TALL_CONTAINER_HEIGHT))
+        .bg(rgb(BAR_SURFACE))
+        .shadow(shadows(bar::CONTAINER_ELEVATION))
+        .flex()
+        .gap(px(bar::ITEM_BETWEEN_SPACE))
+        .children(BAR_ITEMS.iter().enumerate().map(|(i, item)| bar_item(*item, i == 0)))
+}
 
 pub const BAR_TITLE: &str = "Inbox";
 
@@ -1228,6 +1287,7 @@ pub fn has_page(name: &str) -> bool {
             | "Icon"
             | "List"
             | "Modal"
+            | "Navigation"
     )
 }
 
@@ -1452,6 +1512,16 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Navigation page: Material's navigation bar across the page, one destination active.
+    fn navigation_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Navigation", "Navigation bar, one destination active", cx))
+            .child(navigation_bar())
+    }
+
     /// The Modal page: Material's basic dialog at its narrowest.
     fn modal_page(&self, cx: &mut Context<Self>) -> Div {
         div()
@@ -1662,6 +1732,7 @@ impl Render for Gallery {
             Some("Icon") => self.icon_page(cx),
             Some("List") => self.list_page(cx),
             Some("Modal") => self.modal_page(cx),
+            Some("Navigation") => self.navigation_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
