@@ -28,7 +28,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 
 - Progress bar
 - Progress indicator
-- Quote
 - Radio button
 - Rating
 - Rich text editor
@@ -73,6 +72,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - Link: a word that opens a page; Material has no link, only the text button. See "Link: Material has no tokens, so there is no row".
 - Pagination: page numbers under a long list; Material loads more instead, with no component. See "Pagination: Material has no tokens, so there is no row".
 - Popover: a floating panel from a control; Material's rich tooltip and menu are the nearest. See "Popover: Material has no tokens, so there is no row".
+- Quote: a pulled passage of text; the type scale, not a component. See "Quote: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
