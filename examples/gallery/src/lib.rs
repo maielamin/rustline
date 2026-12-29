@@ -11,7 +11,7 @@ use rustline_design::component::{
     app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
     button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
     checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-    date_picker_modal as picker, icon, list, menu, navigation_drawer as drawer,
+    date_picker_modal as picker, dialog, icon, list, menu, navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -673,6 +673,53 @@ pub fn navigation_drawer() -> Div {
 /// A dialog's surface and the words in this one.
 pub const DIALOG_SURFACE: u32 = 0xffffff;
 
+pub const DIALOG_HEADLINE: &str = "Discard draft?";
+
+pub const DIALOG_SUPPORTING: &str = "Your changes will be lost.";
+
+pub const DIALOG_ACTIONS: [&str; 2] = ["Cancel", "Discard"];
+
+pub const TEXT_BUTTON_HEIGHT: f32 = 40.;
+
+pub const TEXT_BUTTON_PADDING: f32 = 12.;
+
+/// A basic dialog at its narrowest: 24 px of padding all round, the headline, 16 px, the
+/// supporting text, 24 px, and the two actions at the end 8 px apart.
+pub fn basic_dialog() -> Div {
+    // A text button shows no container until it is hovered; then its fully round shape appears.
+    let actions = DIALOG_ACTIONS.map(|word| {
+        shaped(div(), Corner::Full)
+            .h(px(TEXT_BUTTON_HEIGHT))
+            .px(px(TEXT_BUTTON_PADDING))
+            .flex()
+            .items_center()
+            .hover(|style| style.bg(layered(DIALOG_SURFACE, INK, state::HOVER_OPACITY)))
+            .child(typed(div(), dialog::ACTION_LABEL_TEXT_FONT).text_color(rgb(INK)).child(word))
+    });
+    shaped(div(), dialog::CONTAINER_SHAPE)
+        .w(px(dialog::MIN_WIDTH))
+        .p(px(dialog::PADDING))
+        .bg(rgb(DIALOG_SURFACE))
+        .shadow(shadows(dialog::CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .child(
+            typed(div(), dialog::HEADLINE_FONT)
+                .pb(px(dialog::TITLE_BOTTOM_PADDING))
+                .text_color(rgb(INK))
+                .child(DIALOG_HEADLINE),
+        )
+        .child(
+            typed(div(), dialog::SUPPORTING_TEXT_FONT)
+                .pb(px(dialog::TEXT_BOTTOM_PADDING))
+                .text_color(tint(INK, 0.6))
+                .child(DIALOG_SUPPORTING),
+        )
+        .child(
+            div().flex().justify_end().gap(px(dialog::BUTTONS_MAIN_AXIS_SPACING)).children(actions),
+        )
+}
+
 /// The stand-in field's sizes, the Combobox row's values until Text input's file is read.
 const DATE_FIELD_HEIGHT: f32 = 56.;
 
@@ -1180,6 +1227,7 @@ pub fn has_page(name: &str) -> bool {
             | "Header"
             | "Icon"
             | "List"
+            | "Modal"
     )
 }
 
@@ -1404,6 +1452,16 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Modal page: Material's basic dialog at its narrowest.
+    fn modal_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Modal", "Basic dialog, 280 px", cx))
+            .child(div().flex().child(basic_dialog()))
+    }
+
     /// The List page: one list with a one-line, a two-line and a three-line item.
     fn list_page(&self, cx: &mut Context<Self>) -> Div {
         div()
@@ -1603,6 +1661,7 @@ impl Render for Gallery {
             Some("Header") => self.header_page(cx),
             Some("Icon") => self.icon_page(cx),
             Some("List") => self.list_page(cx),
+            Some("Modal") => self.modal_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
