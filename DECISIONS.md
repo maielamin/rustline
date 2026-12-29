@@ -399,6 +399,13 @@ The Component Gallery's Rating is the row of stars that shows or takes a score. 
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for rating, which found nothing.
 - **Left as it is:** a rating in a Rustline app is five Icons in a row, filled or not, each in its 48 px target when it can be pressed.
 
+### Rich text editor: Material has no tokens, so there is no row
+
+The Component Gallery's Rich text editor is a text area with a toolbar of formatting controls over it. Material has no editor. Its text field takes plain text, and its toolbar component holds icon buttons, and each has its own file. Google's Jetpack Compose token set has no editor file; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for rich text editor, which found only Text fields and Toolbars.
+- **Left as it is:** an editor in a Rustline app is a Text input under a row of icon buttons. Material's `StandardToolbarTokens` and `FloatingToolbarTokens` exist and are not in the Component Gallery's queue; they wait for a reader who wants them.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
