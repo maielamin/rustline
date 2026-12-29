@@ -32,7 +32,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 - Search input
 - Segmented control
 - Separator
-- Skip link
 - Slider
 - Spinner
 - Stack
@@ -72,6 +71,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - Rating: a row of stars; Material has no component for it. See "Rating: Material has no tokens, so there is no row".
 - Rich text editor: a formatting toolbar over a text area; Material has no editor. See "Rich text editor: Material has no tokens, so there is no row".
 - Skeleton: grey shapes while content loads; Material uses progress indicators instead. See "Skeleton: Material has no tokens, so there is no row".
+- Skip link: a keyboard link to the main content; a web technique, not a component. See "Skip link: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
