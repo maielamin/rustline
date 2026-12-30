@@ -38,7 +38,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 - Toast
 - Toggle
 - Tooltip
-- Tree view
 - Video
 - Visually hidden
 
@@ -70,6 +69,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - Stack: a layout primitive; Material's spacing is the reference layer. See "Stack: a layout, so there is no row".
 - Stepper: numbered steps through a flow; dropped from Material 3. See "Stepper: Material has no tokens, so there is no row".
 - Table: rows and columns of data; Material has a data table page on Android with no token file. See "Table: a Material component with no token file".
+- Tree view: nested, collapsible items; Material has no tree. See "Tree view: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
