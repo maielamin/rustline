@@ -33,11 +33,8 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 - Segmented control
 - Separator
 - Slider
-- Stepper
-- Table
 - Tabs
 - Text input
-- Textarea
 - Toast
 - Toggle
 - Tooltip
@@ -71,6 +68,8 @@ These have been looked for in Google's token files and are not there. Each has a
 - Skeleton: grey shapes while content loads; Material uses progress indicators instead. See "Skeleton: Material has no tokens, so there is no row".
 - Skip link: a keyboard link to the main content; a web technique, not a component. See "Skip link: Material has no tokens, so there is no row".
 - Stack: a layout primitive; Material's spacing is the reference layer. See "Stack: a layout, so there is no row".
+- Stepper: numbered steps through a flow; dropped from Material 3. See "Stepper: Material has no tokens, so there is no row".
+- Table: rows and columns of data; Material has a data table page on Android with no token file. See "Table: a Material component with no token file".
 
 ## Checked, part of another component
 
@@ -80,3 +79,4 @@ These are parts of other Material components, not components of their own. Their
 - Label: a part of text fields, chips and buttons, each in its own file. See "Label: a part of other components, so there is no row".
 - Select: Material's exposed dropdown menu, which the Combobox row already reads. See "Select: the same Material component as Combobox, so there is no second row".
 - Spinner: the indeterminate circular indicator; a part of Progress indicator's row. See "Spinner: a part of Progress indicator, so there is no row".
+- Textarea: a text field that takes several lines; the same files as Text input. See "Textarea: a part of Text input, so there is no row".
