@@ -33,7 +33,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 - Segmented control
 - Separator
 - Slider
-- Stepper
 - Table
 - Tabs
 - Text input
@@ -71,6 +70,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - Skeleton: grey shapes while content loads; Material uses progress indicators instead. See "Skeleton: Material has no tokens, so there is no row".
 - Skip link: a keyboard link to the main content; a web technique, not a component. See "Skip link: Material has no tokens, so there is no row".
 - Stack: a layout primitive; Material's spacing is the reference layer. See "Stack: a layout, so there is no row".
+- Stepper: numbered steps through a flow; dropped from Material 3. See "Stepper: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
