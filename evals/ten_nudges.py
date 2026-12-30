@@ -12,7 +12,8 @@ from check_edit import check
 ROOT = Path(__file__).resolve().parent.parent
 FILE = "examples/one-button/src/lib.rs"
 VALUES = [9, 10, 12, 16, 100, 0, 7, 24, 31, 48]
-ENV = {**os.environ, "CARGO_TARGET_DIR": str(ROOT / "target/evals")}
+# The copy builds into the project's own target folder, so it reuses the crates already built there.
+ENV = {"CARGO_TARGET_DIR": str(ROOT / "target"), **os.environ}
 
 
 def cargo(*args, cwd):
