@@ -35,7 +35,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 - Slider
 - Tabs
 - Text input
-- Textarea
 - Toast
 - Toggle
 - Tooltip
@@ -80,3 +79,4 @@ These are parts of other Material components, not components of their own. Their
 - Label: a part of text fields, chips and buttons, each in its own file. See "Label: a part of other components, so there is no row".
 - Select: Material's exposed dropdown menu, which the Combobox row already reads. See "Select: the same Material component as Combobox, so there is no second row".
 - Spinner: the indeterminate circular indicator; a part of Progress indicator's row. See "Spinner: a part of Progress indicator, so there is no row".
+- Textarea: a text field that takes several lines; the same files as Text input. See "Textarea: a part of Text input, so there is no row".
