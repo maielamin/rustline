@@ -18,9 +18,24 @@ jobs:
     # minutes, and on 2026-12-24 it dropped every job for an afternoon. The Intel pool is separate.
     runs-on: macos-15-intel
     timeout-minutes: 30
+    env:
+      # Every job starts from a fresh checkout, so incremental files only make the cache bigger.
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup update stable && rustup default stable
+      - id: rust
+        run: |
+          rustup update stable && rustup default stable
+          echo "version=$(rustc --version | tr ' ()' '---')" >> "$GITHUB_OUTPUT"
+      # GPUI and the other crates, built once for each Rust version and Cargo.lock. Cargo still
+      # rebuilds our own code every time, and every check in verify.sh still runs.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: app-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
       - run: ./scripts/verify.sh

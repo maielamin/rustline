@@ -580,6 +580,17 @@ GitHub's annotation on the dropped jobs said it: "The job was not acquired by Ru
 - **Verified:** the annotations on runs 51624035662 and 51626375163, 2026-12-24.
 - **Left as it is:** the app is built and used on Apple silicon. Only the check moves. When the Apple silicon pool is reliable again, one line moves it back.
 
+### Keep the compiled crates between Mac jobs
+
+The Mac job took about 16 minutes and its tests about 12 seconds. The rest was compiling. Every job starts on an empty Mac, and it built GPUI three times: for clippy, for the tests, and in a folder of its own for the ten edits. Now GitHub keeps the compiled crates for each Rust version and `Cargo.lock`, and the ten edits build in the same folder as the tests. Every check still runs, and our own code is rebuilt every time.
+
+- **Verified:** on pull request 56, 2026-12-30, clippy's build took 4 min 28 s, the tests' 4 min 22 s and the ten edits 6 min 43 s. A line that does not compile was planted in the example, and all ten builds failed.
+- **Verified:** 295 of the 307 crates in the app are built the same way by the tests. GPUI is not, because the tests turn on its `test-support` feature.
+- **Hypothesis:** a job that finds the cache saves several minutes. The first job after a new Rust version or a changed `Cargo.lock` still builds everything.
+- **Left as it is:** the ten edits still build the app without `test-support`, as a person's own build does. Nothing else in the job builds it that way.
+- **Left as it is:** the wait for a Mac. The cache cannot shorten GitHub's queue.
+- **Left as it is:** the job still runs for changes to notes only. Skipping it would make a required check pass without a build.
+
 ### Make the pull request format a check
 
 A written rule gets forgotten, so `scripts/check_pr.py` reads each description and fails if a part is missing. It cannot tell whether a picture is current or a sentence is clear. A person still judges that.
