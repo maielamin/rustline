@@ -449,6 +449,14 @@ The Component Gallery's Stepper is the row of numbered steps that shows where a 
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for stepper, which found nothing.
 - **Left as it is:** a Rustline app that wants steps sets them in the type scale with Icons for the done ones, as the Accordion entry did for its Material 2 ancestor.
 
+### Table: a Material component with no token file
+
+The Component Gallery's Table is rows and columns of data. Material 3 has a data table on Android, with its own documentation page, but Google's token set has no file for it: the Compose token directory has none, and Material Web's `_md-comp-test-table.scss` is a test helper, not the component. By the rule in "Review every component on screen, in alphabetical order" it gets this entry for now, as Carousel did, with the same question.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; the Android components documentation lists `DataTable.md`; a search of m3.material.io for data table, which found no component page.
+- **Open:** whether a component with documentation and code but no token file gets a row. The answer to Carousel's question answers this one too.
+- **Left as it is:** a table in a Rustline app is rows of the type scale with Separators between, until that answer comes.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
