@@ -12,8 +12,8 @@ fn main() {
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
-        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING,
-        TRACK, WIDTH, has_page, picker_cell,
+        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_SELECTED, TEXT_BUTTON_HEIGHT,
+        TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -26,7 +26,7 @@ fn main() {
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
         menu, navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-        search_bar as search,
+        search_bar as search, segmented_button as segmented,
     };
     use std::path::PathBuf;
 
@@ -177,6 +177,32 @@ fn main() {
         }
 
         /// The box round the ink inside a rectangle, in logical pixels from its corner.
+        fn ink_box_segmented_control(
+            &self,
+            x: u32,
+            y: u32,
+            w: u32,
+            h: u32,
+        ) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if self.is_ink(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
+        }
+
+        /// The box round the ink inside a rectangle, in logical pixels from its corner.
         fn ink_box_radio_button(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
             let mut xs = (u32::MAX, 0);
             let mut ys = (u32::MAX, 0);
@@ -201,6 +227,27 @@ fn main() {
             let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
             let p = self.image.get_pixel(x, y).0;
             (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// Whether a pixel is ink: darker than 80 in every channel.
+        fn is_ink(&self, x: u32, y: u32) -> bool {
+            self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80)
+        }
+
+        /// The runs of ink across one row between two columns, as (start, width) in logical
+        /// pixels from `x0`.
+        fn ink_runs_across_segmented_control(&self, x0: u32, x1: u32, y: u32) -> Vec<(f32, f32)> {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                if !self.is_ink(x, y) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= 1 => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
         }
 
         /// Whether a pixel is the search bar's white, within a shade.
@@ -426,6 +473,12 @@ fn main() {
                 self.logical(xs.1 + 1 - xs.0),
                 self.logical(ys.1 + 1 - ys.0),
             )
+        }
+
+        /// The first column from `x0` with ink between two rows, in logical pixels from `x0`.
+        fn first_ink_column_segmented_control(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> f32 {
+            let x = (x0..x1).find(|&x| (y0..y1).any(|y| self.is_ink(x, y))).unwrap();
+            self.logical(x - x0)
         }
 
         /// The first column from `x0` with anything darker than the surface between two rows,
@@ -2237,6 +2290,121 @@ fn main() {
             shot.is_paper(left + at(100.), top + at(search::CONTAINER_HEIGHT + 3.)),
             "no shadow under the bar: the code draws level 0"
         );
+    }
+
+    // Segmented control: one outlined pill 40 px tall at the margin, round at both ends, with
+    // three segments and four 1 px lines across a row 6 px down, above the labels. The first
+    // segment is filled 38 px tall inside the line, with the check's ink starting about 12 px
+    // in and 18 px tall at most, and the label about 8 px after it.
+    open(&mut cx, "Segmented control");
+    {
+        // The pointer is still where the library's name was; off the items, nothing is hovered.
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "segmented-control");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let outer = shot.ink_box_segmented_control(at(40.), at(140.), at(400.), at(70.));
+        assert!(
+            (outer.3 - segmented::CONTAINER_HEIGHT).abs() <= 1.,
+            "the row is {} px tall, want 40",
+            outer.3
+        );
+        assert_eq!(at(40.) + at(outer.0), at(48.), "the row starts at the margin");
+        let left = at(40.) + at(outer.0);
+        let top = at(140.) + at(outer.1);
+        let width = outer.2;
+        assert!(shot.is_paper(left + at(2.), top + at(2.)), "the ends are round");
+        // The ends curve, so at 1x their outline is not solid ink 6 px down; they are measured on
+        // the middle row, where it stands straight, and the lines between on a row clear of text.
+        let mid = top + at(segmented::CONTAINER_HEIGHT / 2.);
+        let first = shot.ink_runs_across_segmented_control(left, left + at(3.), mid);
+        let last = shot.ink_runs_across_segmented_control(
+            left + at(width - 3.),
+            left + at(width + 1.),
+            mid,
+        );
+        assert!(
+            first.len() == 1
+                && last.len() == 1
+                && first[0].0 == 0.
+                && (0.5..=1.5).contains(&first[0].1)
+                && (0.5..=1.5).contains(&last[0].1),
+            "a 1 px line at each end: {first:?} {last:?}"
+        );
+        let between: Vec<(f32, f32)> = shot
+            .ink_runs_across_segmented_control(left + at(8.), left + at(width - 8.), top + at(6.))
+            .into_iter()
+            .map(|(start, w)| (start + 8., w))
+            .collect();
+        assert_eq!(between.len(), 2, "two lines between the three segments: {between:?}");
+        assert!(
+            between.iter().all(|l| (l.1 - segmented::OUTLINE_WIDTH).abs() <= 0.5),
+            "the lines between are 1 px: {between:?}"
+        );
+        let fill = shot.colour_box(
+            SEGMENT_SELECTED,
+            left,
+            top,
+            at(between[0].0 + 2.),
+            at(segmented::CONTAINER_HEIGHT),
+        );
+        assert!(
+            (fill.3 - 38.).abs() <= 1. && (fill.1 - 1.).abs() <= 0.5,
+            "the first segment is filled inside its 1 px line: {fill:?}"
+        );
+        assert!(
+            (fill.0 + fill.2 - between[0].0).abs() <= 1.5,
+            "the fill reaches the line between: {fill:?} to {}",
+            between[0].0
+        );
+        let check = shot.ink_box_segmented_control(left + at(8.), top + at(8.), at(24.), at(24.));
+        assert!(
+            (10. ..=18.).contains(&(check.0 + 8.)) && check.3 <= segmented::ICON_SIZE,
+            "the check's ink starts near 12 px in and fits 18 px: {check:?}"
+        );
+        let icon_right = left + at(segmented::CONTENT_HORIZONTAL_PADDING + segmented::ICON_SIZE);
+        let label = shot.first_ink_column_segmented_control(
+            icon_right,
+            left + at(between[0].0),
+            top + at(10.),
+            top + at(30.),
+        );
+        assert!(
+            (label - segmented::ICON_SPACING).abs() <= 3.,
+            "the label's ink begins {label} px after the check, want about 8"
+        );
+        let label_right = left + at(between[0].0) - at(segmented::CONTENT_HORIZONTAL_PADDING);
+        assert!(
+            (top + at(10.)..top + at(30.)).all(|y| !shot.is_ink(label_right + at(1.), y)),
+            "12 px of padding after the label"
+        );
+
+        // Hovering an end segment tints it inside its round corners: row by row, the ink outline is
+        // still the outermost thing drawn, where it was before.
+        let height = at(segmented::CONTAINER_HEIGHT);
+        let right = left + at(width);
+        let ends = |shot: &Picture, y: u32| {
+            let mut drawn = (left - at(2.)..right + at(2.)).filter(|&x| !shot.is_paper(x, y));
+            let first = drawn.next()?;
+            Some((shot.logical(first), shot.logical(drawn.next_back().unwrap_or(first))))
+        };
+        for (name, x) in
+            [("segmented-hover-first", left + at(6.)), ("segmented-hover", right - at(6.))]
+        {
+            let over = point(px(shot.logical(x)), px(shot.logical(top + height / 2)));
+            cx.simulate_mouse_move(window, over, None, none);
+            let hover = picture(&mut cx, name);
+            let fill = |shot: &Picture| shot.image.get_pixel(x, top + height / 2).0;
+            assert_ne!(fill(&hover), fill(&shot), "{name}: the segment answers a hover");
+            for y in top..top + height {
+                let (still, hovered) = (ends(&shot, y), ends(&hover, y));
+                let same = still
+                    .zip(hovered)
+                    .is_some_and(|(a, h)| (a.0 - h.0).abs() <= 1.5 && (a.1 - h.1).abs() <= 1.5);
+                assert!(same, "{name}: the tint stays in the round end: {hovered:?}, {still:?}");
+            }
+        }
     }
 
     // Button again, last, through the library.

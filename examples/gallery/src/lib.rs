@@ -15,7 +15,7 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search,
+    search_bar as search, segmented_button as segmented,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -222,6 +222,51 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The segments, and the selected one's fill.
+pub const SEGMENTS: [&str; 3] = ["Day", "Week", "Month"];
+
+pub const SEGMENT_SELECTED: u32 = 0xe5e5ea;
+
+/// One segment: 40 px tall with a 1 px outline, 12 px of padding either side, the label in
+/// Label Large, and when selected a light fill and an 18 px check 8 px before the label.
+/// Segments after the first pull back 1 px so neighbours share one line, as Compose does.
+fn segment(label: &'static str, selected: bool, first: bool, last: bool) -> Div {
+    let radius = segmented::CONTAINER_HEIGHT / 2.;
+    let mut cell = div()
+        .h(px(segmented::CONTAINER_HEIGHT))
+        .px(px(segmented::CONTENT_HORIZONTAL_PADDING))
+        .border(px(segmented::OUTLINE_WIDTH))
+        .border_color(rgb(INK))
+        .flex()
+        .items_center()
+        .gap(px(segmented::ICON_SPACING));
+    if first {
+        cell = cell.rounded_l(px(radius));
+    } else {
+        cell = cell.ml(px(-segmented::OUTLINE_WIDTH));
+    }
+    if last {
+        cell = cell.rounded_r(px(radius));
+    }
+    // The state layer is the segment's own fill, so at the ends it keeps the round corners.
+    let under = if selected { SEGMENT_SELECTED } else { PAPER };
+    cell = cell.hover(move |style| style.bg(layered(under, INK, state::HOVER_OPACITY)));
+    if selected {
+        cell = cell.bg(rgb(SEGMENT_SELECTED)).child(
+            svg().path("icons/check.svg").size(px(segmented::ICON_SIZE)).text_color(rgb(INK)),
+        );
+    }
+    cell.child(typed(div(), segmented::LABEL_TEXT_FONT).text_color(rgb(INK)).child(label))
+}
+
+/// The segmented button: three segments in one pill, the first selected.
+pub fn segmented_button() -> Div {
+    let last = SEGMENTS.len() - 1;
+    div().flex().children(
+        SEGMENTS.iter().enumerate().map(|(i, label)| segment(label, i == 0, i == 0, i == last)),
+    )
 }
 
 /// The search bar's surface, its hint, and the avatar's grey.
@@ -1472,6 +1517,7 @@ pub fn has_page(name: &str) -> bool {
             | "Progress indicator"
             | "Radio button"
             | "Search input"
+            | "Segmented control"
     )
 }
 
@@ -1694,6 +1740,16 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Segmented control page: Material's outlined segmented button, three segments.
+    fn segmented_control_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Segmented control", "Outlined, three segments, first selected", cx))
+            .child(div().flex().child(segmented_button()))
     }
 
     /// The Search input page: Material's search bar at rest, at its minimum width.
@@ -1976,6 +2032,7 @@ impl Render for Gallery {
             Some("Progress indicator") => self.progress_indicator_page(cx),
             Some("Radio button") => self.radio_button_page(cx),
             Some("Search input") => self.search_input_page(cx),
+            Some("Segmented control") => self.segmented_control_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
