@@ -225,35 +225,37 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     div().flex().items_end().gap(px(SPACE_400)).children(items)
 }
 
-/// The on handle's white, which is not the page's paper so the test can tell them apart.
+/// The handle's white, which is not the page's paper so the test can tell them apart.
 pub const SWITCH_HANDLE: u32 = 0xffffff;
 
-/// A switch: a 52 by 32 px pill track. On, the track is ink and a 24 px white handle sits
-/// 4 px from the end. Off, the track is a 2 px ink outline and a 16 px ink handle sits 8 px
-/// from the start.
+/// The off track's grey, which stands 3 to 1 against the page and against the handle, and the
+/// darker one under the pointer. The gallery's own: Material outlines the off track.
+pub const SWITCH_OFF: u32 = 0x8a8a8f;
+pub const SWITCH_OFF_HOVER: u32 = 0x6e6e73;
+
+/// A switch: a 52 by 32 px pill track with a 24 px white handle, 4 px from the end when on and
+/// from the start when off. On is ink and off is grey, with no outline. Under the pointer off
+/// darkens towards on, and on lightens a little.
 pub fn switch_(on: bool) -> Div {
     let track = shaped(div(), switch::TRACK_SHAPE)
         .w(px(switch::TRACK_WIDTH))
         .h(px(switch::TRACK_HEIGHT))
+        .px(px(switch::THUMB_PADDING))
         .flex()
         .items_center();
-    if on {
-        track.bg(rgb(INK)).justify_end().pr(px(switch::THUMB_PADDING)).child(
-            shaped(div(), switch::HANDLE_SHAPE)
-                .size(px(switch::SELECTED_HANDLE_SIZE))
-                .bg(rgb(SWITCH_HANDLE)),
-        )
-    } else {
+    let track = if on {
         track
-            .border(px(switch::TRACK_OUTLINE_WIDTH))
-            .border_color(rgb(INK))
-            .pl(px(switch::UNSELECTED_THUMB_PADDING - switch::TRACK_OUTLINE_WIDTH))
-            .child(
-                shaped(div(), switch::HANDLE_SHAPE)
-                    .size(px(switch::UNSELECTED_HANDLE_SIZE))
-                    .bg(rgb(INK)),
-            )
-    }
+            .justify_end()
+            .bg(rgb(INK))
+            .hover(|style| style.bg(layered(INK, PAPER, state::HOVER_OPACITY)))
+    } else {
+        track.bg(rgb(SWITCH_OFF)).hover(|style| style.bg(rgb(SWITCH_OFF_HOVER)))
+    };
+    track.child(
+        shaped(div(), switch::HANDLE_SHAPE)
+            .size(px(switch::SELECTED_HANDLE_SIZE))
+            .bg(rgb(SWITCH_HANDLE)),
+    )
 }
 
 /// The text field's fill, its placeholder's grey, which stays readable on the fill, its corner and
@@ -1140,7 +1142,7 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
 
 /// The plain tooltip's words, and the rich tooltip's subhead, paragraph, action, width and
 /// surface.
-pub const PLAIN_TOOLTIP_TEXT: &str = "Save";
+pub const PLAIN_TOOLTIP_TEXT: &str = "Settings";
 
 pub const RICH_TOOLTIP_SUBHEAD: &str = "Autosave";
 
@@ -1150,12 +1152,17 @@ pub const RICH_TOOLTIP_ACTION: &str = "Learn more";
 
 pub const RICH_TOOLTIP_WIDTH: f32 = 240.;
 
-pub const RICH_TOOLTIP_SURFACE: u32 = 0xe5e5ea;
+pub const RICH_TOOLTIP_SURFACE: u32 = 0xffffff;
+
+/// The plain tooltip's corners: the gallery's own, rounder than Material's 4 px.
+pub const PLAIN_TOOLTIP_CORNER: f32 = 8.;
 
 /// A plain tooltip: one word of Body Small in paper on ink, 8 px either side and 4 px above
-/// and below, so 24 px tall with 4 px corners.
+/// and below, so 24 px tall with 8 px corners. It stands
+/// 4 px above the icon it names, which is drawn as it looks under the pointer.
 pub fn plain_tooltip() -> Div {
-    shaped(div(), tooltip::PLAIN_CONTAINER_SHAPE)
+    let words = div()
+        .rounded(px(PLAIN_TOOLTIP_CORNER))
         .min_w(px(tooltip::PLAIN_MIN_WIDTH))
         .h(px(tooltip::PLAIN_MIN_HEIGHT))
         .bg(rgb(INK))
@@ -1167,10 +1174,25 @@ pub fn plain_tooltip() -> Div {
             typed(div(), tooltip::PLAIN_SUPPORTING_TEXT_FONT)
                 .text_color(rgb(PAPER))
                 .child(PLAIN_TOOLTIP_TEXT),
-        )
+        );
+    let icon = div()
+        .size(px(radio::STATE_LAYER_SIZE))
+        .rounded_full()
+        .bg(tint(INK, state::HOVER_OPACITY))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(svg().path("icons/settings.svg").size(px(24.)).text_color(rgb(INK)));
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(tooltip::PLAIN_GAP_TRIGGER))
+        .child(words)
+        .child(icon)
 }
 
-/// A rich tooltip: a subhead, a paragraph and an action on a light surface, 240 px wide with
+/// A rich tooltip: a subhead, a paragraph and an action on a white surface, 240 px wide with
 /// 12 px corners at level 2, 16 px in at the sides. The code places the lines by baseline;
 /// here the subhead's line starts 8 px down so its baseline falls about 28 px from the top.
 pub fn rich_tooltip() -> Div {
@@ -1191,7 +1213,7 @@ pub fn rich_tooltip() -> Div {
         .child(
             typed(div(), tooltip::RICH_SUPPORTING_TEXT_FONT)
                 .mt(px(SPACE_50))
-                .text_color(rgb(INK))
+                .text_color(rgb(TAB_UNSELECTED))
                 .child(RICH_TOOLTIP_TEXT),
         )
         .child(
@@ -1200,6 +1222,9 @@ pub fn rich_tooltip() -> Div {
                 .ml(px(-button_text::HORIZONTAL_PADDING))
                 .h(px(tooltip::RICH_ACTION_LABEL_MIN_HEIGHT))
                 .px(px(button_text::HORIZONTAL_PADDING))
+                .self_start()
+                .rounded_full()
+                .hover(|style| style.bg(layered(RICH_TOOLTIP_SURFACE, INK, state::HOVER_OPACITY)))
                 .flex()
                 .items_center()
                 .child(
@@ -1217,11 +1242,18 @@ pub const SNACKBAR_ACTION: &str = "Undo";
 
 pub const SNACKBAR_WIDTH: f32 = 360.;
 
-/// A snackbar with one line and an action: 360 by 48 px in ink at level 3 with 4 px corners,
+/// The snackbar's corners, the same as the text field's, and the height of its action's pill: the
+/// bar less 8 px above and below, as it has at the end. Both the gallery's own.
+pub const SNACKBAR_CORNER: f32 = FIELD_CORNER;
+pub const SNACKBAR_ACTION_HEIGHT: f32 =
+    snackbar::CONTAINER_HEIGHT - 2. * snackbar::HORIZONTAL_SPACING_BUTTON_SIDE;
+
+/// A snackbar with one line and an action: 360 by 48 px in ink at level 3 with round corners,
 /// the message in paper 16 px in, and the action's label 8 px of text button padding from the
-/// end on top of the button's own 12.
+/// end on top of the button's own 12. Under the pointer the action gains a light pill.
 pub fn snackbar_with_action() -> Div {
-    shaped(div(), snackbar::CONTAINER_SHAPE)
+    div()
+        .rounded(px(SNACKBAR_CORNER))
         .w(px(SNACKBAR_WIDTH))
         .h(px(snackbar::CONTAINER_HEIGHT))
         .bg(rgb(INK))
@@ -1240,6 +1272,11 @@ pub fn snackbar_with_action() -> Div {
         .child(
             typed(div(), snackbar::ACTION_LABEL_TEXT_FONT)
                 .px(px(button_text::HORIZONTAL_PADDING))
+                .h(px(SNACKBAR_ACTION_HEIGHT))
+                .rounded_full()
+                .flex()
+                .items_center()
+                .hover(|style| style.bg(layered(INK, PAPER, state::HOVER_OPACITY)))
                 .text_color(rgb(PAPER))
                 .child(SNACKBAR_ACTION),
         )
@@ -2265,7 +2302,7 @@ impl Gallery {
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Tooltip", "Plain and rich", cx))
+            .child(self.header("Tooltip", "Explains the thing under the pointer", cx))
             .child(captioned([(plain_tooltip(), "Plain"), (rich_tooltip(), "Rich")]))
     }
 
@@ -2275,7 +2312,7 @@ impl Gallery {
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Toggle", "Switch, on and off", cx))
+            .child(self.header("Toggle", "Turns one thing on or off, straight away", cx))
             .child(captioned([(switch_(true), "On"), (switch_(false), "Off")]))
     }
 
@@ -2285,7 +2322,7 @@ impl Gallery {
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Toast", "Snackbar, one line, with an action", cx))
+            .child(self.header("Toast", "Says what just happened, with a way to undo it", cx))
             .child(div().flex().child(snackbar_with_action()))
     }
 

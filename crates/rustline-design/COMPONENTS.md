@@ -30,9 +30,9 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Slider | Slider | active track, inactive track, handle, stop indicator, value indicator | `SliderTokens`, version 41.1.19; the inside corner and focus inset from `Slider.kt` | Continuous at 60 per cent, 240 px, with a thin track and a round knob in place of Material's tall handle | |
 | Tabs | Tabs (primary and secondary) | container, tab, label text, icon, active indicator, divider | `PrimaryNavigationTabTokens` and `SecondaryNavigationTabTokens`, version 41.1.19; paddings and the large tab from `Tab.kt` and `TabRow.kt` | A primary row and a secondary row, three tabs each, first selected | |
 | Text input | Text field (filled and outlined) | container, active indicator or outline, label, input, supporting text, leading and trailing icons | `FilledTextFieldTokens` and `OutlinedTextFieldTokens`, version 41.1.19; sizes and paddings from `TextFieldDefaults.kt`, `TextField.kt` and `TextFieldImpl.kt` | Required and optional at rest, a password hidden and shown, a selected field, and a phone field with a country code selector; no line at rest | |
-| Toast | Snackbar | container, supporting text, action, icon | `SnackbarTokens`, version 41.1.19; widths and paddings from `Snackbar.kt` | One line with an action, 360 px | |
-| Toggle | Switch | track, handle, icon, state layer | `SwitchTokens`, version 41.1.19; handle padding and travel from `Switch.kt` | On and off, 52 by 32 px | |
-| Tooltip | Tooltip (plain and rich) | container, supporting text, subhead, action | `PlainTooltipTokens` and `RichTooltipTokens`, version 41.1.19; paddings and widths from `Tooltip.kt` | A plain tooltip and a rich one, 240 px | |
+| Toast | Snackbar | container, supporting text, action, icon | `SnackbarTokens`, version 41.1.19; widths and paddings from `Snackbar.kt` | One line with an action, 360 px, with 12 px corners | |
+| Toggle | Switch | track, handle, icon, state layer | `SwitchTokens`, version 41.1.19; handle padding and travel from `Switch.kt` | On and off, 52 by 32 px, with a solid track when off in place of Material's outline | |
+| Tooltip | Tooltip (plain and rich) | container, supporting text, subhead, action | `PlainTooltipTokens` and `RichTooltipTokens`, version 41.1.19; paddings and widths from `Tooltip.kt` | A plain tooltip over the icon it names, and a rich one, 240 px | |
 
 ## Still to map
 
