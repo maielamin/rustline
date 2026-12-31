@@ -10,12 +10,12 @@ use gpui::{
 };
 use rustline_design::component::{
     app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
-    button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
-    checkbox, circular_progress_indicator as circular, combobox_outlined as combobox,
-    date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
-    linear_progress_indicator as linear, list, loading_indicator as loading, menu,
-    navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented, tabs, text_field as field,
+    button_group_standard as standard, button_small, button_text, card_elevated, card_filled,
+    card_outlined, checkbox, circular_progress_indicator as circular,
+    combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
+    dialog, divider, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
+    menu, navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
+    search_bar as search, segmented_button as segmented, snackbar, tabs, text_field as field,
 };
 use rustline_design::reference::{SPACE_50, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -1106,6 +1106,41 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
         .collect()
 }
 
+/// The snackbar's message and action, and its width in the gallery.
+pub const SNACKBAR_MESSAGE: &str = "Draft saved";
+
+pub const SNACKBAR_ACTION: &str = "Undo";
+
+pub const SNACKBAR_WIDTH: f32 = 360.;
+
+/// A snackbar with one line and an action: 360 by 48 px in ink at level 3 with 4 px corners,
+/// the message in paper 16 px in, and the action's label 8 px of text button padding from the
+/// end on top of the button's own 12.
+pub fn snackbar_with_action() -> Div {
+    shaped(div(), snackbar::CONTAINER_SHAPE)
+        .w(px(SNACKBAR_WIDTH))
+        .h(px(snackbar::CONTAINER_HEIGHT))
+        .bg(rgb(INK))
+        .shadow(shadows(snackbar::CONTAINER_ELEVATION))
+        .flex()
+        .items_center()
+        .pl(px(snackbar::HORIZONTAL_SPACING))
+        .pr(px(snackbar::HORIZONTAL_SPACING_BUTTON_SIDE))
+        .child(
+            typed(div(), snackbar::SUPPORTING_TEXT_FONT)
+                .flex_1()
+                .mr(px(snackbar::TEXT_END_EXTRA_SPACING))
+                .text_color(rgb(PAPER))
+                .child(SNACKBAR_MESSAGE),
+        )
+        .child(
+            typed(div(), snackbar::ACTION_LABEL_TEXT_FONT)
+                .px(px(button_text::HORIZONTAL_PADDING))
+                .text_color(rgb(PAPER))
+                .child(SNACKBAR_ACTION),
+        )
+}
+
 /// The bar's surface and its title.
 pub const BAR_SURFACE: u32 = 0xffffff;
 
@@ -1887,6 +1922,7 @@ pub fn has_page(name: &str) -> bool {
             | "Slider"
             | "Tabs"
             | "Text input"
+            | "Toast"
     )
 }
 
@@ -2115,6 +2151,16 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Toast page: Material's snackbar, one line with an action.
+    fn toast_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Toast", "Snackbar, one line, with an action", cx))
+            .child(div().flex().child(snackbar_with_action()))
     }
 
     /// The Text input page: a required and an optional field, a password hidden and shown, a
@@ -2475,6 +2521,7 @@ impl Render for Gallery {
             Some("Slider") => self.slider_page(cx),
             Some("Tabs") => self.tabs_page(cx),
             Some("Text input") => self.text_input_page(cx),
+            Some("Toast") => self.toast_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
