@@ -38,7 +38,6 @@ The Component Gallery lists 60 components. Those below have not been checked aga
 - Toast
 - Toggle
 - Tooltip
-- Visually hidden
 
 ## Checked, no Material tokens
 
@@ -69,6 +68,7 @@ These have been looked for in Google's token files and are not there. Each has a
 - Stepper: numbered steps through a flow; dropped from Material 3. See "Stepper: Material has no tokens, so there is no row".
 - Table: rows and columns of data; Material has a data table page on Android with no token file. See "Table: a Material component with no token file".
 - Tree view: nested, collapsible items; Material has no tree. See "Tree view: Material has no tokens, so there is no row".
+- Visually hidden: text for screen readers only; a web technique, not a component. See "Visually hidden: Material has no tokens, so there is no row".
 
 ## Checked, part of another component
 
