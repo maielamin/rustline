@@ -235,7 +235,8 @@ pub const TAB_DIVIDER: u32 = 0xc7c7cc;
 
 /// A tab row 360 px wide with three tabs sharing it and the first selected, over a 1 px
 /// divider. Primary: a 3 px indicator as wide as the label, its top corners rounded 3 px.
-/// Secondary: a 2 px indicator as wide as the tab.
+/// Secondary: a 2 px indicator as wide as the tab. Under the pointer a tab gains Material's
+/// 8 per cent state layer, square like the tab.
 pub fn tab_row(primary: bool) -> Div {
     let tabs_ = TABS.iter().enumerate().map(|(i, label)| {
         let selected = i == 0;
@@ -256,6 +257,14 @@ pub fn tab_row(primary: bool) -> Div {
                     .bg(rgb(INK)),
             );
         }
+        // The state layer fills the tab and stops above the divider, so the line stays whole.
+        let layer = div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .bottom(px(1.))
+            .hover(|style| style.bg(tint(INK, state::HOVER_OPACITY)));
         let mut tab = div()
             .relative()
             .flex_1()
@@ -263,6 +272,7 @@ pub fn tab_row(primary: bool) -> Div {
             .px(px(tabs::HORIZONTAL_TEXT_PADDING))
             .flex()
             .justify_center()
+            .child(layer)
             .child(text);
         if selected && !primary {
             tab = tab.child(
@@ -357,14 +367,8 @@ pub const SEGMENTS: [&str; 3] = ["Day", "Week", "Month"];
 
 pub const SEGMENT_SELECTED: u32 = 0xe5e5ea;
 
-/// The labels of the segments not selected, the underline's track, and that track under the
-/// pointer.
+/// The labels of the segments not selected.
 pub const SEGMENT_LABEL: u32 = 0x6e6e73;
-pub const SEGMENT_TRACK: u32 = 0xd1d1d6;
-pub const SEGMENT_TRACK_HOVER: u32 = 0x8e8e93;
-
-/// The underline's thickness: ours, since Material has no underlined segmented button.
-pub const SEGMENT_UNDERLINE: f32 = 2.;
 
 /// A segment's label in Label Large: ink when selected, grey when not.
 fn segment_label(label: &'static str, selected: bool) -> Div {
@@ -406,35 +410,6 @@ pub fn segmented_button() -> Div {
     div().flex().children(
         SEGMENTS.iter().enumerate().map(|(i, label)| segment(label, i == 0, i == 0, i == last)),
     )
-}
-
-/// The segmented control without its outline: the same height, padding and labels over one 2 px
-/// line, ink under the selected segment. Under the pointer a
-/// segment's part of the line darkens.
-pub fn segmented_underline() -> Div {
-    div().flex().children(SEGMENTS.iter().enumerate().map(|(i, label)| {
-        let selected = i == 0;
-        div()
-            .group(*label)
-            .relative()
-            .h(px(segmented::CONTAINER_HEIGHT))
-            .px(px(segmented::CONTENT_HORIZONTAL_PADDING))
-            .flex()
-            .items_center()
-            .child(segment_label(label, selected))
-            .child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(SEGMENT_UNDERLINE))
-                    .bg(rgb(if selected { INK } else { SEGMENT_TRACK }))
-                    .when(!selected, |line| {
-                        line.group_hover(*label, |style| style.bg(rgb(SEGMENT_TRACK_HOVER)))
-                    }),
-            )
-    }))
 }
 
 /// The search bar's surface, its hint, and the avatar's grey.
@@ -1919,7 +1894,7 @@ impl Gallery {
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Tabs", "Primary and secondary, three tabs, first selected", cx))
+            .child(self.header("Tabs", "Moves between pages of content", cx))
             .child(captioned([(tab_row(true), "Primary"), (tab_row(false), "Secondary")]))
     }
 
@@ -1946,18 +1921,15 @@ impl Gallery {
             ]))
     }
 
-    /// The Segmented control page: Material's outlined segmented button, and the
-    /// same control with an underline in place of the outline.
+    /// The Segmented control page: Material's outlined segmented button. One pill, one filled
+    /// segment, and no line: a line under the chosen one means Tabs.
     fn segmented_control_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Segmented control", "Three segments, first selected", cx))
-            .child(captioned([
-                (segmented_button(), "Outlined"),
-                (segmented_underline(), "Underlined"),
-            ]))
+            .child(self.header("Segmented control", "Changes a setting on the same page", cx))
+            .child(div().flex().child(segmented_button()))
     }
 
     /// The Search input page: Material's search bar at rest, at its minimum width.

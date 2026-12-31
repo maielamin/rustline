@@ -13,9 +13,9 @@ fn main() {
         DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
         GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
         LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
-        SEARCH_SURFACE, SEGMENT_SELECTED, SEGMENT_TRACK, SEGMENT_TRACK_HOVER, SEGMENT_UNDERLINE,
-        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER, TAB_ROW_WIDTH,
-        TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        SEARCH_SURFACE, SEGMENT_SELECTED, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK,
+        SLIDER_WIDTH, TAB_DIVIDER, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
+        WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -2396,9 +2396,9 @@ fn main() {
         );
     }
 
-    // Segmented control, twice. First one outlined pill 40 px tall at the margin, round at both
-    // ends, with three segments and four 1 px lines, the first segment filled inside its line and
-    // no tick. Then the same three labels over a 2 px line, ink under the first.
+    // Segmented control: one outlined pill 40 px tall at the margin, round at both ends, with three
+    // segments and four 1 px lines, the first segment filled inside its line, no tick, and no
+    // second control with a line under it, which is Tabs.
     open(&mut cx, "Segmented control");
     {
         // The pointer is still where the library's name was; off the items, nothing is hovered.
@@ -2408,7 +2408,7 @@ fn main() {
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
         let controls = shot.drawn_runs_across(at(140.), at(200.));
-        assert_eq!(controls.len(), 2, "an outlined and an underlined control: {controls:?}");
+        assert_eq!(controls.len(), 1, "one control, the outlined pill: {controls:?}");
         let outer =
             shot.ink_box_segmented_control(at(40.), at(140.), at(controls[0].1 + 16.), at(60.));
         assert!(
@@ -2482,36 +2482,6 @@ fn main() {
             "no tick before the label: {columns:?}"
         );
 
-        // The underlined control: as tall, one 2 px line along the bottom, ink under the first
-        // segment and grey under the rest, and nothing else round or behind the labels.
-        let (line_left, line_width) = controls[1];
-        let line_right = line_left + at(line_width);
-        let line_y = top + at(segmented::CONTAINER_HEIGHT - SEGMENT_UNDERLINE / 2.);
-        let inked = shot.colour_runs_across(INK_HEX, line_left, line_right, line_y);
-        let track = shot.colour_runs_across(SEGMENT_TRACK, line_left, line_right, line_y);
-        assert!(
-            inked.len() == 1
-                && track.len() == 1
-                && inked[0].0 == 0.
-                && (inked[0].1 - track[0].0).abs() <= 1.
-                && (track[0].0 + track[0].1 - line_width).abs() <= 1.,
-            "ink under the first segment, grey under the rest: {inked:?} {track:?}"
-        );
-        assert!(
-            (inked[0].1 + segmented::OUTLINE_WIDTH - between[0].0).abs() <= 2.,
-            "the segments are as wide as the outlined ones: {inked:?} {between:?}"
-        );
-        for x in [line_left + at(4.), line_right - at(4.)] {
-            let drawn = (top - at(4.)..top + at(segmented::CONTAINER_HEIGHT + 4.))
-                .filter(|&y| !shot.is_paper(x, y))
-                .count() as u32;
-            assert!(
-                (shot.logical(drawn) - SEGMENT_UNDERLINE).abs() <= 0.5,
-                "only a 2 px line at the ends: {} px",
-                shot.logical(drawn)
-            );
-        }
-
         // Hovering an end segment tints it inside its round corners: row by row, the ink outline is
         // still the outermost thing drawn, where it was before.
         let height = at(segmented::CONTAINER_HEIGHT);
@@ -2538,14 +2508,6 @@ fn main() {
             }
         }
 
-        // The pointer on the last underlined segment darkens its line, and draws nothing
-        // behind the label.
-        let x = line_right - at(4.);
-        let over = point(px(shot.logical(x)), px(shot.logical(top) + 20.));
-        cx.simulate_mouse_move(window, over, None, none);
-        let hover = picture(&mut cx, "segmented-underline-hover");
-        assert!(hover.is_colour(x, line_y, SEGMENT_TRACK_HOVER), "the line darkens");
-        assert!(hover.is_paper(x, top + at(20.)), "nothing is drawn behind the label");
         cx.simulate_mouse_move(window, off, None, none);
     }
 
@@ -2652,6 +2614,8 @@ fn main() {
     // its top corners. Secondary: a 2 px indicator as wide as the tab.
     open(&mut cx, "Tabs");
     {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
         let shot = picture(&mut cx, "tabs");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
@@ -2757,6 +2721,28 @@ fn main() {
                 );
             }
         }
+
+        // The pointer on the second tab tints that tab edge to edge, and no other, with the
+        // divider whole beneath it.
+        let over = point(px(48. + tab * 1.5), px(170.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "tabs-hover");
+        let tinted = |x: f32, y: f32| !hover.is_paper(at(48. + x), at(y));
+        for x in [tab + 2., tab * 2. - 2.] {
+            assert!(tinted(x, 156.) && tinted(x, 196.), "the tint fills the tab at {x}");
+        }
+        for x in [tab - 2., tab * 2. + 2.] {
+            assert!(!tinted(x, 156.) && !tinted(x, 190.), "the tint stays in its tab at {x}");
+        }
+        let line = hover.rows_where(
+            at(48. + tab + 10.),
+            at(48. + tab + 20.),
+            at(190.),
+            at(210.),
+            |x, y| hover.is_colour(x, y, TAB_DIVIDER),
+        );
+        assert_eq!(line.len(), 1, "the divider shows under the tint: {line:?}");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.

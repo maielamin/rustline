@@ -528,16 +528,16 @@ The Component Gallery's Search input is Material's search bar. Google's `SearchB
 - **Left as it is:** nothing changes under the pointer. Neither `SearchBarTokens` nor `SearchBar.kt` has a hover tint for the bar.
 - **Left as it is:** the avatar is a grey disc, as List's is. A picture in it would be the row's business, not the bar's.
 
-### Segmented control: outlined and underlined, neither with a tick
+### Segmented control: one filled pill, no tick, and no underline
 
 The Component Gallery's Segmented control is Material's segmented button, and Google has one token file for it, `OutlinedSegmentedButtonTokens`, version 41.1.19: a fully round 40 px container, a 1 px outline, 18 px icons, Label Large, and three disabled opacities. `SegmentedButton.kt` adds 12 px of padding at each end of a segment, the button's 8 px above and below, and 8 px from the check or icon to the label. The gallery shows three segments in one pill with the first selected and filled. Neighbouring segments share one line; Compose overlaps the outlines by their width, and the gallery pulls each segment after the first back 1 px to the same effect.
 
-The designer asked for two changes. There is no tick on the selected segment, though Material draws one. And beside the outlined control there is a second, more modern form with a line along the bottom in place of the outline: the same height, padding and labels, over one 2 px line that is ink under the selected segment and grey under the rest. Material has no such form, so the 2 px and the greys are ours. In both, the selected label is ink and the others are grey, since a pale fill alone is a weak sign once the tick is gone.
+The designer asked for no tick on the selected segment, though Material draws one. The selected label is ink and the others are grey, since a pale fill alone is a weak sign once the tick is gone.
 
-- **Verified:** the gallery test measures the outlined row at 40 px tall at the margin with round ends, counts four 1 px lines, measures the first segment's fill 38 px tall inside its line, finds 12 px clear on both sides of the label, and finds no tick. It measures the underlined row's 2 px line, ink under the first segment and grey under the rest, and checks that nothing else is drawn round or behind the labels. The unit tests check the file and the code, the 38 px before a selected label, the 11 and 10 px that centre the check and the label, and that the row is 8 px short of the target.
+For a while the page also showed an underlined form, asked for as the more modern look. Seeing Tabs, the designer said the two had been confused: a line under the chosen label is what Tabs look like. So the underlined form is gone, and the Tabs entry below says how to tell them apart.
+
+- **Verified:** the gallery test measures the outlined row at 40 px tall at the margin with round ends, counts four 1 px lines, measures the first segment's fill 38 px tall inside its line, finds 12 px clear on both sides of the label, and finds no tick. It also finds only one control on the page; a second one with a line under it was planted and the test caught it. The unit tests check the file and the code, the 38 px before a selected label, the 11 and 10 px that centre the check and the label, and that the row is 8 px short of the target.
 - **Hover:** Material's 8 per cent state layer is the segment's own fill, so the first and last segments keep their round ends under the pointer. The gallery test hovers both ends and checks row by row that nothing is drawn outside the outline; a square hover was planted and the test caught it. GPUI's square tint still shows on top while choosing an element.
-- **Hover, underlined:** a segment's part of the line darkens and nothing is drawn behind it. GPUI does not recolour the label from the pointer being elsewhere in the segment, so the label stays as it is.
-- **Left as it is:** the underlined form is close to Tabs. Tabs run the full width and change the page; this is only as wide as its segments and changes a setting.
 - **Left as it is:** the tick's 18 px and its 8 px of spacing stay in the module, for a segment with its own icon.
 - **Left as it is:** the segment widths follow their labels. Material sizes segments by content, or equally in a row that fills its width; the gallery takes the first.
 - **Left as it is:** the disabled form is three opacities in the module and not on the page, as Radio button's and Checkbox's are.
@@ -567,7 +567,18 @@ The designer turned that drawing down: a thick bar cut in two by a tall upright 
 
 Material's tabs come in a primary form and a secondary one, and Google gives each its own file, `PrimaryNavigationTabTokens` and `SecondaryNavigationTabTokens`, version 41.1.19. They share almost everything: a square container at level 0, 48 px tall, 24 px icons, Title Small for the label. They differ in the active indicator, 3 px rounded and as wide as the label for primary, 2 px and as wide as the tab for secondary, and primary alone has a 64 px large container for a tab with an icon over its label. One module holds both, with the two indicator values named for their file. The primary file carries a note that its indicator shape is outdated and kept because changing it would move things; the module keeps the value and the note. `Tab.kt` adds 16 px either side of the label, 8 px from a leading icon, the baseline distances under an icon, and a 72 px large tab, 8 px taller than the token; `TabRow.kt` adds the 52 px before the first tab of a row that scrolls. The gallery shows a primary row and a secondary row, 360 px each with three tabs, the first selected, each over the 1 px divider the row draws.
 
+Tabs and Segmented control are easy to mix up: both are a short row of labels with one chosen. The gallery keeps them apart in three ways.
+
+| | Tabs | Segmented control |
+|---|---|---|
+| What it does | Moves between pages of content | Changes a setting on the same page |
+| How the chosen one shows | A line under its label | A filled segment in an outlined pill |
+| How wide it is | The full width it is given | Only as wide as its labels |
+
+Each page says the first row under its title. No person outside the project has tried telling them apart yet.
+
 - **Verified:** the gallery test finds each row's divider and measures it 1 px and 360 px long; the row 48 px from the content's top; the first label in ink, centred, with 16 px clear either side; the second label not ink; the indicator 3 px as wide as the label with round top corners, or 2 px as wide as the tab, sitting on the row's foot. The unit tests check both files and the code, that a tab is the minimum target, and the 14 px above and below the label's line.
+- **Hover:** Material's 8 per cent state layer fills the tab, square as the tab is, and stops above the divider. `Tab.kt` draws its ripple inside the same bounds. The gallery test checks the tint reaches both sides and the foot of the tab, stays out of its neighbours and leaves the divider whole; a tint 20 px tall was planted and the test caught it.
 - **Left as it is:** tabs with icons, the large tab, and the row that scrolls are tokens only. The gallery shows the common case, labels in a row that fits.
 - **Left as it is:** the primary indicator's corners are the file's 3 px even though the file says the value is outdated. The gallery follows what Compose draws.
 - **Left as it is:** the unselected label is a reference grey. Material's is the on-surface variant role, which Rustline does not have.
