@@ -229,9 +229,25 @@ pub const SEGMENTS: [&str; 3] = ["Day", "Week", "Month"];
 
 pub const SEGMENT_SELECTED: u32 = 0xe5e5ea;
 
-/// One segment: 40 px tall with a 1 px outline, 12 px of padding either side, the label in
-/// Label Large, and when selected a light fill and an 18 px check 8 px before the label.
-/// Segments after the first pull back 1 px so neighbours share one line, as Compose does.
+/// The labels of the segments not selected, the underline's track, and that track under the
+/// pointer.
+pub const SEGMENT_LABEL: u32 = 0x6e6e73;
+pub const SEGMENT_TRACK: u32 = 0xd1d1d6;
+pub const SEGMENT_TRACK_HOVER: u32 = 0x8e8e93;
+
+/// The underline's thickness: ours, since Material has no underlined segmented button.
+pub const SEGMENT_UNDERLINE: f32 = 2.;
+
+/// A segment's label in Label Large: ink when selected, grey when not.
+fn segment_label(label: &'static str, selected: bool) -> Div {
+    typed(div(), segmented::LABEL_TEXT_FONT)
+        .text_color(rgb(if selected { INK } else { SEGMENT_LABEL }))
+        .child(label)
+}
+
+/// One outlined segment: 40 px tall with a 1 px outline, 12 px of padding either side, and when
+/// selected a light fill. Segments after the first pull back 1 px so neighbours share one line,
+/// as Compose does.
 fn segment(label: &'static str, selected: bool, first: bool, last: bool) -> Div {
     let radius = segmented::CONTAINER_HEIGHT / 2.;
     let mut cell = div()
@@ -240,8 +256,7 @@ fn segment(label: &'static str, selected: bool, first: bool, last: bool) -> Div 
         .border(px(segmented::OUTLINE_WIDTH))
         .border_color(rgb(INK))
         .flex()
-        .items_center()
-        .gap(px(segmented::ICON_SPACING));
+        .items_center();
     if first {
         cell = cell.rounded_l(px(radius));
     } else {
@@ -252,13 +267,9 @@ fn segment(label: &'static str, selected: bool, first: bool, last: bool) -> Div 
     }
     // The state layer is the segment's own fill, so at the ends it keeps the round corners.
     let under = if selected { SEGMENT_SELECTED } else { PAPER };
-    cell = cell.hover(move |style| style.bg(layered(under, INK, state::HOVER_OPACITY)));
-    if selected {
-        cell = cell.bg(rgb(SEGMENT_SELECTED)).child(
-            svg().path("icons/check.svg").size(px(segmented::ICON_SIZE)).text_color(rgb(INK)),
-        );
-    }
-    cell.child(typed(div(), segmented::LABEL_TEXT_FONT).text_color(rgb(INK)).child(label))
+    cell.bg(rgb(under))
+        .hover(move |style| style.bg(layered(under, INK, state::HOVER_OPACITY)))
+        .child(segment_label(label, selected))
 }
 
 /// The segmented button: three segments in one pill, the first selected.
@@ -267,6 +278,35 @@ pub fn segmented_button() -> Div {
     div().flex().children(
         SEGMENTS.iter().enumerate().map(|(i, label)| segment(label, i == 0, i == 0, i == last)),
     )
+}
+
+/// The segmented control without its outline: the same height, padding and labels over one 2 px
+/// line, ink under the selected segment. Under the pointer a
+/// segment's part of the line darkens.
+pub fn segmented_underline() -> Div {
+    div().flex().children(SEGMENTS.iter().enumerate().map(|(i, label)| {
+        let selected = i == 0;
+        div()
+            .group(*label)
+            .relative()
+            .h(px(segmented::CONTAINER_HEIGHT))
+            .px(px(segmented::CONTENT_HORIZONTAL_PADDING))
+            .flex()
+            .items_center()
+            .child(segment_label(label, selected))
+            .child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(SEGMENT_UNDERLINE))
+                    .bg(rgb(if selected { INK } else { SEGMENT_TRACK }))
+                    .when(!selected, |line| {
+                        line.group_hover(*label, |style| style.bg(rgb(SEGMENT_TRACK_HOVER)))
+                    }),
+            )
+    }))
 }
 
 /// The search bar's surface, its hint, and the avatar's grey.
@@ -1742,14 +1782,18 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
-    /// The Segmented control page: Material's outlined segmented button, three segments.
+    /// The Segmented control page: Material's outlined segmented button, and the
+    /// same control with an underline in place of the outline.
     fn segmented_control_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Segmented control", "Outlined, three segments, first selected", cx))
-            .child(div().flex().child(segmented_button()))
+            .child(self.header("Segmented control", "Three segments, first selected", cx))
+            .child(captioned([
+                (segmented_button(), "Outlined"),
+                (segmented_underline(), "Underlined"),
+            ]))
     }
 
     /// The Search input page: Material's search bar at rest, at its minimum width.

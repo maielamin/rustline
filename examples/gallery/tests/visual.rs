@@ -12,8 +12,9 @@ fn main() {
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
-        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_SELECTED, TEXT_BUTTON_HEIGHT,
-        TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_SELECTED, SEGMENT_TRACK,
+        SEGMENT_TRACK_HOVER, SEGMENT_UNDERLINE, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
+        WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -473,12 +474,6 @@ fn main() {
                 self.logical(xs.1 + 1 - xs.0),
                 self.logical(ys.1 + 1 - ys.0),
             )
-        }
-
-        /// The first column from `x0` with ink between two rows, in logical pixels from `x0`.
-        fn first_ink_column_segmented_control(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> f32 {
-            let x = (x0..x1).find(|&x| (y0..y1).any(|y| self.is_ink(x, y))).unwrap();
-            self.logical(x - x0)
         }
 
         /// The first column from `x0` with anything darker than the surface between two rows,
@@ -2292,10 +2287,9 @@ fn main() {
         );
     }
 
-    // Segmented control: one outlined pill 40 px tall at the margin, round at both ends, with
-    // three segments and four 1 px lines across a row 6 px down, above the labels. The first
-    // segment is filled 38 px tall inside the line, with the check's ink starting about 12 px
-    // in and 18 px tall at most, and the label about 8 px after it.
+    // Segmented control, twice. First one outlined pill 40 px tall at the margin, round at both
+    // ends, with three segments and four 1 px lines, the first segment filled inside its line and
+    // no tick. Then the same three labels over a 2 px line, ink under the first.
     open(&mut cx, "Segmented control");
     {
         // The pointer is still where the library's name was; off the items, nothing is hovered.
@@ -2304,7 +2298,10 @@ fn main() {
         let shot = picture(&mut cx, "segmented-control");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
-        let outer = shot.ink_box_segmented_control(at(40.), at(140.), at(400.), at(70.));
+        let controls = shot.drawn_runs_across(at(140.), at(200.));
+        assert_eq!(controls.len(), 2, "an outlined and an underlined control: {controls:?}");
+        let outer =
+            shot.ink_box_segmented_control(at(40.), at(140.), at(controls[0].1 + 16.), at(60.));
         assert!(
             (outer.3 - segmented::CONTAINER_HEIGHT).abs() <= 1.,
             "the row is {} px tall, want 40",
@@ -2358,27 +2355,53 @@ fn main() {
             "the fill reaches the line between: {fill:?} to {}",
             between[0].0
         );
-        let check = shot.ink_box_segmented_control(left + at(8.), top + at(8.), at(24.), at(24.));
+        // Only the label is inside: 12 px of padding either side, and no gap as wide as the one
+        // between a tick and a label.
+        let columns: Vec<f32> = (left + at(6.)..left + at(between[0].0 - 2.))
+            .filter(|&x| (top + at(10.)..top + at(30.)).any(|y| shot.is_ink(x, y)))
+            .map(|x| shot.logical(x - left))
+            .collect();
+        let (start, end) = (columns[0], *columns.last().unwrap());
+        let padding = segmented::OUTLINE_WIDTH + segmented::CONTENT_HORIZONTAL_PADDING;
         assert!(
-            (10. ..=18.).contains(&(check.0 + 8.)) && check.3 <= segmented::ICON_SIZE,
-            "the check's ink starts near 12 px in and fits 18 px: {check:?}"
-        );
-        let icon_right = left + at(segmented::CONTENT_HORIZONTAL_PADDING + segmented::ICON_SIZE);
-        let label = shot.first_ink_column_segmented_control(
-            icon_right,
-            left + at(between[0].0),
-            top + at(10.),
-            top + at(30.),
+            (start - padding).abs() <= 3. && (between[0].0 - end - padding).abs() <= 3.,
+            "12 px of padding either side of the label: {start} to {end} of {}",
+            between[0].0
         );
         assert!(
-            (label - segmented::ICON_SPACING).abs() <= 3.,
-            "the label's ink begins {label} px after the check, want about 8"
+            columns.windows(2).all(|c| c[1] - c[0] < 5.),
+            "no tick before the label: {columns:?}"
         );
-        let label_right = left + at(between[0].0) - at(segmented::CONTENT_HORIZONTAL_PADDING);
+
+        // The underlined control: as tall, one 2 px line along the bottom, ink under the first
+        // segment and grey under the rest, and nothing else round or behind the labels.
+        let (line_left, line_width) = controls[1];
+        let line_right = line_left + at(line_width);
+        let line_y = top + at(segmented::CONTAINER_HEIGHT - SEGMENT_UNDERLINE / 2.);
+        let inked = shot.colour_runs_across(INK_HEX, line_left, line_right, line_y);
+        let track = shot.colour_runs_across(SEGMENT_TRACK, line_left, line_right, line_y);
         assert!(
-            (top + at(10.)..top + at(30.)).all(|y| !shot.is_ink(label_right + at(1.), y)),
-            "12 px of padding after the label"
+            inked.len() == 1
+                && track.len() == 1
+                && inked[0].0 == 0.
+                && (inked[0].1 - track[0].0).abs() <= 1.
+                && (track[0].0 + track[0].1 - line_width).abs() <= 1.,
+            "ink under the first segment, grey under the rest: {inked:?} {track:?}"
         );
+        assert!(
+            (inked[0].1 + segmented::OUTLINE_WIDTH - between[0].0).abs() <= 2.,
+            "the segments are as wide as the outlined ones: {inked:?} {between:?}"
+        );
+        for x in [line_left + at(4.), line_right - at(4.)] {
+            let drawn = (top - at(4.)..top + at(segmented::CONTAINER_HEIGHT + 4.))
+                .filter(|&y| !shot.is_paper(x, y))
+                .count() as u32;
+            assert!(
+                (shot.logical(drawn) - SEGMENT_UNDERLINE).abs() <= 0.5,
+                "only a 2 px line at the ends: {} px",
+                shot.logical(drawn)
+            );
+        }
 
         // Hovering an end segment tints it inside its round corners: row by row, the ink outline is
         // still the outermost thing drawn, where it was before.
@@ -2405,6 +2428,16 @@ fn main() {
                 assert!(same, "{name}: the tint stays in the round end: {hovered:?}, {still:?}");
             }
         }
+
+        // The pointer on the last underlined segment darkens its line, and draws nothing
+        // behind the label.
+        let x = line_right - at(4.);
+        let over = point(px(shot.logical(x)), px(shot.logical(top) + 20.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "segmented-underline-hover");
+        assert!(hover.is_colour(x, line_y, SEGMENT_TRACK_HOVER), "the line darkens");
+        assert!(hover.is_paper(x, top + at(20.)), "nothing is drawn behind the label");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.
