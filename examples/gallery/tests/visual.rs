@@ -13,9 +13,10 @@ fn main() {
         DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
         GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
         LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
-        SEARCH_SURFACE, SEGMENT_SELECTED, SEGMENT_TRACK, SEGMENT_TRACK_HOVER, SEGMENT_UNDERLINE,
-        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TEXT_BUTTON_HEIGHT,
-        TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED, SEGMENT_TRACK,
+        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER, TAB_HOVER_LINE,
+        TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page,
+        picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -28,7 +29,7 @@ fn main() {
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, divider, icon, linear_progress_indicator as linear, list,
         loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
-        radio_button as radio, search_bar as search, segmented_button as segmented,
+        radio_button as radio, search_bar as search, segmented_button as segmented, tabs,
     };
     use std::path::PathBuf;
 
@@ -318,6 +319,30 @@ fn main() {
                 }
             }
             rows
+        }
+
+        /// The box round the ink inside a rectangle, in logical pixels from its corner, or all
+        /// zeros when there is none.
+        fn ink_box_tabs(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if self.is_ink(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            if xs.0 == u32::MAX {
+                return (0., 0., 0., 0.);
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The runs of ink across one row between two columns, as (start, width) in logical
@@ -2372,9 +2397,9 @@ fn main() {
         );
     }
 
-    // Segmented control, twice. First one outlined pill 40 px tall at the margin, round at both
-    // ends, with three segments and four 1 px lines, the first segment filled inside its line and
-    // no tick. Then the same three labels over a 2 px line, ink under the first.
+    // Segmented control: one outlined pill 40 px tall at the margin, round at both ends, with three
+    // segments and four 1 px lines, the first segment filled inside its line, no tick. Then
+    // the soft one: a grey track, a white pill raised on it, and no line, which is Tabs.
     open(&mut cx, "Segmented control");
     {
         // The pointer is still where the library's name was; off the items, nothing is hovered.
@@ -2384,7 +2409,6 @@ fn main() {
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
         let controls = shot.drawn_runs_across(at(140.), at(200.));
-        assert_eq!(controls.len(), 2, "an outlined and an underlined control: {controls:?}");
         let outer =
             shot.ink_box_segmented_control(at(40.), at(140.), at(controls[0].1 + 16.), at(60.));
         assert!(
@@ -2458,35 +2482,41 @@ fn main() {
             "no tick before the label: {columns:?}"
         );
 
-        // The underlined control: as tall, one 2 px line along the bottom, ink under the first
-        // segment and grey under the rest, and nothing else round or behind the labels.
-        let (line_left, line_width) = controls[1];
-        let line_right = line_left + at(line_width);
-        let line_y = top + at(segmented::CONTAINER_HEIGHT - SEGMENT_UNDERLINE / 2.);
-        let inked = shot.colour_runs_across(INK_HEX, line_left, line_right, line_y);
-        let track = shot.colour_runs_across(SEGMENT_TRACK, line_left, line_right, line_y);
+        // The soft control, 32 px after the outlined one: a round grey track 40 px tall with a
+        // round white pill 4 px inside it, and no ink but the labels, so no line and no outline.
+        let soft = left + at(width + 32.);
+        let mid = top + at(segmented::CONTAINER_HEIGHT / 2.);
+        // From the far end back: a letter's soft edge on white can be the page's own colour.
+        let end = (soft..at(WIDTH - 8.)).rev().find(|&x| !shot.is_paper(x, mid));
+        let end = end.map_or(0, |x| x + 1 - soft);
+        let soft_width = shot.logical(end);
         assert!(
-            inked.len() == 1
-                && track.len() == 1
-                && inked[0].0 == 0.
-                && (inked[0].1 - track[0].0).abs() <= 1.
-                && (track[0].0 + track[0].1 - line_width).abs() <= 1.,
-            "ink under the first segment, grey under the rest: {inked:?} {track:?}"
+            (soft_width - (width - 4. * segmented::OUTLINE_WIDTH + 2. * SEGMENT_INSET)).abs() <= 1.,
+            "as wide as the outlined one, less its four lines, plus 4 px each end: {soft_width}, {width}"
         );
-        assert!(
-            (inked[0].1 + segmented::OUTLINE_WIDTH - between[0].0).abs() <= 2.,
-            "the segments are as wide as the outlined ones: {inked:?} {between:?}"
-        );
-        for x in [line_left + at(4.), line_right - at(4.)] {
-            let drawn = (top - at(4.)..top + at(segmented::CONTAINER_HEIGHT + 4.))
-                .filter(|&y| !shot.is_paper(x, y))
-                .count() as u32;
-            assert!(
-                (shot.logical(drawn) - SEGMENT_UNDERLINE).abs() <= 0.5,
-                "only a 2 px line at the ends: {} px",
-                shot.logical(drawn)
-            );
+        let white = |x: f32, y: f32| shot.is_colour(soft + at(x), top + at(y), SEGMENT_RAISED);
+        let track = |x: f32, y: f32| shot.is_colour(soft + at(x), top + at(y), SEGMENT_TRACK);
+        let pill = SEGMENT_INSET + 22.;
+        assert!(track(pill, 1.) && white(pill, 6.) && white(pill, 34.), "a white pill, 4 px in");
+        assert!(!white(pill, 2.) && !white(pill, 38.), "and no taller");
+        assert!(track(soft_width - 10., 20.), "the last segment is plain track");
+        assert!(!white(5., 5.), "the white pill is round");
+        assert!(shot.is_paper(soft + at(pill), top + at(41.)), "its shadow stays on the track");
+        for x in [1., soft_width - 2.] {
+            assert!(shot.is_paper(soft + at(x), top + at(1.)), "the track is round");
         }
+        for y in [1., 6., 34., 38., 42.] {
+            let inked = (soft..soft + end).filter(|&x| shot.is_ink(x, top + at(y))).count();
+            assert_eq!(inked, 0, "no line or outline {y} px down");
+        }
+        let over = point(px(shot.logical(soft) + soft_width - 10.), px(shot.logical(mid)));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "segmented-soft-hover");
+        let still = |x: f32, y: f32| hover.is_colour(soft + at(x), top + at(y), SEGMENT_TRACK);
+        assert!(!still(soft_width - 10., 20.), "the soft segment answers a hover");
+        assert!(still(soft_width - 2.5, 20.), "the tint stays 4 px inside the track");
+        assert!(still(soft_width - 7., 7.), "and is round");
+        cx.simulate_mouse_move(window, off, None, none);
 
         // Hovering an end segment tints it inside its round corners: row by row, the ink outline is
         // still the outermost thing drawn, where it was before.
@@ -2514,14 +2544,6 @@ fn main() {
             }
         }
 
-        // The pointer on the last underlined segment darkens its line, and draws nothing
-        // behind the label.
-        let x = line_right - at(4.);
-        let over = point(px(shot.logical(x)), px(shot.logical(top) + 20.));
-        cx.simulate_mouse_move(window, over, None, none);
-        let hover = picture(&mut cx, "segmented-underline-hover");
-        assert!(hover.is_colour(x, line_y, SEGMENT_TRACK_HOVER), "the line darkens");
-        assert!(hover.is_paper(x, top + at(20.)), "nothing is drawn behind the label");
         cx.simulate_mouse_move(window, off, None, none);
     }
 
@@ -2619,6 +2641,164 @@ fn main() {
             hover.is_colour(left + at(157.), mid, SLIDER_TRACK),
             "the track shows through the layer"
         );
+        cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Tabs: two rows 360 px wide, each 48 px tall over a 1 px divider, side by side. The
+    // first tab of each, 120 px wide, holds its label in ink with its line centred 14 px
+    // down. Primary: a 3 px ink indicator over the divider as wide as the label, round at
+    // its top corners. Secondary: a 2 px indicator as wide as the tab.
+    open(&mut cx, "Tabs");
+    {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "tabs");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let ink = |x, y| shot.is_ink(x, y);
+        let grey = |x, y| shot.is_colour(x, y, TAB_DIVIDER);
+        let tab = TAB_ROW_WIDTH / 3.;
+        for (name, left, primary) in
+            [("primary", at(48.), true), ("secondary", at(48. + TAB_ROW_WIDTH + 32.), false)]
+        {
+            let dividers = shot.rows_where(
+                left + at(tab + 10.),
+                left + at(tab + 20.),
+                at(140.),
+                at(230.),
+                grey,
+            );
+            assert_eq!(dividers.len(), 1, "{name}: one divider under the row: {dividers:?}");
+            let (divider_top, divider_bottom) = dividers[0];
+            assert!(
+                (shot.logical(divider_bottom + 1 - divider_top) - 1.).abs() <= 0.5,
+                "{name}: the divider is 1 px"
+            );
+            // The indicator covers part of the divider, so the grey comes in one or two runs: the
+            // last ends at the row's end, and the first starts at its start, or after the first
+            // tab when the secondary indicator covers it.
+            let divider_run =
+                shot.runs_across(left - at(4.), left + at(TAB_ROW_WIDTH + 4.), divider_top, grey);
+            let first = divider_run[0];
+            let last = divider_run[divider_run.len() - 1];
+            assert!(
+                (last.0 + last.1 - (4. + TAB_ROW_WIDTH)).abs() <= 1.,
+                "{name}: the divider ends at the row's 360 px: {divider_run:?}"
+            );
+            let want_start = if primary { 4. } else { 4. + tab };
+            assert!(
+                (first.0 - want_start).abs() <= 1.,
+                "{name}: the divider shows from {want_start} px: {divider_run:?}"
+            );
+            let row_top = divider_bottom + 1 - at(tabs::CONTAINER_HEIGHT);
+            let row_end = shot.logical(divider_bottom + 1);
+            assert!(
+                (row_end - (152. + tabs::CONTAINER_HEIGHT)).abs() <= 2.,
+                "{name}: the row is 48 px from the content's top: ends at {row_end}"
+            );
+            let label = shot.ink_box_tabs(left, row_top, at(tab), at(tabs::CONTAINER_HEIGHT - 4.));
+            let label_mid = label.1 + label.3 / 2.;
+            assert!(
+                (label_mid - tabs::CONTAINER_HEIGHT / 2.).abs() <= 3.,
+                "{name}: the label is centred in the 48 px: {label:?}"
+            );
+            assert!(
+                label.0 > tabs::HORIZONTAL_TEXT_PADDING
+                    && label.0 + label.2 < tab - tabs::HORIZONTAL_TEXT_PADDING,
+                "{name}: the label keeps 16 px either side: {label:?}"
+            );
+            let unselected = shot.ink_box_tabs(
+                left + at(tab),
+                row_top,
+                at(tab),
+                at(tabs::CONTAINER_HEIGHT - 4.),
+            );
+            assert_eq!(
+                unselected.2, 0.,
+                "{name}: the second tab's label is grey, not ink: {unselected:?}"
+            );
+            let indicator_rows = shot.rows_where(
+                left,
+                left + at(tab),
+                divider_top.saturating_sub(at(6.)),
+                divider_bottom + 1,
+                ink,
+            );
+            assert_eq!(indicator_rows.len(), 1, "{name}: one indicator: {indicator_rows:?}");
+            let indicator_height = shot.logical(indicator_rows[0].1 + 1 - indicator_rows[0].0);
+            let want = if primary {
+                tabs::PRIMARY_ACTIVE_INDICATOR_HEIGHT
+            } else {
+                tabs::SECONDARY_ACTIVE_INDICATOR_HEIGHT
+            };
+            assert!(
+                (indicator_height - want).abs() <= 0.5,
+                "{name}: the indicator is {indicator_height} px tall, want {want}"
+            );
+            assert_eq!(
+                indicator_rows[0].1, divider_bottom,
+                "{name}: the indicator sits on the row's foot, over the divider"
+            );
+            let run = shot.runs_across(left, left + at(tab), indicator_rows[0].1, ink);
+            assert_eq!(run.len(), 1, "{name}: one indicator run: {run:?}");
+            if primary {
+                assert!(
+                    (run[0].0 - label.0).abs() <= 2. && (run[0].1 - label.2).abs() <= 3.,
+                    "primary: the indicator is as wide as the label: {run:?} under {label:?}"
+                );
+                assert!(
+                    !ink(left + at(run[0].0), indicator_rows[0].0),
+                    "primary: the top corners are round"
+                );
+            } else {
+                assert!(
+                    run[0].0 <= 0.5 && (run[0].1 - tab).abs() <= 1.,
+                    "secondary: the indicator is as wide as the tab: {run:?}"
+                );
+            }
+        }
+
+        // The pointer on the second tab: its label turns ink, the indicator it would have when
+        // selected appears in grey, and nothing is drawn behind the label.
+        for (name, left, primary) in
+            [("tabs-hover", 48., true), ("tabs-hover-secondary", 48. + TAB_ROW_WIDTH + 32., false)]
+        {
+            let over = point(px(left + tab * 1.5), px(160.));
+            cx.simulate_mouse_move(window, over, None, none);
+            let hover = picture(&mut cx, name);
+            let (x0, x1) = (at(left), at(left + TAB_ROW_WIDTH));
+            let label = hover.ink_box_tabs(
+                at(left + tab),
+                at(152.),
+                at(tab),
+                at(tabs::CONTAINER_HEIGHT - 4.),
+            );
+            assert!(label.2 > 20., "{name}: the label turns ink: {label:?}");
+            let line = hover.colour_runs_across(TAB_HOVER_LINE, x0, x1, at(199.));
+            let (start, width) = if primary { (tab + label.0, label.2) } else { (tab, tab) };
+            assert!(
+                line.len() == 1
+                    && (line[0].0 - start).abs() <= 2.
+                    && (line[0].1 - width).abs() <= 3.,
+                "{name}: one grey line where the selected one would be: {line:?}, want {start} {width}"
+            );
+            let want = if primary {
+                tabs::PRIMARY_ACTIVE_INDICATOR_HEIGHT
+            } else {
+                tabs::SECONDARY_ACTIVE_INDICATOR_HEIGHT
+            };
+            let mid = at(left + tab * 1.5);
+            let rows = hover.rows_where(mid, mid + 2, at(190.), at(204.), |x, y| {
+                hover.is_colour(x, y, TAB_HOVER_LINE)
+            });
+            assert!(
+                rows.len() == 1 && (hover.logical(rows[0].1 + 1 - rows[0].0) - want).abs() <= 0.5,
+                "{name}: as thick as the selected one, {want} px: {rows:?}"
+            );
+            for x in [tab + 4., tab * 2. - 4.] {
+                assert!(hover.is_paper(at(left + x), at(176.)), "{name}: no box behind the label");
+            }
+        }
         cx.simulate_mouse_move(window, off, None, none);
     }
 

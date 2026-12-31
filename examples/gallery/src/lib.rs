@@ -15,7 +15,7 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented,
+    search_bar as search, segmented_button as segmented, tabs,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -224,6 +224,83 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     div().flex().items_end().gap(px(SPACE_400)).children(items)
 }
 
+/// The tabs, the row's width in the gallery, the unselected label's grey and the divider's.
+pub const TABS: [&str; 3] = ["Flights", "Hotels", "Cars"];
+
+pub const TAB_ROW_WIDTH: f32 = 360.;
+
+pub const TAB_UNSELECTED: u32 = 0x6e6e73;
+
+pub const TAB_DIVIDER: u32 = 0xc7c7cc;
+
+/// The line under a tab the pointer is on: between the divider's grey and the selected ink.
+pub const TAB_HOVER_LINE: u32 = 0x8e8e93;
+
+/// A tab row 360 px wide with three tabs sharing it and the first selected, over a 1 px
+/// divider. Primary: a 3 px indicator as wide as the label, its top corners rounded 3 px.
+/// Secondary: a 2 px indicator as wide as the tab. The pointer on another tab shows a step towards
+/// selected: its label turns ink and the same indicator appears in grey.
+pub fn tab_row(primary: bool) -> Div {
+    let tabs_ = TABS.iter().enumerate().map(|(i, label)| {
+        let selected = i == 0;
+        let group = format!("tab-{primary}-{i}");
+        let line = div().absolute().bottom_0().left_0().right_0();
+        let line = if primary {
+            line.h(px(tabs::PRIMARY_ACTIVE_INDICATOR_HEIGHT))
+                .rounded_t(px(tabs::PRIMARY_ACTIVE_INDICATOR_CORNER))
+        } else {
+            line.h(px(tabs::SECONDARY_ACTIVE_INDICATOR_HEIGHT))
+        };
+        let line = if selected {
+            line.bg(rgb(INK))
+        } else {
+            line.group_hover(group.clone(), |style| style.bg(rgb(TAB_HOVER_LINE)))
+        };
+        // GPUI settles a text's colour before it knows where the pointer is, so a hover cannot
+        // change it. It can change what shows: an ink label lies over the grey one, unseen until
+        // then.
+        let typed_label =
+            |colour| typed(div(), tabs::LABEL_TEXT_FONT).text_color(rgb(colour)).child(*label);
+        let (text, ink_text) = if selected {
+            (typed_label(INK), None)
+        } else {
+            let ink = div().absolute().inset_0().flex().items_center().child(typed_label(INK));
+            (
+                typed_label(TAB_UNSELECTED).group_hover(group.clone(), |style| style.opacity(0.)),
+                Some(ink.opacity(0.).group_hover(group.clone(), |style| style.opacity(1.))),
+            )
+        };
+        // Primary's indicator is as wide as the label, secondary's as wide as the tab.
+        let (under_label, under_tab) =
+            if primary { (Some(line), None) } else { (None, Some(line)) };
+        div()
+            .group(group)
+            .relative()
+            .flex_1()
+            .h(px(tabs::CONTAINER_HEIGHT))
+            .px(px(tabs::HORIZONTAL_TEXT_PADDING))
+            .flex()
+            .justify_center()
+            .child(
+                div()
+                    .relative()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .child(text)
+                    .children(ink_text)
+                    .children(under_label),
+            )
+            .children(under_tab)
+    });
+    shaped(div(), tabs::CONTAINER_SHAPE)
+        .relative()
+        .w(px(TAB_ROW_WIDTH))
+        .h(px(tabs::CONTAINER_HEIGHT))
+        .child(div().absolute().bottom_0().left_0().right_0().h(px(1.)).bg(rgb(TAB_DIVIDER)))
+        .child(div().flex().h_full().children(tabs_))
+}
+
 /// The slider's value, its width in the gallery, and the inactive track's grey.
 pub const SLIDER_VALUE: f32 = 0.6;
 
@@ -296,14 +373,15 @@ pub const SEGMENTS: [&str; 3] = ["Day", "Week", "Month"];
 
 pub const SEGMENT_SELECTED: u32 = 0xe5e5ea;
 
-/// The labels of the segments not selected, the underline's track, and that track under the
-/// pointer.
+/// The labels of the segments not selected.
 pub const SEGMENT_LABEL: u32 = 0x6e6e73;
-pub const SEGMENT_TRACK: u32 = 0xd1d1d6;
-pub const SEGMENT_TRACK_HOVER: u32 = 0x8e8e93;
 
-/// The underline's thickness: ours, since Material has no underlined segmented button.
-pub const SEGMENT_UNDERLINE: f32 = 2.;
+/// The soft form's track, its raised segment, its darker grey label, which stays readable on the
+/// track, and the space round the raised segment. All ours, not Material's.
+pub const SEGMENT_TRACK: u32 = 0xe5e5ea;
+pub const SEGMENT_RAISED: u32 = 0xffffff;
+pub const SEGMENT_TRACK_LABEL: u32 = 0x5c5c61;
+pub const SEGMENT_INSET: f32 = 4.;
 
 /// A segment's label in Label Large: ink when selected, grey when not.
 fn segment_label(label: &'static str, selected: bool) -> Div {
@@ -347,33 +425,43 @@ pub fn segmented_button() -> Div {
     )
 }
 
-/// The segmented control without its outline: the same height, padding and labels over one 2 px
-/// line, ink under the selected segment. Under the pointer a
-/// segment's part of the line darkens.
-pub fn segmented_underline() -> Div {
-    div().flex().children(SEGMENTS.iter().enumerate().map(|(i, label)| {
-        let selected = i == 0;
-        div()
-            .group(*label)
-            .relative()
-            .h(px(segmented::CONTAINER_HEIGHT))
-            .px(px(segmented::CONTENT_HORIZONTAL_PADDING))
-            .flex()
-            .items_center()
-            .child(segment_label(label, selected))
-            .child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(SEGMENT_UNDERLINE))
-                    .bg(rgb(if selected { INK } else { SEGMENT_TRACK }))
-                    .when(!selected, |line| {
-                        line.group_hover(*label, |style| style.bg(rgb(SEGMENT_TRACK_HOVER)))
-                    }),
-            )
-    }))
+/// The raised segment's shadow. Material's level 1 is heavier and spills past the 4 px of track.
+fn soft_shadow() -> BoxShadow {
+    BoxShadow {
+        color: hsla(0., 0., 0., 0.12),
+        offset: point(px(0.), px(1.)),
+        blur_radius: px(2.),
+        spread_radius: px(0.),
+        inset: false,
+    }
+}
+
+/// The soft segmented control: the same height, padding and labels on a grey track with no
+/// outline, the selected segment a white pill raised on it. Under the pointer a segment gains the
+/// 8 per cent state layer in that same pill shape.
+pub fn segmented_soft() -> Div {
+    let height = segmented::CONTAINER_HEIGHT - 2. * SEGMENT_INSET;
+    div()
+        .h(px(segmented::CONTAINER_HEIGHT))
+        .p(px(SEGMENT_INSET))
+        .rounded(px(segmented::CONTAINER_HEIGHT / 2.))
+        .bg(rgb(SEGMENT_TRACK))
+        .flex()
+        .children(SEGMENTS.iter().enumerate().map(|(i, label)| {
+            let selected = i == 0;
+            let under = if selected { SEGMENT_RAISED } else { SEGMENT_TRACK };
+            typed(div(), segmented::LABEL_TEXT_FONT)
+                .h(px(height))
+                .px(px(segmented::CONTENT_HORIZONTAL_PADDING))
+                .rounded(px(height / 2.))
+                .flex()
+                .items_center()
+                .text_color(rgb(if selected { INK } else { SEGMENT_TRACK_LABEL }))
+                // Only the raised segment has a fill at rest, so its shadow is not cut off beside it.
+                .when(selected, |pill| pill.bg(rgb(under)).shadow(vec![soft_shadow()]))
+                .hover(move |style| style.bg(layered(under, INK, state::HOVER_OPACITY)))
+                .child(*label)
+        }))
 }
 
 /// The search bar's surface, its hint, and the avatar's grey.
@@ -1627,6 +1715,7 @@ pub fn has_page(name: &str) -> bool {
             | "Segmented control"
             | "Separator"
             | "Slider"
+            | "Tabs"
     )
 }
 
@@ -1851,6 +1940,16 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Tabs page: a primary tab row and a secondary one, three tabs each, first selected.
+    fn tabs_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Tabs", "Moves between pages of content", cx))
+            .child(captioned([(tab_row(true), "Primary"), (tab_row(false), "Secondary")]))
+    }
+
     /// The Slider page: a continuous slider at 60 per cent.
     fn slider_page(&self, cx: &mut Context<Self>) -> Div {
         div()
@@ -1874,18 +1973,16 @@ impl Gallery {
             ]))
     }
 
-    /// The Segmented control page: Material's outlined segmented button, and the
-    /// same control with an underline in place of the outline.
+    /// The Segmented control page: Material's outlined segmented button, and a soft one of ours.
+    /// Each is one pill with one filled segment, and no line: a line under the chosen one means
+    /// Tabs.
     fn segmented_control_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Segmented control", "Three segments, first selected", cx))
-            .child(captioned([
-                (segmented_button(), "Outlined"),
-                (segmented_underline(), "Underlined"),
-            ]))
+            .child(self.header("Segmented control", "Changes a setting on the same page", cx))
+            .child(captioned([(segmented_button(), "Outlined"), (segmented_soft(), "Soft")]))
     }
 
     /// The Search input page: Material's search bar at rest, at its minimum width.
@@ -2171,6 +2268,7 @@ impl Render for Gallery {
             Some("Segmented control") => self.segmented_control_page(cx),
             Some("Separator") => self.separator_page(cx),
             Some("Slider") => self.slider_page(cx),
+            Some("Tabs") => self.tabs_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
