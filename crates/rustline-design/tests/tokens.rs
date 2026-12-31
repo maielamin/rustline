@@ -1,8 +1,8 @@
 use rustline_design::component::{
     app_bar_small as app_bar, badge, button_group_connected, button_group_standard, button_small,
     card_elevated, card_filled, card_outlined, checkbox, circular_progress_indicator as circular,
-    combobox_outlined as combobox, date_input_modal, date_picker_modal as picker, dialog, icon,
-    linear_progress_indicator as linear, list, loading_indicator as loading, menu,
+    combobox_outlined as combobox, date_input_modal, date_picker_modal as picker, dialog, divider,
+    icon, linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
     search_bar as search, segmented_button as segmented,
 };
@@ -47,6 +47,18 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_divider_matches_googles_file() {
+    assert_eq!(divider::THICKNESS, 1.);
+    assert_eq!(
+        divider::hairline(1.),
+        divider::THICKNESS,
+        "on a 1x screen the hairline is the token"
+    );
+    assert_eq!(divider::hairline(2.), 0.5);
+    assert_eq!(divider::hairline(3.), 1. / 3.);
 }
 
 #[test]
