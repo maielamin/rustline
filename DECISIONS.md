@@ -485,6 +485,16 @@ The Component Gallery's Visually hidden is text that a screen reader speaks and 
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for visually hidden, which found nothing.
 - **Left as it is:** accessible names are the app's concern, through the platform's accessibility tree.
 
+### Progress bar: Material's linear indicator, with the stop dot on the track
+
+The Component Gallery's Progress bar is Material's linear progress indicator. Google's `LinearProgressIndicatorTokens`, version 41.1.19, gives two heights, 4 px and a large 10 px, an active part and a track each 4 px thick, a 4 px gap between them, a 4 px stop dot with no space after it, and the wavy form's amplitude and wavelengths, 3 px rising over 40 px, or 20 px when indeterminate. The file gives no width; `ProgressIndicator.kt` draws it 240 px wide when nothing else sets one, so the module keeps that too. The gallery shows the determinate form at 60 per cent in both heights, side by side with their bottoms level: 144 px of ink, the gap, and 92 px of track to the end, with the dot on top of the track, all with round ends. The dot's place is from `drawStopIndicator` in `ProgressIndicator.kt`: as far from the end as from the top and bottom, up to 6 px, so flush on the 4 px bar and 3 px in on the 10 px bar.
+
+- **Verified:** the gallery test measures both bars at 240 px across their own middle rows: the active part 144 px, the track from 148 px up to the dot, the dot 4 px at 236 px on the thin bar and 233 px on the large; the heights 4 px and 10 px; their bottoms on the same row. The unit tests check the file and the arithmetic at 60 per cent, and at 0 and 100 per cent, where the track is the whole width and then has none; the gallery draws from the same function.
+- **Left as it is:** Google's code lets a round end run half the bar's height past the progress point. Here the active part ends exactly at 60 per cent, and the gap stays 4 px.
+- **Left as it is:** the wavy and indeterminate forms are tokens only. They move, and the gallery's pictures do not.
+- **Left as it is:** the track is the reference grey and the active part is ink. Material's colours are roles, which Rustline does not have.
+- **Left as it is:** the thin bar's own rows are found inside the large bar's, since the row is bottom-aligned. A top-aligned row would need the test to change.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

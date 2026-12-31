@@ -1,7 +1,8 @@
 use rustline_design::component::{
     app_bar_small as app_bar, badge, button_group_connected, button_group_standard, button_small,
     card_elevated, card_filled, card_outlined, checkbox, combobox_outlined as combobox,
-    date_input_modal, date_picker_modal as picker, dialog, icon, list, menu, navigation_bar as bar,
+    date_input_modal, date_picker_modal as picker, dialog, icon,
+    linear_progress_indicator as linear, list, menu, navigation_bar as bar,
     navigation_drawer as drawer,
 };
 use rustline_design::reference::*;
@@ -45,6 +46,40 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_linear_progress_indicator_matches_googles_file() {
+    assert_eq!(linear::HEIGHT, 4.);
+    assert_eq!(linear::LARGE_HEIGHT, 10.);
+    assert_eq!(linear::ACTIVE_THICKNESS, linear::HEIGHT, "the active part fills the height");
+    assert_eq!(linear::TRACK_THICKNESS, linear::HEIGHT, "so does the track");
+    assert_eq!(linear::TRACK_ACTIVE_SPACE, 4.);
+    assert_eq!(linear::STOP_SIZE, 4.);
+    assert_eq!(linear::STOP_TRAILING_SPACE, 0.);
+    assert_eq!(linear::ACTIVE_WAVE_AMPLITUDE, 3.);
+    assert_eq!(linear::ACTIVE_WAVE_WAVELENGTH, 2. * linear::INDETERMINATE_ACTIVE_WAVE_WAVELENGTH);
+    assert_eq!(linear::WIDTH, 240.);
+}
+
+#[test]
+fn at_60_percent_the_active_part_is_144_px_and_the_track_92() {
+    assert_eq!(linear::active_and_track(0.6), (144., 92.));
+}
+
+#[test]
+fn at_0_percent_the_track_is_the_whole_width_and_at_100_it_has_none() {
+    assert_eq!(linear::active_and_track(0.), (0., 240.));
+    assert_eq!(linear::active_and_track(1.), (240., 0.));
+    assert_eq!(linear::active_and_track(-1.), linear::active_and_track(0.), "progress is clamped");
+    assert_eq!(linear::active_and_track(2.), linear::active_and_track(1.));
+}
+
+#[test]
+fn the_stop_dot_sits_inside_the_tracks_end() {
+    assert_eq!(linear::stop_inset(linear::HEIGHT), 0., "flush with the end of the 4 px bar");
+    assert_eq!(linear::stop_inset(linear::LARGE_HEIGHT), 3., "3 px from every edge of the 10 px");
+    assert_eq!(linear::stop_inset(40.), linear::STOP_MAX_INSET, "never more than 6 px");
 }
 
 #[test]

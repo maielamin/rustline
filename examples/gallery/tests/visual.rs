@@ -12,7 +12,7 @@ fn main() {
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
-        PICKER_TODAY, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, WIDTH, has_page, picker_cell,
+        PICKER_TODAY, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -22,8 +22,8 @@ fn main() {
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
         card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-        date_picker_modal as picker, dialog, icon, list, menu, navigation_bar as bar,
-        navigation_drawer as drawer,
+        date_picker_modal as picker, dialog, icon, linear_progress_indicator as linear, list, menu,
+        navigation_bar as bar, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -162,6 +162,37 @@ fn main() {
             let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
             let p = self.image.get_pixel(x, y).0;
             (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The runs of a colour along one row, as (start, width) in logical pixels from `x0`,
+        /// ignoring breaks under 1 px.
+        fn colour_runs_across(&self, hex: u32, x0: u32, x1: u32, y: u32) -> Vec<(f32, f32)> {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                if !self.is_colour(x, y, hex) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= 1 => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
+        }
+
+        /// The rows between two columns that hold a colour, as (first, last) in device pixels.
+        fn colour_rows(&self, hex: u32, x0: u32, x1: u32, y0: u32, y1: u32) -> Vec<(u32, u32)> {
+            let mut rows: Vec<(u32, u32)> = Vec::new();
+            for y in y0..y1 {
+                if !(x0..x1).any(|x| self.is_colour(x, y, hex)) {
+                    continue;
+                }
+                match rows.last_mut() {
+                    Some(last) if y - last.1 <= 1 => last.1 = y,
+                    _ => rows.push((y, y)),
+                }
+            }
+            rows
         }
 
         /// Whether a pixel is the bar's white, within a shade.
@@ -1726,6 +1757,58 @@ fn main() {
         cx.simulate_mouse_move(window, over(0), None, none);
         let active_hover = picture(&mut cx, "navigation-hover-active");
         assert_ne!(fill(&active_hover), fill(&shot), "the active item answers a hover too");
+    }
+
+    // Progress bar: two indicators side by side, 4 px and 10 px tall. Across each: 144 px of
+    // ink, a 4 px gap, and 92 px of track to the end, with a 4 px ink dot on top of the track.
+    open(&mut cx, "Progress bar");
+    {
+        let shot = picture(&mut cx, "progress-bar");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let x0 = at(48.);
+        let x1 = at(48. + linear::WIDTH + 32. + linear::WIDTH + 8.);
+        // The two bars' rows: the track grey appears only in them, above the captions. The thin bar
+        // sits on the large bar's bottom rows, so each is measured across its own middle.
+        let rows = shot.colour_rows(TRACK, x0, x1, at(140.), at(178.));
+        assert_eq!(rows.len(), 1, "both bars sit on the same rows, bottoms aligned: {rows:?}");
+        let (row_top, row_bottom) = rows[0];
+        for (name, left, want) in [
+            ("4 px", x0, linear::HEIGHT),
+            ("large", x0 + at(linear::WIDTH + 32.), linear::LARGE_HEIGHT),
+        ] {
+            let own = shot.colour_rows(INK_HEX, left, left + at(100.), row_top, row_bottom + 1);
+            assert_eq!(own.len(), 1, "{name}: one bar: {own:?}");
+            let height = shot.logical(own[0].1 + 1 - own[0].0);
+            assert!(
+                (height - want).abs() <= 1.,
+                "{name}: the bar is {height} px tall, want {want}"
+            );
+            let mid = (own[0].0 + own[0].1) / 2;
+            let right = left + at(linear::WIDTH + 2.);
+            let ink = shot.colour_runs_across(INK_HEX, left, right, mid);
+            let track = shot.colour_runs_across(TRACK, left, right, mid);
+            assert_eq!(ink.len(), 2, "{name}: the active part and the stop dot: {ink:?}");
+            // The dot lies on the track, so the grey starts before it; past it, only the large bar has
+            // any left.
+            let (start, width) = track[0];
+            let dot = linear::WIDTH - linear::STOP_SIZE - linear::stop_inset(want);
+            // At 1x the round ends lose a pixel each to anti-aliasing, so 2.5 px of play.
+            assert!(
+                (ink[0].1 - 144.).abs() <= 2.5,
+                "{name}: the active part is {} px, want 144",
+                ink[0].1
+            );
+            assert!(
+                (start - 148.).abs() <= 2.5 && (start + width - dot).abs() <= 1.5,
+                "{name}: the track starts 4 px after it and runs under the dot at {dot}: {track:?}"
+            );
+            assert!(
+                (ink[1].0 - dot).abs() <= 1.5 && (2. ..=4.5).contains(&ink[1].1),
+                "{name}: the stop dot is 4 px, on the track, at {dot}: {:?}",
+                ink[1]
+            );
+        }
     }
 
     // Button again, last, through the library.
