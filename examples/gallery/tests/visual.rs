@@ -14,7 +14,8 @@ fn main() {
         GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
         LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
         SEARCH_SURFACE, SEGMENT_SELECTED, SEGMENT_TRACK, SEGMENT_TRACK_HOVER, SEGMENT_UNDERLINE,
-        TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        SLIDER_TRACK, SLIDER_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH,
+        has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -27,7 +28,7 @@ fn main() {
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, divider, icon, linear_progress_indicator as linear, list,
         loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
-        radio_button as radio, search_bar as search, segmented_button as segmented,
+        radio_button as radio, search_bar as search, segmented_button as segmented, slider,
     };
     use std::path::PathBuf;
 
@@ -273,6 +274,50 @@ fn main() {
         /// Whether a pixel is ink: darker than 80 in every channel.
         fn is_ink(&self, x: u32, y: u32) -> bool {
             self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80)
+        }
+
+        /// The runs across one row between two columns where a test holds, as (start, width)
+        /// in logical pixels from `x0`.
+        fn runs_across(
+            &self,
+            x0: u32,
+            x1: u32,
+            y: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> Vec<(f32, f32)> {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                if !holds(x, y) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= 1 => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
+        }
+
+        /// The rows between two columns where a test holds, as (first, last) in device pixels.
+        fn rows_where(
+            &self,
+            x0: u32,
+            x1: u32,
+            y0: u32,
+            y1: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> Vec<(u32, u32)> {
+            let mut rows: Vec<(u32, u32)> = Vec::new();
+            for y in y0..y1 {
+                if !(x0..x1).any(|x| holds(x, y)) {
+                    continue;
+                }
+                match rows.last_mut() {
+                    Some(last) if y - last.1 <= 1 => last.1 = y,
+                    _ => rows.push((y, y)),
+                }
+            }
+            rows
         }
 
         /// The runs of ink across one row between two columns, as (start, width) in logical
@@ -2513,6 +2558,89 @@ fn main() {
                 && shot.is_paper(at(40.) + at(across.0 + 10.), at(140.) + at(across.1 + 2.)),
             "paper above and below the line"
         );
+    }
+
+    // Slider: 240 px at the margin. Across the handle's middle row: 136 px of active track in
+    // ink, 6 px clear, the 4 px handle, 6 px clear, grey track from 152 px to the end with a
+    // 4 px ink dot 4 px before it. The tracks are 16 px tall and the handle 44 px.
+    open(&mut cx, "Slider");
+    {
+        let shot = picture(&mut cx, "slider");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let left = at(48.);
+        let right = left + at(SLIDER_WIDTH + 4.);
+        let ink = |x, y| shot.is_ink(x, y);
+        let grey = |x, y| shot.is_colour(x, y, SLIDER_TRACK);
+        let handle_rows =
+            shot.rows_where(left + at(140.), left + at(148.), at(140.), at(220.), ink);
+        assert_eq!(handle_rows.len(), 1, "one handle in its columns: {handle_rows:?}");
+        let handle_height = shot.logical(handle_rows[0].1 + 1 - handle_rows[0].0);
+        assert!(
+            (handle_height - slider::HANDLE_HEIGHT).abs() <= 1.,
+            "the handle is {handle_height} px tall, want 44"
+        );
+        let mid = (handle_rows[0].0 + handle_rows[0].1) / 2;
+        let inks = shot.runs_across(left, right, mid, ink);
+        let greys = shot.runs_across(left, right, mid, grey);
+        assert_eq!(inks.len(), 3, "active track, handle, stop dot: {inks:?}");
+        assert!(
+            (inks[0].0).abs() <= 0.5 && (inks[0].1 - 136.).abs() <= 1.,
+            "the active track runs 136 px from the start: {:?}",
+            inks[0]
+        );
+        assert!(
+            (inks[1].0 - 142.).abs() <= 1. && (inks[1].1 - slider::HANDLE_WIDTH).abs() <= 0.5,
+            "the handle is 4 px at 142: {:?}",
+            inks[1]
+        );
+        assert!(
+            (inks[2].0 - 232.).abs() <= 1.
+                && (inks[2].1 - slider::STOP_INDICATOR_SIZE).abs() <= 0.5,
+            "the stop dot is 4 px at 232: {:?}",
+            inks[2]
+        );
+        assert_eq!(greys.len(), 2, "grey either side of the dot: {greys:?}");
+        assert!(
+            (greys[0].0 - 152.).abs() <= 1. && (greys[0].0 + greys[0].1 - 232.).abs() <= 1.,
+            "the inactive track runs from 152 px to the dot: {:?}",
+            greys[0]
+        );
+        assert!(
+            (greys[1].0 + greys[1].1 - SLIDER_WIDTH).abs() <= 1.,
+            "and 4 px after it to the end: {:?}",
+            greys[1]
+        );
+        let track_rows = shot.rows_where(
+            left + at(60.),
+            left + at(70.),
+            handle_rows[0].0,
+            handle_rows[0].1 + 1,
+            ink,
+        );
+        assert_eq!(track_rows.len(), 1);
+        let track_height = shot.logical(track_rows[0].1 + 1 - track_rows[0].0);
+        assert!(
+            (track_height - slider::ACTIVE_TRACK_HEIGHT).abs() <= 1.,
+            "the active track is {track_height} px tall, want 16"
+        );
+        let grey_rows = shot.rows_where(
+            left + at(180.),
+            left + at(190.),
+            handle_rows[0].0,
+            handle_rows[0].1 + 1,
+            grey,
+        );
+        assert_eq!(grey_rows.len(), 1);
+        assert_eq!(
+            grey_rows[0], track_rows[0],
+            "the inactive track is as tall and as high as the active one"
+        );
+        assert!(
+            shot.is_paper(left + at(1.), track_rows[0].0 + 1),
+            "the active track's far end is round"
+        );
+        assert!(ink(left + at(135.), track_rows[0].0 + 1), "and its near end nearly square, 2 px");
     }
 
     // Button again, last, through the library.

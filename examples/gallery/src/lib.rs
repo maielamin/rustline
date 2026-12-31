@@ -15,7 +15,7 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented,
+    search_bar as search, segmented_button as segmented, slider,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -222,6 +222,62 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The slider's value, its width in the gallery, and the inactive track's grey.
+pub const SLIDER_VALUE: f32 = 0.6;
+
+pub const SLIDER_WIDTH: f32 = 240.;
+
+pub const SLIDER_TRACK: u32 = 0xc7c7cc;
+
+/// A continuous slider at 60 per cent: the active track in ink to 6 px before the handle, the
+/// 4 by 44 px handle, the inactive track in grey from 6 px after it, with a 4 px stop dot 4 px
+/// from its end. The tracks are 16 px tall, round at the far ends and 2 px at the handle.
+pub fn continuous_slider() -> Div {
+    let at = SLIDER_VALUE * SLIDER_WIDTH;
+    let active = at - slider::HANDLE_WIDTH / 2. - slider::ACTIVE_HANDLE_LEADING_SPACE;
+    let inactive =
+        SLIDER_WIDTH - (at + slider::HANDLE_WIDTH / 2. + slider::ACTIVE_HANDLE_TRAILING_SPACE);
+    let outer = slider::ACTIVE_TRACK_HEIGHT / 2.;
+    div()
+        .w(px(SLIDER_WIDTH))
+        .h(px(slider::HANDLE_HEIGHT))
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .w(px(active))
+                .h(px(slider::ACTIVE_TRACK_HEIGHT))
+                .rounded_l(px(outer))
+                .rounded_r(px(slider::TRACK_INSIDE_CORNER_SIZE))
+                .bg(rgb(INK)),
+        )
+        .child(
+            shaped(div(), slider::HANDLE_SHAPE)
+                .ml(px(slider::ACTIVE_HANDLE_LEADING_SPACE))
+                .mr(px(slider::ACTIVE_HANDLE_TRAILING_SPACE))
+                .w(px(slider::HANDLE_WIDTH))
+                .h(px(slider::HANDLE_HEIGHT))
+                .bg(rgb(INK)),
+        )
+        .child(
+            div()
+                .w(px(inactive))
+                .h(px(slider::INACTIVE_TRACK_HEIGHT))
+                .rounded_l(px(slider::TRACK_INSIDE_CORNER_SIZE))
+                .rounded_r(px(outer))
+                .bg(rgb(SLIDER_TRACK))
+                .flex()
+                .items_center()
+                .justify_end()
+                .pr(px(slider::STOP_INDICATOR_TRAILING_SPACE))
+                .child(
+                    shaped(div(), slider::STOP_INDICATOR_SHAPE)
+                        .size(px(slider::STOP_INDICATOR_SIZE))
+                        .bg(rgb(INK)),
+                ),
+        )
 }
 
 /// The divider's grey, the horizontal one's length and the vertical one's height.
@@ -1576,6 +1632,7 @@ pub fn has_page(name: &str) -> bool {
             | "Search input"
             | "Segmented control"
             | "Separator"
+            | "Slider"
     )
 }
 
@@ -1798,6 +1855,16 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Slider page: a continuous slider at 60 per cent.
+    fn slider_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Slider", "Continuous, 60 per cent", cx))
+            .child(div().flex().child(continuous_slider()))
     }
 
     /// The Separator page: Material's divider, across and down.
@@ -2109,6 +2176,7 @@ impl Render for Gallery {
             Some("Search input") => self.search_input_page(cx),
             Some("Segmented control") => self.segmented_control_page(cx),
             Some("Separator") => self.separator_page(cx),
+            Some("Slider") => self.slider_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
