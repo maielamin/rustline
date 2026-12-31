@@ -102,7 +102,8 @@ pub mod search_bar {
     pub const VERTICAL_PADDING: f32 = 8.;
     /// `SearchBarAsTopBarPadding` in `SearchBar.kt`: round the bar when it is the top app bar.
     pub const AS_TOP_BAR_PADDING: f32 = 8.;
-    /// `SearchBarIconOffsetX` in `SearchBar.kt`: the icon's nudge as the bar expands.
+    /// `SearchBarIconOffsetX` in `SearchBar.kt`: the icon's nudge, which puts it 16 px in from
+    /// the middle of its 48 px target.
     pub const ICON_OFFSET_X: f32 = 4.;
     /// `SearchBarDefaults.ShadowElevation` in `SearchBar.kt`: what the code draws by default.
     pub const DEFAULT_SHADOW_ELEVATION: f32 = elevation::LEVEL_0;

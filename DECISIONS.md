@@ -524,6 +524,8 @@ The Component Gallery's Search input is Material's search bar. Google's `SearchB
 - **Verified:** the gallery test measures the bar at 360 by 56 px from the box round its white, since the hint and the avatar break any one row across the middle; checks the ends are round; finds the icon's ink near 16 px in and within 24 px; the hint's ink about 16 px after the icon; the avatar 30 px, 13 px from the top, ending 16 px before the bar's end, round; and no shadow under the bar. The unit tests check the file and the code, the 56 px to the text, and the 13 and 16 px that centre the avatar and the icon.
 - **Left as it is:** the expanded view, `SearchViewTokens`, with its docked and full screen shapes and a 72 px header. It belongs to a page that opens, which this gallery does not do yet.
 - **Left as it is:** the bar is drawn at the code's level 0, not the token's level 3, since Compose is the reference for what a Material app shows. The token stays in the module for a reader who wants it.
+- **Left as it is:** the hint starts 16 px after the icon, as the token says. By our reading of `SearchBar.kt` and `TextFieldImpl.kt`, Compose's own bar starts it at 12 px. The token is the design; the 12 px falls out of how the text field is built.
+- **Left as it is:** nothing changes under the pointer. Neither `SearchBarTokens` nor `SearchBar.kt` has a hover tint for the bar.
 - **Left as it is:** the avatar is a grey disc, as List's is. A picture in it would be the row's business, not the bar's.
 
 ### Let a token change one element or all of them
