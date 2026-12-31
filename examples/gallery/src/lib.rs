@@ -11,8 +11,8 @@ use rustline_design::component::{
     app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
     button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
     checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-    date_picker_modal as picker, dialog, icon, list, menu, navigation_bar as bar,
-    navigation_drawer as drawer,
+    date_picker_modal as picker, dialog, icon, linear_progress_indicator as linear, list, menu,
+    navigation_bar as bar, navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -219,6 +219,26 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The progress shown, and the track's grey.
+pub const PROGRESS: f32 = 0.6;
+
+pub const TRACK: u32 = 0xc7c7cc;
+
+/// A linear progress indicator at the given height: the active part in ink, a 4 px gap, the
+/// track in grey, another gap, and the 4 px stop dot at the end, all with round ends.
+pub fn linear_indicator(height: f32) -> Div {
+    let (active, track) = linear::active_and_track(PROGRESS);
+    div()
+        .w(px(linear::WIDTH))
+        .h(px(height))
+        .flex()
+        .items_center()
+        .gap(px(linear::TRACK_ACTIVE_SPACE))
+        .child(div().rounded_full().w(px(active)).h(px(height)).bg(rgb(INK)))
+        .child(div().rounded_full().w(px(track)).h(px(height)).bg(rgb(TRACK)))
+        .child(div().rounded_full().size(px(linear::STOP_SIZE)).bg(rgb(INK)))
 }
 
 /// The list's surface, its width on the page, and the grey of a picture that is not there.
@@ -1288,6 +1308,7 @@ pub fn has_page(name: &str) -> bool {
             | "List"
             | "Modal"
             | "Navigation"
+            | "Progress bar"
     )
 }
 
@@ -1512,6 +1533,19 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
+    /// The Progress bar page: the linear indicator at 60 per cent, 4 px tall and then 10 px.
+    fn progress_bar_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Progress bar", "Linear, determinate, 60 per cent", cx))
+            .child(captioned([
+                (linear_indicator(linear::HEIGHT), "4 px"),
+                (linear_indicator(linear::LARGE_HEIGHT), "Large, 10 px"),
+            ]))
+    }
+
     /// The Navigation page: Material's navigation bar across the page, one destination active.
     fn navigation_page(&self, cx: &mut Context<Self>) -> Div {
         div()
@@ -1733,6 +1767,7 @@ impl Render for Gallery {
             Some("List") => self.list_page(cx),
             Some("Modal") => self.modal_page(cx),
             Some("Navigation") => self.navigation_page(cx),
+            Some("Progress bar") => self.progress_bar_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

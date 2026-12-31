@@ -21,12 +21,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | List | List (one-line, two-line, three-line items) | container, item container, leading icon, avatar, image, video, overline, label text, supporting text, trailing icon, trailing supporting text, divider | `ListTokens`, version 41.1.19 | One list: a one-line, a two-line and a three-line item | |
 | Modal | Dialog (basic) | container, icon, headline, supporting text, actions | `DialogTokens`, version 41.1.19; widths and paddings from `AlertDialog.kt` | The basic dialog at its 280 px minimum | |
 | Navigation | Navigation bar | container, item, active indicator, icon, label text | `NavigationBarTokens` and `NavigationBarVerticalItemTokens`, version 41.1.19; item padding and indicator offset from `NavigationBar.kt` | The tall bar across the page, one of four destinations active | |
+| Progress bar | Linear progress indicator | track, active indicator, stop indicator | `LinearProgressIndicatorTokens`, version 41.1.19; the 240 px width from `ProgressIndicator.kt` | Determinate at 60 per cent, 4 px and large 10 px | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Progress bar
 - Progress indicator
 - Radio button
 - Search input
