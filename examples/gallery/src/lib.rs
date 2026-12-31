@@ -14,7 +14,7 @@ use rustline_design::component::{
     checkbox, circular_progress_indicator as circular, combobox_outlined as combobox,
     date_input_modal as date_input, date_picker_modal as picker, dialog, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
-    navigation_bar as bar, navigation_drawer as drawer,
+    navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -221,6 +221,30 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// A radio button in its 40 px state layer: a 20 px ring with a 2 px line, and a 12 px dot
+/// inside when it is the one chosen. The layer is clear at rest and tints on hover.
+pub fn radio_button(selected: bool) -> Div {
+    let mut ring = div()
+        .size(px(radio::ICON_SIZE))
+        .rounded_full()
+        .border(px(radio::STROKE_WIDTH))
+        .border_color(rgb(INK))
+        .flex()
+        .items_center()
+        .justify_center();
+    if selected {
+        ring = ring.child(div().size(px(radio::DOT_SIZE)).rounded_full().bg(rgb(INK)));
+    }
+    div()
+        .size(px(radio::STATE_LAYER_SIZE))
+        .rounded_full()
+        .hover(|style| style.bg(tint(INK, state::HOVER_OPACITY)))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(ring)
 }
 
 /// The progress shown, and the track's grey.
@@ -1408,6 +1432,7 @@ pub fn has_page(name: &str) -> bool {
             | "Navigation"
             | "Progress bar"
             | "Progress indicator"
+            | "Radio button"
     )
 }
 
@@ -1630,6 +1655,19 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Radio button page: one chosen, one not, each in its state layer.
+    fn radio_button_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Radio button", "Selected and unselected", cx))
+            .child(captioned([
+                (radio_button(true), "Selected"),
+                (radio_button(false), "Unselected"),
+            ]))
     }
 
     /// The Progress indicator page: the circular indicator at 60 per cent in both sizes, and
@@ -1887,6 +1925,7 @@ impl Render for Gallery {
             Some("Navigation") => self.navigation_page(cx),
             Some("Progress bar") => self.progress_bar_page(cx),
             Some("Progress indicator") => self.progress_indicator_page(cx),
+            Some("Radio button") => self.radio_button_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
