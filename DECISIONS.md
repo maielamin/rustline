@@ -478,6 +478,13 @@ The Component Gallery's Video is a moving picture with its controls. Material ha
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for video, which found only Lists.
 - **Left as it is:** playback controls in a Rustline app are icon buttons from Button's row and a Slider.
 
+### Visually hidden: Material has no tokens, so there is no row
+
+The Component Gallery's Visually hidden is text that a screen reader speaks and a sighted person never sees. It is a web technique, not a component, and Material has nothing for it; a desktop app gives its controls accessible names instead. Google's Jetpack Compose token set has no file for it; Material Web's token set has none; and the Material 3 site has no page for it. Rustline will not invent an anatomy for it.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for visually hidden, which found nothing.
+- **Left as it is:** accessible names are the app's concern, through the platform's accessibility tree.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
