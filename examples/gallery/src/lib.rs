@@ -228,8 +228,6 @@ pub const PROGRESS: f32 = 0.6;
 
 pub const TRACK: u32 = 0xc7c7cc;
 
-pub const LOADING_CONTAINER: u32 = 0xe5e5ea;
-
 /// A circular progress indicator of the given diameter: the active arc in ink from the top,
 /// clockwise, a gap, the track in grey, and a gap back to the top. Both arcs are 4 px thick with
 /// round ends, and run along the circle 2 px inside the edge.
@@ -275,17 +273,53 @@ pub fn circular_indicator(diameter: f32) -> Div {
     )
 }
 
-/// The loading indicator in its container: a 48 px round container with the 38 px shape
-/// inside. The shape morphs in Material; the gallery shows it round, at its size.
+/// The loading indicator: Material's nine-pointed cookie, 38 px across its points, drawn as an
+/// open ink line as thick as the rings' arcs so the three read as one set.
 pub fn loading_indicator() -> Div {
-    shaped(div(), loading::CONTAINER_SHAPE)
-        .w(px(loading::CONTAINER_WIDTH))
-        .h(px(loading::CONTAINER_HEIGHT))
-        .bg(rgb(LOADING_CONTAINER))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(div().rounded_full().size(px(loading::ACTIVE_SIZE)).bg(rgb(INK)))
+    let points = loading::COOKIE_POINTS * 2;
+    let corner = |i: usize| {
+        let a = (360. * i as f32 / points as f32 - 90.).to_radians();
+        let r = if i.is_multiple_of(2) { 1. } else { loading::COOKIE_INNER_RADIUS };
+        (r * a.cos(), r * a.sin())
+    };
+    // Each corner as where its rounding starts, where it ends, and its radius.
+    let corners: Vec<_> = (0..points)
+        .map(|i| {
+            let ((x, y), a, b) = (corner(i), corner(i + points - 1), corner(i + 1));
+            let edge = (a.0 - x).hypot(a.1 - y);
+            let u = ((a.0 - x) / edge, (a.1 - y) / edge);
+            let v = ((b.0 - x) / edge, (b.1 - y) / edge);
+            let half = ((u.0 * v.0 + u.1 * v.1).acos() / 2.).tan();
+            let cut = (loading::COOKIE_ROUNDING / half).min(edge / 2.);
+            ((x + u.0 * cut, y + u.1 * cut), (x + v.0 * cut, y + v.1 * cut), cut * half)
+        })
+        .collect();
+    // The top point's rounding, a circle of radius r through its start, reaches this far out.
+    let ((x, y), _, r) = corners[0];
+    let reach = -y - (r * r - x * x).sqrt() + r;
+    let scale = (loading::ACTIVE_SIZE - circular::ACTIVE_THICKNESS) / 2. / reach.abs();
+    div().size(px(loading::ACTIVE_SIZE)).child(
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let centre = bounds.center();
+                let at =
+                    |p: (f32, f32)| point(centre.x + px(p.0 * scale), centre.y + px(p.1 * scale));
+                let mut path = PathBuilder::stroke(px(circular::ACTIVE_THICKNESS));
+                path.move_to(at(corners[0].0));
+                for (i, &(from, to, r)) in corners.iter().enumerate() {
+                    let r = px(r * scale);
+                    path.line_to(at(from));
+                    path.arc_to(point(r, r), px(0.), false, i.is_multiple_of(2), at(to));
+                }
+                path.close();
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, rgb(INK));
+                }
+            },
+        )
+        .size_full(),
+    )
 }
 
 /// A linear progress indicator at the given height: the active part in ink, a 4 px gap, and the
@@ -1605,7 +1639,7 @@ impl Gallery {
     }
 
     /// The Progress indicator page: the circular indicator at 60 per cent in both sizes, and
-    /// the loading indicator in its container.
+    /// the loading indicator.
     fn progress_indicator_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
@@ -1619,7 +1653,7 @@ impl Gallery {
             .child(captioned([
                 (circular_indicator(circular::SIZE), "40 px"),
                 (circular_indicator(circular::LARGE_SIZE), "Large, 48 px"),
-                (loading_indicator(), "Loading indicator"),
+                (loading_indicator(), "Loading indicator, 38 px"),
             ]))
     }
 

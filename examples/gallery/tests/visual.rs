@@ -11,9 +11,8 @@ fn main() {
     use gallery::{
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
-        INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, LOADING_CONTAINER, MENU_SURFACE,
-        PAPER, PICKER_SELECTED, PICKER_TODAY, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
-        WIDTH, has_page, picker_cell,
+        INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
+        PICKER_TODAY, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -1877,15 +1876,15 @@ fn main() {
 
     // Progress indicator: two rings, 40 and 48 px, bottoms level, each with 4 px arcs 2 px in
     // from the edge; the ink arc takes 216 degrees from the top and the track the rest less
-    // a gap at each end, and every end is round, so it runs 2 px further along the ring. Then the loading indicator: a 48 px round container with a 38 px
-    // ink disc 5 px in.
+    // a gap at each end, and every end is round, so it runs 2 px further along the ring. Then the loading
+    // indicator: a 38 px scalloped shape in the same 4 px line, open inside.
     open(&mut cx, "Progress indicator");
     {
         let shot = picture(&mut cx, "progress-indicator");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
         let runs = shot.drawn_runs_across(at(146.), at(210.));
-        assert_eq!(runs.len(), 3, "two rings and the loading indicator's disc: {runs:?}");
+        assert_eq!(runs.len(), 3, "two rings and the loading indicator: {runs:?}");
         assert_eq!(runs[0].0, at(48.), "the first ring starts at the margin");
         for (name, run, diameter) in
             [("40 px", runs[0], circular::SIZE), ("large", runs[1], circular::LARGE_SIZE)]
@@ -1943,32 +1942,42 @@ fn main() {
             );
             assert!(shot.is_paper(cx_dev.round() as u32, row), "{name}: the ring is clear inside");
         }
-        let loading_left = runs[2].0 - at(10.);
-        let container =
-            shot.colour_box(LOADING_CONTAINER, loading_left, at(146.), at(56.), at(64.));
+        let (x0, y0) = (runs[2].0 - at(4.), at(146.));
+        let shape = shot.drawn_box(x0, y0, at(46.), at(64.));
+        // Nine points do not face each other, so the box is a little under the 38 px circle.
         assert!(
-            (container.2 - loading::CONTAINER_WIDTH).abs() <= 1.
-                && (container.3 - loading::CONTAINER_HEIGHT).abs() <= 1.,
-            "the loading indicator's container is 48 px: {container:?}"
+            (36. ..=38.5).contains(&shape.2) && (36. ..=38.5).contains(&shape.3),
+            "the loading indicator's points are on a 38 px circle: {shape:?}"
         );
-        let disc = shot.colour_box(INK_HEX, loading_left, at(146.), at(56.), at(64.));
-        assert!(
-            (disc.2 - loading::ACTIVE_SIZE).abs() <= 1.
-                && (disc.3 - loading::ACTIVE_SIZE).abs() <= 1.,
-            "the shape inside is 38 px: {disc:?}"
+        // Its top point is on that circle, so the centre is 19 px below it.
+        let centre = (
+            x0 as f32 + (shape.0 + shape.2 / 2.) * s,
+            y0 as f32 + (shape.1 + loading::ACTIVE_SIZE / 2.) * s,
         );
-        assert!(
-            (disc.0 - container.0 - 5.).abs() <= 1. && (disc.1 - container.1 - 5.).abs() <= 1.,
-            "the shape sits 5 px in: {disc:?} in {container:?}"
-        );
-        assert!(
-            !shot.is_colour(
-                loading_left + at(container.0 + 1.),
-                at(146.) + at(container.1 + 1.),
-                LOADING_CONTAINER
-            ),
-            "the container is round"
-        );
+        let line = |degrees: f32| {
+            let a = degrees.to_radians();
+            let dark: Vec<f32> = (0..(22. * s) as u32)
+                .filter(|&r| {
+                    let x = (centre.0 + r as f32 * a.cos()).round() as u32;
+                    let y = (centre.1 + r as f32 * a.sin()).round() as u32;
+                    shot.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80)
+                })
+                .map(|r| r as f32 / s)
+                .collect();
+            (dark[0], dark.len() as f32 / s)
+        };
+        let step = 360. / loading::COOKIE_POINTS as f32;
+        for i in 0..loading::COOKIE_POINTS {
+            let out = line(-90. + step * i as f32);
+            let dip = line(-90. + step * (i as f32 + 0.5));
+            for (inside, thick) in [out, dip] {
+                assert!(
+                    inside > 10. && (thick - circular::ACTIVE_THICKNESS).abs() <= 1.1,
+                    "point {i}: open inside, with a 4 px line: {out:?}, {dip:?}"
+                );
+            }
+            assert!(out.0 - dip.0 >= 0.9, "point {i} stands out from the dip: {out:?}, {dip:?}");
+        }
     }
 
     // Button again, last, through the library.

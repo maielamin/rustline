@@ -81,8 +81,16 @@ pub mod loading_indicator {
     pub const CONTAINER_WIDTH: f32 = 48.;
     /// `ContainerHeight`
     pub const CONTAINER_HEIGHT: f32 = 48.;
-    /// `ActiveSize`: the shape inside the container.
+    /// `ActiveSize`: the shape, inside the container or on its own.
     pub const ACTIVE_SIZE: f32 = 38.;
+
+    /// `cookie9` in `MaterialShapes.kt`, the second shape the indicator moves through: a star
+    /// with this many points,
+    pub const COOKIE_POINTS: usize = 9;
+    /// its inner corners this far out, where its points are at 1,
+    pub const COOKIE_INNER_RADIUS: f32 = 0.8;
+    /// and every corner rounded by up to this.
+    pub const COOKIE_ROUNDING: f32 = 0.5;
 }
 
 /// The linear progress indicator: a track with an active part that grows, a gap between them,
