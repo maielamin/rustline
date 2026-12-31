@@ -1,10 +1,11 @@
 use rustline_design::component::{
     app_bar_small as app_bar, badge, button_group_connected, button_group_standard, button_small,
-    card_elevated, card_filled, card_outlined, checkbox, circular_progress_indicator as circular,
-    combobox_outlined as combobox, date_input_modal, date_picker_modal as picker, dialog, divider,
-    icon, linear_progress_indicator as linear, list, loading_indicator as loading, menu,
-    navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented, slider, tabs, text_field as field,
+    button_text, card_elevated, card_filled, card_outlined, checkbox,
+    circular_progress_indicator as circular, combobox_outlined as combobox, date_input_modal,
+    date_picker_modal as picker, dialog, divider, icon, linear_progress_indicator as linear, list,
+    loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
+    radio_button as radio, search_bar as search, segmented_button as segmented, slider, snackbar,
+    tabs, text_field as field,
 };
 use rustline_design::reference::*;
 use rustline_design::system::{Corner, elevation, target, typescale};
@@ -47,6 +48,47 @@ fn the_small_button_matches_the_one_button_example() {
 #[test]
 fn the_area_you_can_press_adds_4_px_above_and_below() {
     assert_eq!(target::MINIMUM - button_small::CONTAINER_HEIGHT, 8.);
+}
+
+#[test]
+fn the_snackbar_matches_googles_file_and_code() {
+    assert_eq!(snackbar::CONTAINER_SHAPE, Corner::Radius(4.));
+    assert_eq!(snackbar::CONTAINER_ELEVATION, 6., "level 3 is 6 px");
+    assert_eq!(snackbar::CONTAINER_HEIGHT, 48.);
+    assert_eq!(snackbar::LARGE_CONTAINER_HEIGHT, 68.);
+    assert_eq!(snackbar::ICON_SIZE, 24.);
+    assert_eq!(snackbar::SUPPORTING_TEXT_FONT, typescale::BODY_MEDIUM);
+    assert_eq!(snackbar::ACTION_LABEL_TEXT_FONT, typescale::LABEL_LARGE);
+    assert_eq!(snackbar::CONTAINER_MAX_WIDTH, 600.);
+    assert_eq!(snackbar::HORIZONTAL_SPACING, 16.);
+    assert_eq!(snackbar::HORIZONTAL_SPACING_BUTTON_SIDE, 8.);
+    assert_eq!(snackbar::TEXT_END_EXTRA_SPACING, 8.);
+    assert_eq!(snackbar::VERTICAL_PADDING, 14.);
+    assert_eq!(snackbar::HEIGHT_TO_FIRST_LINE, 30.);
+    assert_eq!(snackbar::LONG_BUTTON_VERTICAL_OFFSET, 12.);
+    assert_eq!(snackbar::SEPARATE_BUTTON_EXTRA_Y, 2.);
+    assert_eq!(snackbar::ACTION_BUTTON_BOTTOM_PADDING, 4.);
+    assert_eq!(snackbar::MARGIN, 12.);
+}
+
+#[test]
+fn one_line_of_text_with_14_px_above_and_below_is_the_48_px_bar() {
+    let stacked = snackbar::VERTICAL_PADDING
+        + snackbar::SUPPORTING_TEXT_FONT.line_height
+        + snackbar::VERTICAL_PADDING;
+    assert_eq!(stacked, snackbar::CONTAINER_HEIGHT);
+    assert_eq!(snackbar::CONTAINER_HEIGHT, target::MINIMUM);
+    assert_eq!(
+        snackbar::LARGE_CONTAINER_HEIGHT - snackbar::CONTAINER_HEIGHT,
+        20.,
+        "a second line of Body Medium"
+    );
+}
+
+#[test]
+fn the_text_button_paddings_match_googles_code() {
+    assert_eq!(button_text::HORIZONTAL_PADDING, 12.);
+    assert_eq!(button_text::WITH_ICON_END_PADDING, 16.);
 }
 
 #[test]

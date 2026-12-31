@@ -15,8 +15,8 @@ fn main() {
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
         PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED,
         SEGMENT_SELECTED, SEGMENT_TRACK, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH,
-        TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
-        WIDTH, has_page, picker_cell,
+        SNACKBAR_WIDTH, TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT,
+        TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -25,11 +25,11 @@ fn main() {
     use image::RgbaImage;
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
-        card_outlined, checkbox, circular_progress_indicator as circular,
+        button_text, card_outlined, checkbox, circular_progress_indicator as circular,
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, divider, icon, linear_progress_indicator as linear, list,
         loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
-        radio_button as radio, search_bar as search, segmented_button as segmented, tabs,
+        radio_button as radio, search_bar as search, segmented_button as segmented, snackbar, tabs,
         text_field as field,
     };
     use std::path::PathBuf;
@@ -3000,6 +3000,63 @@ fn main() {
         let plain = |a: f32| code.is_colour(at(right + a), at(first + 12.), FIELD_FILL);
         assert!(!plain(30.) && plain(3.) && plain(160.), "the code answers, not the number");
         cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Toast: one ink bar 360 by 48 px at the margin with 4 px corners and a shadow under it.
+    // The message's light text begins 16 px in and sits on the centre line; the action's
+    // light text ends 20 px before the end, the button's 12 px and the bar's 8.
+    open(&mut cx, "Toast");
+    {
+        let shot = picture(&mut cx, "toast");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let ink = |x, y| shot.is_ink(x, y);
+        let light = |x, y| shot.is_light(x, y);
+        let bar = shot.box_where(at(40.), at(140.), at(380.), at(72.), ink);
+        assert!(
+            (bar.2 - SNACKBAR_WIDTH).abs() <= 1.
+                && (bar.3 - snackbar::CONTAINER_HEIGHT).abs() <= 1.,
+            "the bar is 360 by 48 px: {bar:?}"
+        );
+        assert_eq!(at(40.) + at(bar.0), at(48.), "the bar starts at the margin");
+        let bx = at(40.) + at(bar.0);
+        let by = at(140.) + at(bar.1);
+        assert!(!ink(bx, by) && ink(bx + at(4.), by), "the corners are round");
+        let message = shot.box_where(
+            bx + at(2.),
+            by + at(2.),
+            at(160.),
+            at(snackbar::CONTAINER_HEIGHT - 4.),
+            light,
+        );
+        assert!(
+            (message.0 + 2. - snackbar::HORIZONTAL_SPACING).abs() <= 3.,
+            "the message begins about 16 px in: {message:?}"
+        );
+        assert!(
+            (message.1 + 2. + message.3 / 2. - snackbar::CONTAINER_HEIGHT / 2.).abs() <= 3.,
+            "the message sits on the centre line: {message:?}"
+        );
+        let action = shot.box_where(
+            bx + at(260.),
+            by + at(2.),
+            at(SNACKBAR_WIDTH - 262.),
+            at(snackbar::CONTAINER_HEIGHT - 4.),
+            light,
+        );
+        let action_end = 260. + action.0 + action.2;
+        let want_end = SNACKBAR_WIDTH
+            - snackbar::HORIZONTAL_SPACING_BUTTON_SIDE
+            - button_text::HORIZONTAL_PADDING;
+        assert!(
+            (action_end - want_end).abs() <= 3.,
+            "the action's text ends about 20 px before the end: {action_end}"
+        );
+        let below = by + at(snackbar::CONTAINER_HEIGHT + 3.);
+        assert!(
+            !shot.is_paper(bx + at(180.), below) && !ink(bx + at(180.), below),
+            "a shadow falls under the bar"
+        );
     }
 
     // Button again, last, through the library.
