@@ -2486,7 +2486,9 @@ fn main() {
         // round white pill 4 px inside it, and no ink but the labels, so no line and no outline.
         let soft = left + at(width + 32.);
         let mid = top + at(segmented::CONTAINER_HEIGHT / 2.);
-        let end = (soft..at(WIDTH - 8.)).take_while(|&x| !shot.is_paper(x, mid)).count() as u32;
+        // From the far end back: a letter's soft edge on white can be the page's own colour.
+        let end = (soft..at(WIDTH - 8.)).rev().find(|&x| !shot.is_paper(x, mid));
+        let end = end.map_or(0, |x| x + 1 - soft);
         let soft_width = shot.logical(end);
         assert!(
             (soft_width - (width - 4. * segmented::OUTLINE_WIDTH + 2. * SEGMENT_INSET)).abs() <= 1.,
