@@ -26,12 +26,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Radio button | Radio button | icon (ring and dot), state layer | `RadioButtonTokens`, version 41.1.19; the line, dot and padding from `RadioButton.kt` | Selected and unselected, the state layer under the pointer | |
 | Search input | Search bar | container, leading icon, input and supporting text, avatar, trailing actions | `SearchBarTokens`, version 41.1.19; widths, paddings and the default elevation from `SearchBar.kt` | The bar at rest at its minimum width, icon, hint and avatar | |
 | Segmented control | Segmented button (outlined) | container, outline, segment, label text, icon | `OutlinedSegmentedButtonTokens`, version 41.1.19; paddings and icon spacing from `SegmentedButton.kt` | Three segments, the first selected, outlined and underlined; no check | |
+| Separator | Divider | line | `DividerTokens`, version 41.1.19; the hairline from `Divider.kt` | A horizontal divider and a vertical one | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Separator
 - Slider
 - Tabs
 - Text input

@@ -12,7 +12,7 @@ use rustline_design::component::{
     app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
     button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
     checkbox, circular_progress_indicator as circular, combobox_outlined as combobox,
-    date_input_modal as date_input, date_picker_modal as picker, dialog, icon,
+    date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
     search_bar as search, segmented_button as segmented,
@@ -222,6 +222,23 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The divider's grey, the horizontal one's length and the vertical one's height.
+pub const DIVIDER: u32 = 0xc7c7cc;
+
+pub const DIVIDER_LENGTH: f32 = 360.;
+
+pub const DIVIDER_HEIGHT: f32 = 56.;
+
+/// A horizontal divider: 1 px tall, 360 px across.
+pub fn horizontal_divider() -> Div {
+    div().w(px(DIVIDER_LENGTH)).h(px(divider::THICKNESS)).bg(rgb(DIVIDER))
+}
+
+/// A vertical divider: 1 px wide, 56 px down, the height of a list item.
+pub fn vertical_divider() -> Div {
+    div().w(px(divider::THICKNESS)).h(px(DIVIDER_HEIGHT)).bg(rgb(DIVIDER))
 }
 
 /// The segments, and the selected one's fill.
@@ -1558,6 +1575,7 @@ pub fn has_page(name: &str) -> bool {
             | "Radio button"
             | "Search input"
             | "Segmented control"
+            | "Separator"
     )
 }
 
@@ -1780,6 +1798,19 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Separator page: Material's divider, across and down.
+    fn separator_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Separator", "Horizontal and vertical dividers", cx))
+            .child(captioned([
+                (horizontal_divider(), "Horizontal"),
+                (vertical_divider(), "Vertical"),
+            ]))
     }
 
     /// The Segmented control page: Material's outlined segmented button, and the
@@ -2077,6 +2108,7 @@ impl Render for Gallery {
             Some("Radio button") => self.radio_button_page(cx),
             Some("Search input") => self.search_input_page(cx),
             Some("Segmented control") => self.segmented_control_page(cx),
+            Some("Separator") => self.separator_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

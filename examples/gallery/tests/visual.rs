@@ -10,11 +10,11 @@ fn main() {
 fn main() {
     use gallery::{
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
-        DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
-        INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
-        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_SELECTED, SEGMENT_TRACK,
-        SEGMENT_TRACK_HOVER, SEGMENT_UNDERLINE, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
-        WIDTH, has_page, picker_cell,
+        DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
+        GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
+        LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
+        SEARCH_SURFACE, SEGMENT_SELECTED, SEGMENT_TRACK, SEGMENT_TRACK_HOVER, SEGMENT_UNDERLINE,
+        TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -25,9 +25,9 @@ fn main() {
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
         card_outlined, checkbox, circular_progress_indicator as circular,
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
-        dialog, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
-        menu, navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-        search_bar as search, segmented_button as segmented,
+        dialog, divider, icon, linear_progress_indicator as linear, list,
+        loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
+        radio_button as radio, search_bar as search, segmented_button as segmented,
     };
     use std::path::PathBuf;
 
@@ -228,6 +228,46 @@ fn main() {
             let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
             let p = self.image.get_pixel(x, y).0;
             (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
+        }
+
+        /// The boxes round each separate patch of a colour inside a rectangle, in logical
+        /// pixels from its corner, in reading order. Patches more than 8 px apart are separate.
+        fn colour_boxes(
+            &self,
+            hex: u32,
+            x: u32,
+            y: u32,
+            w: u32,
+            h: u32,
+        ) -> Vec<(f32, f32, f32, f32)> {
+            let gap = (8. * self.scale) as u32;
+            let mut columns: Vec<(u32, u32)> = Vec::new();
+            for xx in x..x + w {
+                if !(y..y + h).any(|yy| self.is_colour(xx, yy, hex)) {
+                    continue;
+                }
+                match columns.last_mut() {
+                    Some(last) if xx - last.1 <= gap => last.1 = xx,
+                    _ => columns.push((xx, xx)),
+                }
+            }
+            columns
+                .iter()
+                .map(|&(a, b)| {
+                    let mut ys = (u32::MAX, 0);
+                    for yy in y..y + h {
+                        if (a..=b).any(|xx| self.is_colour(xx, yy, hex)) {
+                            ys = (ys.0.min(yy), ys.1.max(yy));
+                        }
+                    }
+                    (
+                        self.logical(a - x),
+                        self.logical(ys.0 - y),
+                        self.logical(b + 1 - a),
+                        self.logical(ys.1 + 1 - ys.0),
+                    )
+                })
+                .collect()
         }
 
         /// Whether a pixel is ink: darker than 80 in every channel.
@@ -2438,6 +2478,41 @@ fn main() {
         assert!(hover.is_colour(x, line_y, SEGMENT_TRACK_HOVER), "the line darkens");
         assert!(hover.is_paper(x, top + at(20.)), "nothing is drawn behind the label");
         cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Separator: two grey lines with their bottoms level. The horizontal one is 360 px across
+    // and 1 px tall, starting at the margin; the vertical one is 1 px across and 56 px tall.
+    open(&mut cx, "Separator");
+    {
+        let shot = picture(&mut cx, "separator");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let lines = shot.colour_boxes(DIVIDER, at(40.), at(140.), at(WIDTH - 80.), at(80.));
+        assert_eq!(lines.len(), 2, "two lines: {lines:?}");
+        let (across, down) = (lines[0], lines[1]);
+        assert!(
+            (across.2 - DIVIDER_LENGTH).abs() <= 0.5
+                && (across.3 - divider::THICKNESS).abs() <= 0.5,
+            "the horizontal divider is {} by {} px, want 360 by 1",
+            across.2,
+            across.3
+        );
+        assert_eq!(at(40.) + at(across.0), at(48.), "it starts at the margin");
+        assert!(
+            (down.2 - divider::THICKNESS).abs() <= 0.5 && (down.3 - DIVIDER_HEIGHT).abs() <= 0.5,
+            "the vertical divider is {} by {} px, want 1 by 56",
+            down.2,
+            down.3
+        );
+        assert!(
+            ((across.1 + across.3) - (down.1 + down.3)).abs() <= 0.5,
+            "their bottoms are level: {across:?} {down:?}"
+        );
+        assert!(
+            shot.is_paper(at(40.) + at(across.0 + 10.), at(140.) + at(across.1 - 2.))
+                && shot.is_paper(at(40.) + at(across.0 + 10.), at(140.) + at(across.1 + 2.)),
+            "paper above and below the line"
+        );
     }
 
     // Button again, last, through the library.
