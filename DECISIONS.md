@@ -551,13 +551,16 @@ The Component Gallery's Separator is Material's divider, and Google's `DividerTo
 - **Left as it is:** the inset divider, 16 px in from the start, is the list's business and is measured on List's page.
 - **Left as it is:** the line is the reference grey. Material's colour is the outline variant role, which Rustline does not have.
 
-### Slider: the thick track and the thin handle, and a width of the gallery's own
+### Slider: a thin track and a round knob, not Material's tall handle
 
-Google's `SliderTokens`, version 41.1.19, describes the newer slider: tracks 16 px tall in two parts, both fully round at their far ends, a 4 by 44 px handle that is also round, 6 px clear either side of it, a 4 px stop dot 4 px from the inactive end, Label Large for the value shown while the handle is held, and the handle's widths when hovered, focused, pressed or disabled, 4, 2, 2 and 4 px. `Slider.kt` adds the 2 px corners where the tracks meet the handle and a 4 px inset for the focus ring. The file gives no width, and neither does the code: a slider fills what it is given. The gallery draws it 240 px wide, the same as the progress bar, so the two can be compared, and that width is the gallery's constant, not the module's.
+Google's `SliderTokens`, version 41.1.19, describes the newer slider: tracks 16 px tall in two parts, both fully round at their far ends, a 4 by 44 px handle that is also round, 6 px clear either side of it, a 4 px stop dot 4 px from the inactive end, Label Large for the value shown while the handle is held, and the handle's widths when hovered, focused, pressed or disabled, 4, 2, 2 and 4 px. `Slider.kt` adds the 2 px corners where the tracks meet the handle and a 4 px inset for the focus ring. The file gives no width, and neither does the code: a slider fills what it is given.
 
-- **Verified:** the gallery test finds the handle's rows and measures it 44 px tall; across its middle row it finds the active track from the start for 136 px, the handle 4 px at 142, the stop dot 4 px at 232, grey from 152 to the dot and 4 px after it to the end; the tracks 16 px tall on the same rows; the far end round and the near end nearly square. The unit tests check the file and the code, the 136 and 152 px either side of the handle at 60 per cent of 240, and the 14 px the handle stands above the track.
+The designer turned that drawing down: a thick bar cut in two by a tall upright line is not what a slider looks like in a modern interface. So the gallery draws its own: a 4 px track, ink up to a 20 px round knob and grey after it, 240 px wide like the progress bar. The knob stays inside the track's ends. Under the pointer it gains the 40 px round state layer that Radio button has. The sizes of the knob and the track are the gallery's, and Material's stay in the module as Google's file gives them.
+
+- **Verified:** the gallery test finds nothing taller than the 20 px knob; across its middle, ink from the start through the knob and grey from there to the end, both unbroken; the track 4 px thick on both sides; the knob round, its centre at 142 px; and under the pointer a 40 px round layer with the track showing through. The unit tests check Google's file and code.
 - **Left as it is:** one continuous slider. The stepped slider's ticks, the range slider's two handles and the vertical slider share these tokens and wait for a reader who wants them.
 - **Left as it is:** the value indicator is a type token only; it shows while the handle is held, which the gallery's pictures do not do.
+- **Left as it is:** the slider is a still. Dragging the knob is for a slider that works.
 - **Left as it is:** the tracks are ink and the reference grey. Material's colours are roles, which Rustline does not have.
 
 ### Let a token change one element or all of them

@@ -15,7 +15,7 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented, slider,
+    search_bar as search, segmented_button as segmented,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -231,52 +231,46 @@ pub const SLIDER_WIDTH: f32 = 240.;
 
 pub const SLIDER_TRACK: u32 = 0xc7c7cc;
 
-/// A continuous slider at 60 per cent: the active track in ink to 6 px before the handle, the
-/// 4 by 44 px handle, the inactive track in grey from 6 px after it, with a 4 px stop dot 4 px
-/// from its end. The tracks are 16 px tall, round at the far ends and 2 px at the handle.
+/// The slider's round knob and its thin track: the gallery's own, not Material's.
+pub const SLIDER_KNOB: f32 = 20.;
+pub const SLIDER_THICKNESS: f32 = 4.;
+
+/// A continuous slider at 60 per cent: a thin track, ink up to a round knob and grey after it. The
+/// knob stays inside the track's ends, so at 0 and at 100 per cent it lines up with them. Under
+/// the pointer it gains the 40 px round state layer that Radio button has.
 pub fn continuous_slider() -> Div {
-    let at = SLIDER_VALUE * SLIDER_WIDTH;
-    let active = at - slider::HANDLE_WIDTH / 2. - slider::ACTIVE_HANDLE_LEADING_SPACE;
-    let inactive =
-        SLIDER_WIDTH - (at + slider::HANDLE_WIDTH / 2. + slider::ACTIVE_HANDLE_TRAILING_SPACE);
-    let outer = slider::ACTIVE_TRACK_HEIGHT / 2.;
+    let layer = radio::STATE_LAYER_SIZE;
+    let centre = SLIDER_KNOB / 2. + SLIDER_VALUE * (SLIDER_WIDTH - SLIDER_KNOB);
+    let part = || {
+        div()
+            .absolute()
+            .top(px((layer - SLIDER_THICKNESS) / 2.))
+            .h(px(SLIDER_THICKNESS))
+            .rounded(px(SLIDER_THICKNESS / 2.))
+    };
     div()
+        .relative()
         .w(px(SLIDER_WIDTH))
-        .h(px(slider::HANDLE_HEIGHT))
-        .flex()
-        .items_center()
+        .h(px(layer))
+        // The state layer lies under the track, so the track still shows through it.
         .child(
             div()
-                .w(px(active))
-                .h(px(slider::ACTIVE_TRACK_HEIGHT))
-                .rounded_l(px(outer))
-                .rounded_r(px(slider::TRACK_INSIDE_CORNER_SIZE))
-                .bg(rgb(INK)),
+                .absolute()
+                .left(px(centre - layer / 2.))
+                .size(px(layer))
+                .rounded_full()
+                .hover(|style| style.bg(tint(INK, state::HOVER_OPACITY))),
         )
-        .child(
-            shaped(div(), slider::HANDLE_SHAPE)
-                .ml(px(slider::ACTIVE_HANDLE_LEADING_SPACE))
-                .mr(px(slider::ACTIVE_HANDLE_TRAILING_SPACE))
-                .w(px(slider::HANDLE_WIDTH))
-                .h(px(slider::HANDLE_HEIGHT))
-                .bg(rgb(INK)),
-        )
+        .child(part().left(px(centre)).right_0().bg(rgb(SLIDER_TRACK)))
+        .child(part().left_0().w(px(centre)).bg(rgb(INK)))
         .child(
             div()
-                .w(px(inactive))
-                .h(px(slider::INACTIVE_TRACK_HEIGHT))
-                .rounded_l(px(slider::TRACK_INSIDE_CORNER_SIZE))
-                .rounded_r(px(outer))
-                .bg(rgb(SLIDER_TRACK))
-                .flex()
-                .items_center()
-                .justify_end()
-                .pr(px(slider::STOP_INDICATOR_TRAILING_SPACE))
-                .child(
-                    shaped(div(), slider::STOP_INDICATOR_SHAPE)
-                        .size(px(slider::STOP_INDICATOR_SIZE))
-                        .bg(rgb(INK)),
-                ),
+                .absolute()
+                .left(px(centre - SLIDER_KNOB / 2.))
+                .top(px((layer - SLIDER_KNOB) / 2.))
+                .size(px(SLIDER_KNOB))
+                .rounded_full()
+                .bg(rgb(INK)),
         )
 }
 

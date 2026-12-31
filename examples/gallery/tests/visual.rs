@@ -14,8 +14,8 @@ fn main() {
         GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
         LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
         SEARCH_SURFACE, SEGMENT_SELECTED, SEGMENT_TRACK, SEGMENT_TRACK_HOVER, SEGMENT_UNDERLINE,
-        SLIDER_TRACK, SLIDER_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH,
-        has_page, picker_cell,
+        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TEXT_BUTTON_HEIGHT,
+        TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -28,7 +28,7 @@ fn main() {
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, divider, icon, linear_progress_indicator as linear, list,
         loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
-        radio_button as radio, search_bar as search, segmented_button as segmented, slider,
+        radio_button as radio, search_bar as search, segmented_button as segmented,
     };
     use std::path::PathBuf;
 
@@ -2560,11 +2560,12 @@ fn main() {
         );
     }
 
-    // Slider: 240 px at the margin. Across the handle's middle row: 136 px of active track in
-    // ink, 6 px clear, the 4 px handle, 6 px clear, grey track from 152 px to the end with a
-    // 4 px ink dot 4 px before it. The tracks are 16 px tall and the handle 44 px.
+    // Slider: 240 px at the margin. A 4 px track with a 20 px round knob on it, its centre at
+    // 142 px: ink up to the knob, grey from the knob to the end, and nothing taller than the knob.
     open(&mut cx, "Slider");
     {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
         let shot = picture(&mut cx, "slider");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
@@ -2572,75 +2573,53 @@ fn main() {
         let right = left + at(SLIDER_WIDTH + 4.);
         let ink = |x, y| shot.is_ink(x, y);
         let grey = |x, y| shot.is_colour(x, y, SLIDER_TRACK);
-        let handle_rows =
-            shot.rows_where(left + at(140.), left + at(148.), at(140.), at(220.), ink);
-        assert_eq!(handle_rows.len(), 1, "one handle in its columns: {handle_rows:?}");
-        let handle_height = shot.logical(handle_rows[0].1 + 1 - handle_rows[0].0);
-        assert!(
-            (handle_height - slider::HANDLE_HEIGHT).abs() <= 1.,
-            "the handle is {handle_height} px tall, want 44"
-        );
-        let mid = (handle_rows[0].0 + handle_rows[0].1) / 2;
+        let drawn = |x, y| !shot.is_paper(x, y);
+        let tallest = shot.rows_where(left, right, at(140.), at(220.), drawn);
+        assert_eq!(tallest.len(), 1, "one slider: {tallest:?}");
+        let (top, bottom) = tallest[0];
+        let height = shot.logical(bottom + 1 - top);
+        assert!((height - SLIDER_KNOB).abs() <= 1., "nothing is taller than the knob: {height} px");
+        let mid = (top + bottom) / 2;
         let inks = shot.runs_across(left, right, mid, ink);
         let greys = shot.runs_across(left, right, mid, grey);
-        assert_eq!(inks.len(), 3, "active track, handle, stop dot: {inks:?}");
         assert!(
-            (inks[0].0).abs() <= 0.5 && (inks[0].1 - 136.).abs() <= 1.,
-            "the active track runs 136 px from the start: {:?}",
-            inks[0]
+            inks.len() == 1 && inks[0].0 <= 0.5 && (inks[0].1 - 152.).abs() <= 1.,
+            "ink from the start through the knob, unbroken: {inks:?}"
         );
         assert!(
-            (inks[1].0 - 142.).abs() <= 1. && (inks[1].1 - slider::HANDLE_WIDTH).abs() <= 0.5,
-            "the handle is 4 px at 142: {:?}",
-            inks[1]
+            greys.len() == 1
+                && (greys[0].0 - 152.).abs() <= 1.5
+                && (greys[0].0 + greys[0].1 - SLIDER_WIDTH).abs() <= 1.,
+            "grey from the knob to the end, unbroken: {greys:?}"
         );
+        for x in [60., 200.] {
+            let track = shot.rows_where(left + at(x), left + at(x + 1.), top, bottom + 1, drawn);
+            let thick = track.iter().map(|r| shot.logical(r.1 + 1 - r.0)).sum::<f32>();
+            assert!((thick - SLIDER_THICKNESS).abs() <= 0.5, "a 4 px track at {x}: {thick}");
+        }
+        let knob = shot.runs_across(left, right, top + at(1.), drawn);
         assert!(
-            (inks[2].0 - 232.).abs() <= 1.
-                && (inks[2].1 - slider::STOP_INDICATOR_SIZE).abs() <= 0.5,
-            "the stop dot is 4 px at 232: {:?}",
-            inks[2]
+            knob.len() == 1 && knob[0].1 < 13. && (knob[0].0 + knob[0].1 / 2. - 142.).abs() <= 1.,
+            "the knob is round, centred at 142 px: {knob:?}"
         );
-        assert_eq!(greys.len(), 2, "grey either side of the dot: {greys:?}");
+
+        // The pointer on the knob draws the 40 px round state layer under the track.
+        let over = point(px(48. + 142.), px(shot.logical(mid)));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "slider-hover");
+        let tinted = |x, y| !hover.is_paper(x, y);
+        let layer = hover.rows_where(left + at(140.), left + at(144.), at(130.), at(230.), tinted);
+        let layer_height = hover.logical(layer[0].1 + 1 - layer[0].0);
         assert!(
-            (greys[0].0 - 152.).abs() <= 1. && (greys[0].0 + greys[0].1 - 232.).abs() <= 1.,
-            "the inactive track runs from 152 px to the dot: {:?}",
-            greys[0]
+            layer.len() == 1 && (layer_height - radio::STATE_LAYER_SIZE).abs() <= 1.,
+            "a 40 px state layer: {layer:?}"
         );
+        assert!(hover.is_paper(left + at(124.), layer[0].0 + at(2.)), "the layer is round");
         assert!(
-            (greys[1].0 + greys[1].1 - SLIDER_WIDTH).abs() <= 1.,
-            "and 4 px after it to the end: {:?}",
-            greys[1]
+            hover.is_colour(left + at(157.), mid, SLIDER_TRACK),
+            "the track shows through the layer"
         );
-        let track_rows = shot.rows_where(
-            left + at(60.),
-            left + at(70.),
-            handle_rows[0].0,
-            handle_rows[0].1 + 1,
-            ink,
-        );
-        assert_eq!(track_rows.len(), 1);
-        let track_height = shot.logical(track_rows[0].1 + 1 - track_rows[0].0);
-        assert!(
-            (track_height - slider::ACTIVE_TRACK_HEIGHT).abs() <= 1.,
-            "the active track is {track_height} px tall, want 16"
-        );
-        let grey_rows = shot.rows_where(
-            left + at(180.),
-            left + at(190.),
-            handle_rows[0].0,
-            handle_rows[0].1 + 1,
-            grey,
-        );
-        assert_eq!(grey_rows.len(), 1);
-        assert_eq!(
-            grey_rows[0], track_rows[0],
-            "the inactive track is as tall and as high as the active one"
-        );
-        assert!(
-            shot.is_paper(left + at(1.), track_rows[0].0 + 1),
-            "the active track's far end is round"
-        );
-        assert!(ink(left + at(135.), track_rows[0].0 + 1), "and its near end nearly square, 2 px");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.
