@@ -223,7 +223,7 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     div().flex().items_end().gap(px(SPACE_400)).children(items)
 }
 
-/// A radio button in its 40 px state layer: a 20 px ring with a 2 px line, and a 12 px dot
+/// A radio button in its 40 px state layer: a 20 px ring with a 2 px line, and a 10 px dot
 /// inside when it is the one chosen. The layer is clear at rest and tints on hover.
 pub fn radio_button(selected: bool) -> Div {
     let mut ring = div()
@@ -235,7 +235,7 @@ pub fn radio_button(selected: bool) -> Div {
         .items_center()
         .justify_center();
     if selected {
-        ring = ring.child(div().size(px(radio::DOT_SIZE)).rounded_full().bg(rgb(INK)));
+        ring = ring.child(div().size(px(radio::DRAWN_DOT_SIZE)).rounded_full().bg(rgb(INK)));
     }
     div()
         .size(px(radio::STATE_LAYER_SIZE))

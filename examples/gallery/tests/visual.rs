@@ -2050,8 +2050,8 @@ fn main() {
         assert!(spread <= 2.5, "a plain circle, not a wavy one: {spread} px");
     }
 
-    // Radio button: two 20 px rings with 2 px lines, the first with a 12 px dot inside and
-    // 2 px clear between dot and ring, the second clear inside. Each sits in a 40 px round
+    // Radio button: two 20 px rings with 2 px lines, the first with a 10 px dot inside and
+    // 3 px clear between dot and ring, the second clear inside. Each sits in a 40 px round
     // state layer that shows nothing at rest and tints under the pointer.
     open(&mut cx, "Radio button");
     {
@@ -2093,8 +2093,8 @@ fn main() {
             );
             if selected {
                 assert!(
-                    (ink[1].0 - 4.).abs() <= 0.5 && (ink[1].1 - radio::DOT_SIZE).abs() <= 0.5,
-                    "the dot is 12 px from 4 px in, 2 px clear of the line: {:?}",
+                    (ink[1].0 - 5.).abs() <= 0.5 && (ink[1].1 - radio::DRAWN_DOT_SIZE).abs() <= 0.5,
+                    "the dot is 10 px from 5 px in, 3 px clear of the line: {:?}",
                     ink[1]
                 );
             } else {

@@ -56,13 +56,14 @@ fn the_radio_button_matches_googles_file_and_code() {
     assert_eq!(radio::DISABLED_UNSELECTED_ICON_OPACITY, 0.38);
     assert_eq!(radio::STROKE_WIDTH, 2.);
     assert_eq!(radio::DOT_SIZE, 12.);
+    assert_eq!(radio::DRAWN_DOT_SIZE, 10.);
     assert_eq!(radio::PADDING, 2.);
 }
 
 #[test]
-fn the_dot_leaves_2_px_clear_inside_the_ring() {
-    let clear = (radio::ICON_SIZE - radio::DOT_SIZE) / 2. - radio::STROKE_WIDTH;
-    assert_eq!(clear, 2.);
+fn the_dot_leaves_3_px_clear_inside_the_ring() {
+    let clear = (radio::ICON_SIZE - radio::DRAWN_DOT_SIZE) / 2. - radio::STROKE_WIDTH;
+    assert_eq!(clear, 3.);
     // The state layer and its padding are 44 px; the code pads the target out to 48.
     assert_eq!(radio::STATE_LAYER_SIZE + 2. * radio::PADDING, 44.);
     assert_eq!(target::MINIMUM - 44., 4.);

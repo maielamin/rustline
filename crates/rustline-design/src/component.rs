@@ -54,8 +54,10 @@ pub mod radio_button {
 
     /// `RadioStrokeWidth` in `RadioButton.kt`: the ring's line.
     pub const STROKE_WIDTH: f32 = 2.;
-    /// `RadioButtonDotSize` in `RadioButton.kt`: the dot when chosen.
+    /// `RadioButtonDotSize` in `RadioButton.kt`: the dot when chosen, before it is drawn.
     pub const DOT_SIZE: f32 = 12.;
+    /// The dot as `RadioButton.kt` draws it: half a line's width comes off its radius.
+    pub const DRAWN_DOT_SIZE: f32 = DOT_SIZE - STROKE_WIDTH;
     /// `RadioButtonPadding` in `RadioButton.kt`: round the state layer.
     pub const PADDING: f32 = 2.;
 }
