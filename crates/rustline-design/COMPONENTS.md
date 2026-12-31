@@ -27,12 +27,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Search input | Search bar | container, leading icon, input and supporting text, avatar, trailing actions | `SearchBarTokens`, version 41.1.19; widths, paddings and the default elevation from `SearchBar.kt` | The bar at rest at its minimum width, icon, hint and avatar | |
 | Segmented control | Segmented button (outlined) | container, outline, segment, label text, icon | `OutlinedSegmentedButtonTokens`, version 41.1.19; paddings and icon spacing from `SegmentedButton.kt` | Three segments, the first selected, outlined and underlined; no check | |
 | Separator | Divider | line | `DividerTokens`, version 41.1.19; the hairline from `Divider.kt` | A horizontal divider and a vertical one | |
+| Slider | Slider | active track, inactive track, handle, stop indicator, value indicator | `SliderTokens`, version 41.1.19; the inside corner and focus inset from `Slider.kt` | Continuous at 60 per cent, 240 px, with a thin track and a round knob in place of Material's tall handle | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Slider
 - Tabs
 - Text input
 - Toast
