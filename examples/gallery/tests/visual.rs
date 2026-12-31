@@ -15,9 +15,9 @@ fn main() {
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
         PICKER_TODAY, RICH_TOOLTIP_SURFACE, RICH_TOOLTIP_WIDTH, SEARCH_AVATAR, SEARCH_SURFACE,
         SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED, SEGMENT_TRACK, SLIDER_KNOB,
-        SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, SNACKBAR_WIDTH, SWITCH_HANDLE, TAB_DIVIDER,
-        TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH,
-        has_page, picker_cell,
+        SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, SNACKBAR_WIDTH, SWITCH_HANDLE, SWITCH_OFF,
+        SWITCH_OFF_HOVER, TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT,
+        TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -3003,11 +3003,13 @@ fn main() {
         cx.simulate_mouse_move(window, off, None, none);
     }
 
-    // Toast: one ink bar 360 by 48 px at the margin with 4 px corners and a shadow under it.
+    // Toast: one ink bar 360 by 48 px at the margin with 12 px corners and a shadow under it.
     // The message's light text begins 16 px in and sits on the centre line; the action's
     // light text ends 20 px before the end, the button's 12 px and the bar's 8.
     open(&mut cx, "Toast");
     {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
         let shot = picture(&mut cx, "toast");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
@@ -3022,12 +3024,14 @@ fn main() {
         assert_eq!(at(40.) + at(bar.0), at(48.), "the bar starts at the margin");
         let bx = at(40.) + at(bar.0);
         let by = at(140.) + at(bar.1);
-        assert!(!ink(bx, by) && ink(bx + at(4.), by), "the corners are round");
+        assert!(!ink(bx + at(2.), by + at(2.)), "the corners are round, more than 4 px");
+        assert!(ink(bx + at(13.), by + 1), "and no more than 12 px");
+        // The text is looked for in the middle rows, clear of the page showing past the corners.
         let message = shot.box_where(
             bx + at(2.),
-            by + at(2.),
+            by + at(10.),
             at(160.),
-            at(snackbar::CONTAINER_HEIGHT - 4.),
+            at(snackbar::CONTAINER_HEIGHT - 20.),
             light,
         );
         assert!(
@@ -3035,14 +3039,14 @@ fn main() {
             "the message begins about 16 px in: {message:?}"
         );
         assert!(
-            (message.1 + 2. + message.3 / 2. - snackbar::CONTAINER_HEIGHT / 2.).abs() <= 3.,
+            (message.1 + 10. + message.3 / 2. - snackbar::CONTAINER_HEIGHT / 2.).abs() <= 3.,
             "the message sits on the centre line: {message:?}"
         );
         let action = shot.box_where(
             bx + at(260.),
-            by + at(2.),
+            by + at(10.),
             at(SNACKBAR_WIDTH - 262.),
-            at(snackbar::CONTAINER_HEIGHT - 4.),
+            at(snackbar::CONTAINER_HEIGHT - 20.),
             light,
         );
         let action_end = 260. + action.0 + action.2;
@@ -3058,79 +3062,103 @@ fn main() {
             !shot.is_paper(bx + at(180.), below) && !ink(bx + at(180.), below),
             "a shadow falls under the bar"
         );
+
+        // The pointer on the action draws a round pill behind it, 8 px inside the bar.
+        let middle = SNACKBAR_WIDTH - 8. - button_text::HORIZONTAL_PADDING - action.2 / 2.;
+        let start = middle - action.2 / 2. - button_text::HORIZONTAL_PADDING;
+        let over = point(px(48. + middle), px(shot.logical(by) + 24.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "toast-hover");
+        let bar_ink = |p: &Picture, x: f32, y: f32| p.is_colour(bx + at(x), by + at(y), INK_HEX);
+        for (x, y) in [(SNACKBAR_WIDTH - 12., 24.), (middle, 10.), (middle, 38.)] {
+            assert!(bar_ink(&shot, x, y), "nothing behind the action at rest, {x}, {y}");
+            assert!(!bar_ink(&hover, x, y), "a pill behind it under the pointer, {x}, {y}");
+        }
+        for (x, y) in [(SNACKBAR_WIDTH - 4., 24.), (middle, 5.), (middle, 43.), (start - 4., 24.)] {
+            assert!(bar_ink(&hover, x, y), "the pill stays inside the bar, {x}, {y}");
+        }
+        assert!(bar_ink(&hover, start + 2., 10.), "the pill is round");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
-    // Toggle: two 52 by 32 px pill tracks. On: ink, with a 24 px paper handle 4 px from the
-    // end and from top and bottom. Off: a 2 px ink outline with a 16 px ink handle 8 px in,
-    // and paper between.
+    // Toggle: two 52 by 32 px pill tracks with a 24 px white handle. On: ink, the handle 4 px from
+    // the end. Off: grey with no outline, the handle 4 px from the start.
     open(&mut cx, "Toggle");
     {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
         let shot = picture(&mut cx, "toggle");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
-        let ink = |x, y| shot.is_ink(x, y);
-        let paper = |x, y| shot.is_paper(x, y);
-        let on = shot.box_where(at(40.), at(140.), at(70.), at(60.), ink);
-        assert!(
-            (on.2 - switch::TRACK_WIDTH).abs() <= 1. && (on.3 - switch::TRACK_HEIGHT).abs() <= 1.,
-            "the on track is 52 by 32 px: {on:?}"
-        );
-        assert_eq!(at(40.) + at(on.0), at(48.), "the first track starts at the margin");
-        let (ox, oy) = (at(40.) + at(on.0), at(140.) + at(on.1));
-        assert!(paper(ox, oy) && ink(ox + at(16.), oy), "the track's ends are round");
-        let white = |x, y| shot.is_colour(x, y, SWITCH_HANDLE);
-        let handle =
-            shot.box_where(ox, oy, at(switch::TRACK_WIDTH), at(switch::TRACK_HEIGHT), white);
-        assert!(
-            (handle.2 - switch::SELECTED_HANDLE_SIZE).abs() <= 1.
-                && (handle.3 - switch::SELECTED_HANDLE_SIZE).abs() <= 1.,
-            "the on handle is 24 px: {handle:?}"
-        );
-        assert!(
-            (handle.0 + handle.2 - (switch::TRACK_WIDTH - switch::THUMB_PADDING)).abs() <= 1.,
-            "it sits 4 px from the end: {handle:?}"
-        );
-        assert!(
-            (handle.1 - switch::THUMB_PADDING).abs() <= 1.,
-            "and 4 px from the top: {handle:?}"
-        );
-        let off_left = ox + at(switch::TRACK_WIDTH + 24.);
-        let off = shot.box_where(off_left, at(140.), at(80.), at(60.), ink);
-        assert!(
-            (off.2 - switch::TRACK_WIDTH).abs() <= 1. && (off.3 - switch::TRACK_HEIGHT).abs() <= 1.,
-            "the off track is 52 by 32 px: {off:?}"
-        );
-        let (fx, fy) = (off_left + at(off.0), at(140.) + at(off.1));
-        assert!((shot.logical(fy) - shot.logical(oy)).abs() <= 0.5, "the two tracks share a top");
-        let mid = fy + at(switch::TRACK_HEIGHT / 2.);
-        let runs = shot.runs_across(fx, fx + at(switch::TRACK_WIDTH), mid, ink);
-        assert_eq!(runs.len(), 3, "outline, handle, outline across the middle: {runs:?}");
-        assert!(
-            (runs[0].1 - switch::TRACK_OUTLINE_WIDTH).abs() <= 0.5
-                && (runs[2].1 - switch::TRACK_OUTLINE_WIDTH).abs() <= 0.5,
-            "the outline is 2 px: {runs:?}"
-        );
-        assert!(
-            (runs[1].0 - switch::UNSELECTED_THUMB_PADDING).abs() <= 0.5
-                && (runs[1].1 - switch::UNSELECTED_HANDLE_SIZE).abs() <= 0.5,
-            "the off handle is 16 px, 8 px in: {runs:?}"
-        );
-        // Inside the outline's curve: from 8 px in and 6 px down, the handle's 16 px fits.
-        let off_handle = shot.box_where(fx + at(8.), fy + at(6.), at(18.), at(20.), ink);
-        assert!(
-            (off_handle.3 - switch::UNSELECTED_HANDLE_SIZE).abs() <= 1.
-                && (off_handle.1 + 6. - switch::UNSELECTED_THUMB_PADDING).abs() <= 1.,
-            "the off handle is 16 px tall, 8 px down: {off_handle:?}"
-        );
-        assert!(paper(fx + at(36.), mid), "paper inside the off track");
+        let top = 152.;
+        let second = 48. + switch::TRACK_WIDTH + 32.;
+        let near = |a: f32, b: f32| (a - b).abs() <= 1.;
+        // The handle's soft edge is not white, so it reads up to a pixel short on each side.
+        let wide = |v: f32| (v - switch::SELECTED_HANDLE_SIZE).abs() <= 0.5 + 2. / s;
+        let from_end = switch::TRACK_WIDTH - switch::THUMB_PADDING - switch::SELECTED_HANDLE_SIZE;
+        for (name, left, colour, handle_at) in
+            [("on", 48., INK_HEX, from_end), ("off", second, SWITCH_OFF, switch::THUMB_PADDING)]
+        {
+            let track = |x, y| shot.is_colour(x, y, colour);
+            let found = shot.box_where(at(left - 8.), at(top - 8.), at(68.), at(48.), track);
+            assert!(
+                near(found.0, 8.)
+                    && near(found.1, 8.)
+                    && near(found.2, switch::TRACK_WIDTH)
+                    && near(found.3, switch::TRACK_HEIGHT),
+                "{name}: a 52 by 32 px track: {found:?}"
+            );
+            assert!(shot.is_paper(at(left + 2.), at(top + 2.)), "{name}: round ends");
+            for (x, y) in [(26., 1.), (26., 30.), (1., 16.), (50., 16.)] {
+                assert!(
+                    track(at(left + x), at(top + y)),
+                    "{name}: one colour to its edge, {x}, {y}"
+                );
+            }
+            let white = |x, y| shot.is_colour(x, y, SWITCH_HANDLE);
+            let handle = shot.box_where(at(left), at(top), at(52.), at(32.), white);
+            assert!(
+                near(handle.0, handle_at)
+                    && near(handle.1, switch::THUMB_PADDING)
+                    && wide(handle.2)
+                    && wide(handle.3),
+                "{name}: a 24 px handle at {handle_at}: {handle:?}"
+            );
+        }
+
+        // Under the pointer off darkens, on lightens, and neither handle moves.
+        for (name, left, clear) in
+            [("toggle-on-hover", 48., 14.), ("toggle-off-hover", second, 40.)]
+        {
+            let over = point(px(left + 26.), px(top + 16.));
+            cx.simulate_mouse_move(window, over, None, none);
+            let hover = picture(&mut cx, name);
+            let grey = |p: &Picture| p.image.get_pixel(at(left + clear), at(top + 16.)).0[0];
+            let (rest, now) = (grey(&shot), grey(&hover));
+            if left == second {
+                assert!(hover.is_colour(at(left + clear), at(top + 16.), SWITCH_OFF_HOVER));
+                assert!(now < rest, "off darkens towards on: {rest} to {now}");
+            } else {
+                assert!(now > rest, "on lightens: {rest} to {now}");
+            }
+            let handle = |p: &Picture| {
+                p.box_where(at(left), at(top), at(52.), at(32.), |x, y| {
+                    p.is_colour(x, y, SWITCH_HANDLE)
+                })
+            };
+            assert_eq!(handle(&shot), handle(&hover), "{name}: the handle stays put");
+        }
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
-    // Tooltip. Plain: a small ink box 24 px tall at the margin with 4 px corners, at least
-    // 40 px wide, its light word 8 px in and on the centre line. Rich: a 240 px light surface
-    // with 12 px corners and a shadow under it, its ink text 16 px in, the subhead's top about
-    // 8 px down, and the two tooltips' bottoms level.
+    // Tooltip. Plain: a small ink box 24 px tall at the margin with 8 px corners, at least 40 px
+    // wide, its light word 8 px in and on the centre line, 4 px above the icon it names. Rich: a
+    // 240 px white surface with 12 px corners and a shadow under it, its ink text 16 px in, the
+    // subhead's top about 8 px down, and its foot level with the icon's.
     open(&mut cx, "Tooltip");
     {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
         let shot = picture(&mut cx, "tooltip");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
@@ -3144,7 +3172,7 @@ fn main() {
         ];
         let surface = |x, y| shot.image.get_pixel(x, y).0[..3] == surface_rgb;
         let region_h = at(140.);
-        let plain = shot.box_where(at(40.), at(140.), at(80.), region_h, ink);
+        let plain = shot.box_where(at(40.), at(140.), at(80.), at(74.), ink);
         assert!(
             (plain.3 - tooltip::PLAIN_MIN_HEIGHT).abs() <= 1.,
             "the plain tooltip is 24 px tall: {plain:?}"
@@ -3155,7 +3183,8 @@ fn main() {
         );
         assert_eq!(at(40.) + at(plain.0), at(48.), "it starts at the margin");
         let (px_, py) = (at(40.) + at(plain.0), at(140.) + at(plain.1));
-        assert!(shot.is_paper(px_, py) && ink(px_ + at(4.), py), "its corners are round");
+        assert!(!ink(px_ + at(2.), py + at(2.)), "its corners are rounder than 4 px");
+        assert!(ink(px_ + at(9.), py), "and no more than 8 px");
         let word =
             shot.box_where(px_ + at(3.), py + at(3.), at(plain.2 - 6.), at(plain.3 - 6.), light);
         assert!(
@@ -3181,9 +3210,20 @@ fn main() {
             !surface(rx, ry) && !surface(rx + at(3.), ry) && surface(rx + at(12.), ry),
             "its corners are 12 px round"
         );
+        // Down the middle of the plain tooltip: 4 px of page, then the icon's 40 px round tint.
+        let middle = px_ + at(plain.2 / 2.);
+        let foot = py + at(plain.3);
+        let below =
+            shot.rows_where(middle, middle + 1, foot, foot + at(60.), |x, y| !shot.is_paper(x, y));
         assert!(
-            (shot.logical(ry + at(rich.3)) - shot.logical(py + at(plain.3))).abs() <= 1.,
-            "the two tooltips' bottoms are level"
+            below.len() == 1
+                && (shot.logical(below[0].0 - foot) - 4.).abs() <= 1.
+                && (shot.logical(below[0].1 + 1 - below[0].0) - 40.).abs() <= 1.,
+            "the icon it names is 4 px below: {below:?} from {foot}"
+        );
+        assert!(
+            (shot.logical(ry + at(rich.3)) - shot.logical(below[0].1 + 1)).abs() <= 1.,
+            "the icon and the rich tooltip end level"
         );
         let text = shot.box_where(
             rx + at(2.),
@@ -3205,6 +3245,19 @@ fn main() {
             !shot.is_paper(rx + at(120.), below) && !surface(rx + at(120.), below),
             "a shadow falls under the rich tooltip"
         );
+
+        // The pointer on the action draws a round pill behind it and nothing else.
+        let action = shot.logical(ry) + rich.3 - 8. - 18.;
+        let left = shot.logical(rx);
+        cx.simulate_mouse_move(window, point(px(left + 40.), px(action)), None, none);
+        let hover = picture(&mut cx, "tooltip-hover");
+        let white = |p: &Picture, x: f32, y: f32| {
+            p.is_colour(at(left + x), at(action + y), RICH_TOOLTIP_SURFACE)
+        };
+        assert!(white(&shot, 40., -14.) && !white(&hover, 40., -14.), "a pill on hover");
+        assert!(white(&hover, 6., -15.) && !white(&hover, 6., 0.), "with round ends");
+        assert!(white(&hover, 200., 0.), "only as wide as its words");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.
