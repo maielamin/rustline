@@ -15,7 +15,7 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented,
+    search_bar as search, segmented_button as segmented, tabs,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -222,6 +222,67 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The tabs, the row's width in the gallery, the unselected label's grey and the divider's.
+pub const TABS: [&str; 3] = ["Flights", "Hotels", "Cars"];
+
+pub const TAB_ROW_WIDTH: f32 = 360.;
+
+pub const TAB_UNSELECTED: u32 = 0x6e6e73;
+
+pub const TAB_DIVIDER: u32 = 0xc7c7cc;
+
+/// A tab row 360 px wide with three tabs sharing it and the first selected, over a 1 px
+/// divider. Primary: a 3 px indicator as wide as the label, its top corners rounded 3 px.
+/// Secondary: a 2 px indicator as wide as the tab.
+pub fn tab_row(primary: bool) -> Div {
+    let tabs_ = TABS.iter().enumerate().map(|(i, label)| {
+        let selected = i == 0;
+        let mut text = div().relative().h_full().flex().items_center().child(
+            typed(div(), tabs::LABEL_TEXT_FONT)
+                .text_color(rgb(if selected { INK } else { TAB_UNSELECTED }))
+                .child(*label),
+        );
+        if selected && primary {
+            text = text.child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(tabs::PRIMARY_ACTIVE_INDICATOR_HEIGHT))
+                    .rounded_t(px(tabs::PRIMARY_ACTIVE_INDICATOR_CORNER))
+                    .bg(rgb(INK)),
+            );
+        }
+        let mut tab = div()
+            .relative()
+            .flex_1()
+            .h(px(tabs::CONTAINER_HEIGHT))
+            .px(px(tabs::HORIZONTAL_TEXT_PADDING))
+            .flex()
+            .justify_center()
+            .child(text);
+        if selected && !primary {
+            tab = tab.child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(tabs::SECONDARY_ACTIVE_INDICATOR_HEIGHT))
+                    .bg(rgb(INK)),
+            );
+        }
+        tab
+    });
+    shaped(div(), tabs::CONTAINER_SHAPE)
+        .relative()
+        .w(px(TAB_ROW_WIDTH))
+        .h(px(tabs::CONTAINER_HEIGHT))
+        .child(div().absolute().bottom_0().left_0().right_0().h(px(1.)).bg(rgb(TAB_DIVIDER)))
+        .child(div().flex().h_full().children(tabs_))
 }
 
 /// The slider's value, its width in the gallery, and the inactive track's grey.
@@ -1627,6 +1688,7 @@ pub fn has_page(name: &str) -> bool {
             | "Segmented control"
             | "Separator"
             | "Slider"
+            | "Tabs"
     )
 }
 
@@ -1849,6 +1911,16 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Tabs page: a primary tab row and a secondary one, three tabs each, first selected.
+    fn tabs_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Tabs", "Primary and secondary, three tabs, first selected", cx))
+            .child(captioned([(tab_row(true), "Primary"), (tab_row(false), "Secondary")]))
     }
 
     /// The Slider page: a continuous slider at 60 per cent.
@@ -2171,6 +2243,7 @@ impl Render for Gallery {
             Some("Segmented control") => self.segmented_control_page(cx),
             Some("Separator") => self.separator_page(cx),
             Some("Slider") => self.slider_page(cx),
+            Some("Tabs") => self.tabs_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
