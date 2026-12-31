@@ -38,6 +38,30 @@ pub mod button_filled {
     pub const DISABLED_LABEL_TEXT_OPACITY: f32 = 0.38;
 }
 
+/// The radio button: a ring, with a dot inside when it is the one chosen. Its colours are
+/// Material's roles, which Rustline does not have, so only the sizes are here. Source: the
+/// `RadioButtonTokens` file in Google's Jetpack Compose code, version 41.1.19, then the three
+/// sizes `RadioButton.kt` keeps for itself.
+pub mod radio_button {
+    /// `IconSize`: the ring, edge to edge.
+    pub const ICON_SIZE: f32 = 20.;
+    /// `StateLayerSize`: the round layer that shows hover, focus and press round the ring.
+    pub const STATE_LAYER_SIZE: f32 = 40.;
+    /// `DisabledSelectedIconOpacity`
+    pub const DISABLED_SELECTED_ICON_OPACITY: f32 = 0.38;
+    /// `DisabledUnselectedIconOpacity`
+    pub const DISABLED_UNSELECTED_ICON_OPACITY: f32 = 0.38;
+
+    /// `RadioStrokeWidth` in `RadioButton.kt`: the ring's line.
+    pub const STROKE_WIDTH: f32 = 2.;
+    /// `RadioButtonDotSize` in `RadioButton.kt`: the dot when chosen, before it is drawn.
+    pub const DOT_SIZE: f32 = 12.;
+    /// The dot as `RadioButton.kt` draws it: half a line's width comes off its radius.
+    pub const DRAWN_DOT_SIZE: f32 = DOT_SIZE - STROKE_WIDTH;
+    /// `RadioButtonPadding` in `RadioButton.kt`: round the state layer.
+    pub const PADDING: f32 = 2.;
+}
+
 /// The circular progress indicator: a ring whose active arc grows round a track, with a gap
 /// between them. Its colours are Material's roles, which Rustline does not have, so only the
 /// sizes are here. Source: the `CircularProgressIndicatorTokens` file in Google's Jetpack

@@ -24,7 +24,7 @@ fn main() {
         card_outlined, checkbox, circular_progress_indicator as circular,
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
-        menu, navigation_bar as bar, navigation_drawer as drawer,
+        menu, navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
     };
     use std::path::PathBuf;
 
@@ -158,6 +158,42 @@ fn main() {
             words
         }
 
+        /// The runs of ink across one row between two columns, as (start, width) in logical
+        /// pixels from `x0`. Ink is anything darker than 80.
+        fn ink_runs_across(&self, x0: u32, x1: u32, y: u32) -> Vec<(f32, f32)> {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in x0..x1 {
+                if !self.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= 1 => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
+        }
+
+        /// The box round the ink inside a rectangle, in logical pixels from its corner.
+        fn ink_box_radio_button(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if self.image.get_pixel(xx, yy).0[..3].iter().all(|&c| c < 80) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
+        }
+
         /// Whether a pixel is a given colour, within a shade.
         fn is_colour(&self, x: u32, y: u32, hex: u32) -> bool {
             let s = [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8];
@@ -222,6 +258,27 @@ fn main() {
             (
                 self.logical(xs.0 - x0),
                 self.logical(ys.0 - y0),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
+        }
+
+        /// The box round everything that is not paper inside a rectangle, in logical pixels
+        /// from its corner. A hover tint counts; paper's own shade does not.
+        fn drawn_box_radio_button(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if !self.is_paper(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
                 self.logical(xs.1 + 1 - xs.0),
                 self.logical(ys.1 + 1 - ys.0),
             )
@@ -1991,6 +2048,90 @@ fn main() {
             - starts.iter().copied().fold(f32::MAX, f32::min);
         // A true circle reads up to 2 px at 1x, where each reading is a whole pixel.
         assert!(spread <= 2.5, "a plain circle, not a wavy one: {spread} px");
+    }
+
+    // Radio button: two 20 px rings with 2 px lines, the first with a 10 px dot inside and
+    // 3 px clear between dot and ring, the second clear inside. Each sits in a 40 px round
+    // state layer that shows nothing at rest and tints under the pointer.
+    open(&mut cx, "Radio button");
+    {
+        let shot = picture(&mut cx, "radio-button");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let runs = shot.drawn_runs_across(at(146.), at(210.));
+        assert_eq!(runs.len(), 2, "two rings: {runs:?}");
+        let mut widths = Vec::new();
+        for (name, run, selected) in [("selected", runs[0], true), ("unselected", runs[1], false)] {
+            let region = (run.0 - at(2.), at(146.), at(radio::ICON_SIZE + 4.), at(64.));
+            let ring = shot.ink_box_radio_button(region.0, region.1, region.2, region.3);
+            assert!(
+                (ring.2 - radio::ICON_SIZE).abs() <= 1. && (ring.3 - radio::ICON_SIZE).abs() <= 1.,
+                "{name}: the ring is {} by {} px, want 20",
+                ring.2,
+                ring.3
+            );
+            widths.push(ring.2);
+            let row = region.1 + at(ring.1 + radio::ICON_SIZE / 2.);
+            let left = region.0 + at(ring.0);
+            let ink = shot.ink_runs_across(left, left + at(radio::ICON_SIZE), row);
+            let want = if selected { 3 } else { 2 };
+            assert_eq!(
+                ink.len(),
+                want,
+                "{name}: ink across the middle, left line, dot, right line: {ink:?}"
+            );
+            assert!(
+                (ink[0].1 - radio::STROKE_WIDTH).abs() <= 0.5,
+                "{name}: the line is {} px, want 2",
+                ink[0].1
+            );
+            assert!(
+                (ink[want - 1].0 - 18.).abs() <= 0.5
+                    && (ink[want - 1].1 - radio::STROKE_WIDTH).abs() <= 0.5,
+                "{name}: the right line is 2 px at 18: {:?}",
+                ink[want - 1]
+            );
+            if selected {
+                assert!(
+                    (ink[1].0 - 5.).abs() <= 0.5 && (ink[1].1 - radio::DRAWN_DOT_SIZE).abs() <= 0.5,
+                    "the dot is 10 px from 5 px in, 3 px clear of the line: {:?}",
+                    ink[1]
+                );
+            } else {
+                assert!(shot.is_paper(left + at(10.), row), "unselected: clear inside");
+            }
+        }
+
+        // The pointer over the first ring tints its 40 px state layer, round, 10 px out from the
+        // ring on every side.
+        let ring_x = shot.logical(runs[0].0) + radio::ICON_SIZE / 2.;
+        let first = shot.ink_box_radio_button(
+            runs[0].0 - at(2.),
+            at(146.),
+            at(radio::ICON_SIZE + 4.),
+            at(64.),
+        );
+        let ring_y = 146. + first.1 + radio::ICON_SIZE / 2.;
+        cx.simulate_mouse_move(window, point(px(ring_x), px(ring_y)), None, none);
+        let hovered = picture(&mut cx, "radio-button-hovered");
+        let region = (at(ring_x - 30.), at(ring_y - 30.), at(60.), at(60.));
+        let layer = hovered.drawn_box_radio_button(region.0, region.1, region.2, region.3);
+        assert!(
+            (layer.2 - radio::STATE_LAYER_SIZE).abs() <= 1.
+                && (layer.3 - radio::STATE_LAYER_SIZE).abs() <= 1.,
+            "the state layer is {} by {} px, want 40",
+            layer.2,
+            layer.3
+        );
+        assert!(
+            (layer.0 - 10.).abs() <= 1. && (layer.1 - 10.).abs() <= 1.,
+            "the layer is centred on the ring: {layer:?}"
+        );
+        assert!(
+            hovered.is_paper(region.0 + at(layer.0 + 1.), region.1 + at(layer.1 + 1.)),
+            "the layer is round"
+        );
+        cx.simulate_mouse_move(window, point(px(WIDTH / 2.), px(HEIGHT - 20.)), None, none);
     }
 
     // Button again, last, through the library.
