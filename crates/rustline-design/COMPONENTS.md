@@ -31,12 +31,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Tabs | Tabs (primary and secondary) | container, tab, label text, icon, active indicator, divider | `PrimaryNavigationTabTokens` and `SecondaryNavigationTabTokens`, version 41.1.19; paddings and the large tab from `Tab.kt` and `TabRow.kt` | A primary row and a secondary row, three tabs each, first selected | |
 | Text input | Text field (filled and outlined) | container, active indicator or outline, label, input, supporting text, leading and trailing icons | `FilledTextFieldTokens` and `OutlinedTextFieldTokens`, version 41.1.19; sizes and paddings from `TextFieldDefaults.kt`, `TextField.kt` and `TextFieldImpl.kt` | Required and optional at rest, a password hidden and shown, a selected field, and a phone field with a country code selector; no line at rest | |
 | Toast | Snackbar | container, supporting text, action, icon | `SnackbarTokens`, version 41.1.19; widths and paddings from `Snackbar.kt` | One line with an action, 360 px | |
+| Toggle | Switch | track, handle, icon, state layer | `SwitchTokens`, version 41.1.19; handle padding and travel from `Switch.kt` | On and off, 52 by 32 px | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Toggle
 - Tooltip
 
 ## Checked, no Material tokens

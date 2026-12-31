@@ -15,8 +15,8 @@ fn main() {
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
         PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED,
         SEGMENT_SELECTED, SEGMENT_TRACK, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH,
-        SNACKBAR_WIDTH, TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT,
-        TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        SNACKBAR_WIDTH, SWITCH_HANDLE, TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH,
+        TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -29,8 +29,8 @@ fn main() {
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, divider, icon, linear_progress_indicator as linear, list,
         loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
-        radio_button as radio, search_bar as search, segmented_button as segmented, snackbar, tabs,
-        text_field as field,
+        radio_button as radio, search_bar as search, segmented_button as segmented, snackbar,
+        switch, tabs, text_field as field,
     };
     use std::path::PathBuf;
 
@@ -3057,6 +3057,71 @@ fn main() {
             !shot.is_paper(bx + at(180.), below) && !ink(bx + at(180.), below),
             "a shadow falls under the bar"
         );
+    }
+
+    // Toggle: two 52 by 32 px pill tracks. On: ink, with a 24 px paper handle 4 px from the
+    // end and from top and bottom. Off: a 2 px ink outline with a 16 px ink handle 8 px in,
+    // and paper between.
+    open(&mut cx, "Toggle");
+    {
+        let shot = picture(&mut cx, "toggle");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let ink = |x, y| shot.is_ink(x, y);
+        let paper = |x, y| shot.is_paper(x, y);
+        let on = shot.box_where(at(40.), at(140.), at(70.), at(60.), ink);
+        assert!(
+            (on.2 - switch::TRACK_WIDTH).abs() <= 1. && (on.3 - switch::TRACK_HEIGHT).abs() <= 1.,
+            "the on track is 52 by 32 px: {on:?}"
+        );
+        assert_eq!(at(40.) + at(on.0), at(48.), "the first track starts at the margin");
+        let (ox, oy) = (at(40.) + at(on.0), at(140.) + at(on.1));
+        assert!(paper(ox, oy) && ink(ox + at(16.), oy), "the track's ends are round");
+        let white = |x, y| shot.is_colour(x, y, SWITCH_HANDLE);
+        let handle =
+            shot.box_where(ox, oy, at(switch::TRACK_WIDTH), at(switch::TRACK_HEIGHT), white);
+        assert!(
+            (handle.2 - switch::SELECTED_HANDLE_SIZE).abs() <= 1.
+                && (handle.3 - switch::SELECTED_HANDLE_SIZE).abs() <= 1.,
+            "the on handle is 24 px: {handle:?}"
+        );
+        assert!(
+            (handle.0 + handle.2 - (switch::TRACK_WIDTH - switch::THUMB_PADDING)).abs() <= 1.,
+            "it sits 4 px from the end: {handle:?}"
+        );
+        assert!(
+            (handle.1 - switch::THUMB_PADDING).abs() <= 1.,
+            "and 4 px from the top: {handle:?}"
+        );
+        let off_left = ox + at(switch::TRACK_WIDTH + 24.);
+        let off = shot.box_where(off_left, at(140.), at(80.), at(60.), ink);
+        assert!(
+            (off.2 - switch::TRACK_WIDTH).abs() <= 1. && (off.3 - switch::TRACK_HEIGHT).abs() <= 1.,
+            "the off track is 52 by 32 px: {off:?}"
+        );
+        let (fx, fy) = (off_left + at(off.0), at(140.) + at(off.1));
+        assert!((shot.logical(fy) - shot.logical(oy)).abs() <= 0.5, "the two tracks share a top");
+        let mid = fy + at(switch::TRACK_HEIGHT / 2.);
+        let runs = shot.runs_across(fx, fx + at(switch::TRACK_WIDTH), mid, ink);
+        assert_eq!(runs.len(), 3, "outline, handle, outline across the middle: {runs:?}");
+        assert!(
+            (runs[0].1 - switch::TRACK_OUTLINE_WIDTH).abs() <= 0.5
+                && (runs[2].1 - switch::TRACK_OUTLINE_WIDTH).abs() <= 0.5,
+            "the outline is 2 px: {runs:?}"
+        );
+        assert!(
+            (runs[1].0 - switch::UNSELECTED_THUMB_PADDING).abs() <= 0.5
+                && (runs[1].1 - switch::UNSELECTED_HANDLE_SIZE).abs() <= 0.5,
+            "the off handle is 16 px, 8 px in: {runs:?}"
+        );
+        // Inside the outline's curve: from 8 px in and 6 px down, the handle's 16 px fits.
+        let off_handle = shot.box_where(fx + at(8.), fy + at(6.), at(18.), at(20.), ink);
+        assert!(
+            (off_handle.3 - switch::UNSELECTED_HANDLE_SIZE).abs() <= 1.
+                && (off_handle.1 + 6. - switch::UNSELECTED_THUMB_PADDING).abs() <= 1.,
+            "the off handle is 16 px tall, 8 px down: {off_handle:?}"
+        );
+        assert!(paper(fx + at(36.), mid), "paper inside the off track");
     }
 
     // Button again, last, through the library.
