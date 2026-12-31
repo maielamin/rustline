@@ -13,9 +13,9 @@ fn main() {
         DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
         GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
         LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
-        SEARCH_SURFACE, SEGMENT_SELECTED, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK,
-        SLIDER_WIDTH, TAB_DIVIDER, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
-        WIDTH, has_page, picker_cell,
+        SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED, SEGMENT_TRACK,
+        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER, TAB_ROW_WIDTH,
+        TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -2397,8 +2397,8 @@ fn main() {
     }
 
     // Segmented control: one outlined pill 40 px tall at the margin, round at both ends, with three
-    // segments and four 1 px lines, the first segment filled inside its line, no tick, and no
-    // second control with a line under it, which is Tabs.
+    // segments and four 1 px lines, the first segment filled inside its line, no tick. Then
+    // the soft one: a grey track, a white pill raised on it, and no line, which is Tabs.
     open(&mut cx, "Segmented control");
     {
         // The pointer is still where the library's name was; off the items, nothing is hovered.
@@ -2408,7 +2408,6 @@ fn main() {
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
         let controls = shot.drawn_runs_across(at(140.), at(200.));
-        assert_eq!(controls.len(), 1, "one control, the outlined pill: {controls:?}");
         let outer =
             shot.ink_box_segmented_control(at(40.), at(140.), at(controls[0].1 + 16.), at(60.));
         assert!(
@@ -2481,6 +2480,40 @@ fn main() {
             columns.windows(2).all(|c| c[1] - c[0] < 5.),
             "no tick before the label: {columns:?}"
         );
+
+        // The soft control, 32 px after the outlined one: a round grey track 40 px tall with a
+        // round white pill 4 px inside it, and no ink but the labels, so no line and no outline.
+        let soft = left + at(width + 32.);
+        let mid = top + at(segmented::CONTAINER_HEIGHT / 2.);
+        let end = (soft..at(WIDTH - 8.)).take_while(|&x| !shot.is_paper(x, mid)).count() as u32;
+        let soft_width = shot.logical(end);
+        assert!(
+            (soft_width - (width - 4. * segmented::OUTLINE_WIDTH + 2. * SEGMENT_INSET)).abs() <= 1.,
+            "as wide as the outlined one, less its four lines, plus 4 px each end: {soft_width}, {width}"
+        );
+        let white = |x: f32, y: f32| shot.is_colour(soft + at(x), top + at(y), SEGMENT_RAISED);
+        let track = |x: f32, y: f32| shot.is_colour(soft + at(x), top + at(y), SEGMENT_TRACK);
+        let pill = SEGMENT_INSET + 22.;
+        assert!(track(pill, 1.) && white(pill, 6.) && white(pill, 34.), "a white pill, 4 px in");
+        assert!(!white(pill, 2.) && !white(pill, 38.), "and no taller");
+        assert!(track(soft_width - 10., 20.), "the last segment is plain track");
+        assert!(!white(5., 5.), "the white pill is round");
+        assert!(shot.is_paper(soft + at(pill), top + at(41.)), "its shadow stays on the track");
+        for x in [1., soft_width - 2.] {
+            assert!(shot.is_paper(soft + at(x), top + at(1.)), "the track is round");
+        }
+        for y in [1., 6., 34., 38., 42.] {
+            let inked = (soft..soft + end).filter(|&x| shot.is_ink(x, top + at(y))).count();
+            assert_eq!(inked, 0, "no line or outline {y} px down");
+        }
+        let over = point(px(shot.logical(soft) + soft_width - 10.), px(shot.logical(mid)));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "segmented-soft-hover");
+        let still = |x: f32, y: f32| hover.is_colour(soft + at(x), top + at(y), SEGMENT_TRACK);
+        assert!(!still(soft_width - 10., 20.), "the soft segment answers a hover");
+        assert!(still(soft_width - 2.5, 20.), "the tint stays 4 px inside the track");
+        assert!(still(soft_width - 7., 7.), "and is round");
+        cx.simulate_mouse_move(window, off, None, none);
 
         // Hovering an end segment tints it inside its round corners: row by row, the ink outline is
         // still the outermost thing drawn, where it was before.

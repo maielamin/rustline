@@ -528,7 +528,7 @@ The Component Gallery's Search input is Material's search bar. Google's `SearchB
 - **Left as it is:** nothing changes under the pointer. Neither `SearchBarTokens` nor `SearchBar.kt` has a hover tint for the bar.
 - **Left as it is:** the avatar is a grey disc, as List's is. A picture in it would be the row's business, not the bar's.
 
-### Segmented control: one filled pill, no tick, and no underline
+### Segmented control: outlined and soft, no tick, and no underline
 
 The Component Gallery's Segmented control is Material's segmented button, and Google has one token file for it, `OutlinedSegmentedButtonTokens`, version 41.1.19: a fully round 40 px container, a 1 px outline, 18 px icons, Label Large, and three disabled opacities. `SegmentedButton.kt` adds 12 px of padding at each end of a segment, the button's 8 px above and below, and 8 px from the check or icon to the label. The gallery shows three segments in one pill with the first selected and filled. Neighbouring segments share one line; Compose overlaps the outlines by their width, and the gallery pulls each segment after the first back 1 px to the same effect.
 
@@ -536,8 +536,11 @@ The designer asked for no tick on the selected segment, though Material draws on
 
 For a while the page also showed an underlined form, asked for as the more modern look. Seeing Tabs, the designer said the two had been confused: a line under the chosen label is what Tabs look like. So the underlined form is gone, and the Tabs entry below says how to tell them apart.
 
-- **Verified:** the gallery test measures the outlined row at 40 px tall at the margin with round ends, counts four 1 px lines, measures the first segment's fill 38 px tall inside its line, finds 12 px clear on both sides of the label, and finds no tick. It also finds only one control on the page; a second one with a line under it was planted and the test caught it. The unit tests check the file and the code, the 38 px before a selected label, the 11 and 10 px that centre the check and the label, and that the row is 8 px short of the target.
+The modern form is now a soft one, beside the outlined one: a grey track with no outline, and the selected segment a white pill raised on it, 4 px inside. It keeps Material's height, padding and labels. The track, the pill, the inset and the shadow are ours. Material's level 1 shadow was tried first; it is too heavy here and spills past the track, so the pill has a fainter one. The labels not selected are a darker grey than the outlined form's, 5.3 to 1 on the track and 4.5 to 1 under the pointer, because the usual grey is only 4.0 to 1 there.
+
+- **Verified:** the gallery test measures the outlined row at 40 px tall at the margin with round ends, counts four 1 px lines, measures the first segment's fill 38 px tall inside its line, finds 12 px clear on both sides of the label, and finds no tick. On the soft form it measures the round track, the round white pill 4 px inside it and the width, and finds no ink but the labels, so no line and no outline; a line under the chosen segment was planted and the test caught it. The unit tests check the file and the code, the 38 px before a selected label, the 11 and 10 px that centre the check and the label, and that the row is 8 px short of the target.
 - **Hover:** Material's 8 per cent state layer is the segment's own fill, so the first and last segments keep their round ends under the pointer. The gallery test hovers both ends and checks row by row that nothing is drawn outside the outline; a square hover was planted and the test caught it. GPUI's square tint still shows on top while choosing an element.
+- **Hover, soft:** the state layer is a pill the size of the raised one, 4 px inside the track. A square one was planted and the test caught it.
 - **Left as it is:** the tick's 18 px and its 8 px of spacing stay in the module, for a segment with its own icon.
 - **Left as it is:** the segment widths follow their labels. Material sizes segments by content, or equally in a row that fills its width; the gallery takes the first.
 - **Left as it is:** the disabled form is three opacities in the module and not on the page, as Radio button's and Checkbox's are.
@@ -572,7 +575,7 @@ Tabs and Segmented control are easy to mix up: both are a short row of labels wi
 | | Tabs | Segmented control |
 |---|---|---|
 | What it does | Moves between pages of content | Changes a setting on the same page |
-| How the chosen one shows | A line under its label | A filled segment in an outlined pill |
+| How the chosen one shows | A line under its label | A filled segment inside a pill |
 | How wide it is | The full width it is given | Only as wide as its labels |
 
 Each page says the first row under its title. No person outside the project has tried telling them apart yet.

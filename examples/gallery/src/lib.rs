@@ -370,6 +370,13 @@ pub const SEGMENT_SELECTED: u32 = 0xe5e5ea;
 /// The labels of the segments not selected.
 pub const SEGMENT_LABEL: u32 = 0x6e6e73;
 
+/// The soft form's track, its raised segment, its darker grey label, which stays readable on the
+/// track, and the space round the raised segment. All ours, not Material's.
+pub const SEGMENT_TRACK: u32 = 0xe5e5ea;
+pub const SEGMENT_RAISED: u32 = 0xffffff;
+pub const SEGMENT_TRACK_LABEL: u32 = 0x5c5c61;
+pub const SEGMENT_INSET: f32 = 4.;
+
 /// A segment's label in Label Large: ink when selected, grey when not.
 fn segment_label(label: &'static str, selected: bool) -> Div {
     typed(div(), segmented::LABEL_TEXT_FONT)
@@ -410,6 +417,45 @@ pub fn segmented_button() -> Div {
     div().flex().children(
         SEGMENTS.iter().enumerate().map(|(i, label)| segment(label, i == 0, i == 0, i == last)),
     )
+}
+
+/// The raised segment's shadow. Material's level 1 is heavier and spills past the 4 px of track.
+fn soft_shadow() -> BoxShadow {
+    BoxShadow {
+        color: hsla(0., 0., 0., 0.12),
+        offset: point(px(0.), px(1.)),
+        blur_radius: px(2.),
+        spread_radius: px(0.),
+        inset: false,
+    }
+}
+
+/// The soft segmented control: the same height, padding and labels on a grey track with no
+/// outline, the selected segment a white pill raised on it. Under the pointer a segment gains the
+/// 8 per cent state layer in that same pill shape.
+pub fn segmented_soft() -> Div {
+    let height = segmented::CONTAINER_HEIGHT - 2. * SEGMENT_INSET;
+    div()
+        .h(px(segmented::CONTAINER_HEIGHT))
+        .p(px(SEGMENT_INSET))
+        .rounded(px(segmented::CONTAINER_HEIGHT / 2.))
+        .bg(rgb(SEGMENT_TRACK))
+        .flex()
+        .children(SEGMENTS.iter().enumerate().map(|(i, label)| {
+            let selected = i == 0;
+            let under = if selected { SEGMENT_RAISED } else { SEGMENT_TRACK };
+            typed(div(), segmented::LABEL_TEXT_FONT)
+                .h(px(height))
+                .px(px(segmented::CONTENT_HORIZONTAL_PADDING))
+                .rounded(px(height / 2.))
+                .flex()
+                .items_center()
+                .text_color(rgb(if selected { INK } else { SEGMENT_TRACK_LABEL }))
+                // Only the raised segment has a fill at rest, so its shadow is not cut off beside it.
+                .when(selected, |pill| pill.bg(rgb(under)).shadow(vec![soft_shadow()]))
+                .hover(move |style| style.bg(layered(under, INK, state::HOVER_OPACITY)))
+                .child(*label)
+        }))
 }
 
 /// The search bar's surface, its hint, and the avatar's grey.
@@ -1921,15 +1967,16 @@ impl Gallery {
             ]))
     }
 
-    /// The Segmented control page: Material's outlined segmented button. One pill, one filled
-    /// segment, and no line: a line under the chosen one means Tabs.
+    /// The Segmented control page: Material's outlined segmented button, and a soft one of ours.
+    /// Each is one pill with one filled segment, and no line: a line under the chosen one means
+    /// Tabs.
     fn segmented_control_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
             .child(self.header("Segmented control", "Changes a setting on the same page", cx))
-            .child(div().flex().child(segmented_button()))
+            .child(captioned([(segmented_button(), "Outlined"), (segmented_soft(), "Soft")]))
     }
 
     /// The Search input page: Material's search bar at rest, at its minimum width.
