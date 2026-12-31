@@ -11,12 +11,12 @@ fn main() {
     use gallery::{
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
-        GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
-        LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
-        SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED, SEGMENT_TRACK,
-        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER, TAB_HOVER_LINE,
-        TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page,
-        picker_cell,
+        FIELD_DIVIDER, FIELD_FILL, FIELD_HOVER_LINE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
+        INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
+        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED,
+        SEGMENT_SELECTED, SEGMENT_TRACK, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH,
+        TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
+        WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -30,6 +30,7 @@ fn main() {
         dialog, divider, icon, linear_progress_indicator as linear, list,
         loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
         radio_button as radio, search_bar as search, segmented_button as segmented, tabs,
+        text_field as field,
     };
     use std::path::PathBuf;
 
@@ -297,6 +298,37 @@ fn main() {
                 }
             }
             runs.iter().map(|&(a, b)| (self.logical(a - x0), self.logical(b + 1 - a))).collect()
+        }
+
+        /// The box round the pixels where a test holds inside a rectangle, in logical pixels
+        /// from its corner, or all zeros when there are none.
+        fn box_where(
+            &self,
+            x: u32,
+            y: u32,
+            w: u32,
+            h: u32,
+            holds: impl Fn(u32, u32) -> bool,
+        ) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if holds(xx, yy) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            if xs.0 == u32::MAX {
+                return (0., 0., 0., 0.);
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
         }
 
         /// The rows between two columns where a test holds, as (first, last) in device pixels.
@@ -2799,6 +2831,174 @@ fn main() {
                 assert!(hover.is_paper(at(left + x), at(176.)), "{name}: no box behind the label");
             }
         }
+        cx.simulate_mouse_move(window, off, None, none);
+    }
+
+    // Text input: six fields 280 by 56 px, each under its label. At rest a round fill with no
+    // line; a grey line under the pointer; an ink one when selected. A star or "(optional)" after
+    // the label, and a password as dots or as letters with an eye at the end.
+    open(&mut cx, "Text input");
+    {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
+        let shot = picture(&mut cx, "text-input");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let (left, right) = (48., 48. + field::MIN_WIDTH + 32.);
+        let (first, second, third) = (176., 280., 384.);
+        let resting = [(left, first), (right, first), (left, second), (right, second)];
+        for (x, y) in resting {
+            let fill = |a, b| shot.is_colour(a, b, FIELD_FILL);
+            let found = shot.box_where(at(x - 8.), at(y - 2.), at(296.), at(60.), fill);
+            let near = |a: f32, b: f32| (a - b).abs() <= 1.;
+            assert!(
+                near(found.0, 8.)
+                    && near(found.1, 2.)
+                    && near(found.2, field::MIN_WIDTH)
+                    && near(found.3, field::MIN_HEIGHT),
+                "a 280 by 56 px fill at {x}, {y}: {found:?}"
+            );
+            assert!(shot.is_paper(at(x + 1.), at(y + 1.)), "round at the top");
+            assert!(shot.is_paper(at(x + 1.), at(y + 54.)), "and at the foot, with no line there");
+            for (a, b) in [(140., 0.5), (140., 55.), (0.5, 28.), (279., 28.)] {
+                assert!(fill(at(x + a), at(y + b)), "no line at rest, {a}, {b} into {x}, {y}");
+            }
+        }
+
+        // The labels: ink, then a star close by, or grey words that are not ink.
+        let dark = |a, b| shot.image.get_pixel(a, b).0[..3].iter().any(|&c| c < 200);
+        let ink_width =
+            |x: f32| shot.box_where(at(x), at(152.), at(200.), at(20.), |a, b| shot.is_ink(a, b)).2;
+        let label_width = |x: f32| shot.box_where(at(x), at(152.), at(200.), at(20.), dark).2;
+        assert!(label_width(left) - ink_width(left) <= 2., "Email and its star are one colour");
+        assert!(label_width(right) - ink_width(right) > 50., "(optional) is grey");
+        let star = shot.box_where(at(left + 36.), at(152.), at(20.), at(20.), dark);
+        assert!(star.2 > 3. && star.3 > 3. && star.3 < 8., "a star after Email: {star:?}");
+
+        // The passwords: ten dots apart from each other, or letters; an eye 12 px from the end.
+        let words = |x: f32| {
+            let columns = (at(x + 14.)..at(x + 200.))
+                .map(|a| (at(second + 8.)..at(second + 48.)).any(|b| dark(a, b)));
+            let columns = columns.collect::<Vec<bool>>();
+            columns.windows(2).filter(|c| !c[0] && c[1]).count()
+        };
+        assert_eq!(words(left), 10, "one dot for each letter");
+        let height =
+            |x: f32| shot.box_where(at(x + 14.), at(second + 8.), at(180.), at(40.), dark).3;
+        assert!(
+            height(left) < 8. && height(right) > 10.,
+            "dots, then letters: {} {}",
+            height(left),
+            height(right)
+        );
+        let mut eyes = Vec::new();
+        for x in [left, right] {
+            let eye = shot.box_where(at(x + 236.), at(second + 8.), at(40.), at(40.), dark);
+            let centre = (eye.0 + eye.2 / 2., eye.1 + eye.3 / 2.);
+            assert!(
+                (centre.0 - 20.).abs() <= 1.5 && (centre.1 - 20.).abs() <= 1.5 && eye.2 > 18.,
+                "an eye centred 24 px from the end: {eye:?}"
+            );
+            eyes.push(eye.3);
+        }
+        assert!(eyes[1] > eyes[0] + 2., "the second eye is crossed out: {eyes:?}");
+
+        // Selected: a 2 px ink line all round, and a caret after the value.
+        let ink = |a, b| shot.is_ink(a, b);
+        let line = shot.box_where(at(left - 8.), at(third - 2.), at(296.), at(60.), ink);
+        assert!(
+            (line.2 - field::MIN_WIDTH).abs() <= 1. && (line.3 - field::MIN_HEIGHT).abs() <= 1.
+        );
+        let across = shot.runs_across(at(left), at(left + 281.), at(third + 17.), ink);
+        let (start, end) = (across[0], across[across.len() - 1]);
+        for run in [start, end] {
+            assert!((run.1 - field::FOCUSED_THICKNESS_DRAWN).abs() <= 0.5, "2 px: {across:?}");
+        }
+        let caret =
+            shot.rows_where(at(left + 60.), at(left + 100.), at(third + 4.), at(third + 52.), ink);
+        assert!(
+            caret.len() == 1 && shot.logical(caret[0].1 + 1 - caret[0].0) >= 23.,
+            "a caret as tall as the line: {caret:?}"
+        );
+
+        // The phone fields: a country code 16 px in, an arrow, a short line, then the number. Open,
+        // the arrow turns, and three countries are listed below with the chosen one filled.
+        let part = |y: f32, x: f32, w: f32, test: &dyn Fn(u32, u32) -> bool| {
+            shot.box_where(at(right + x), at(y + 8.), at(w), at(40.), test)
+        };
+        let code = part(first, 8., 60., &ink);
+        assert!((code.0 - 8.).abs() <= 2. && code.2 > 40., "GB +44, 16 px in: {code:?}");
+        // Looked for above the digits, whose soft edges can be the line's own colour.
+        let grey = |a, b| shot.is_colour(a, b, FIELD_DIVIDER);
+        let short = shot.runs_across(at(right + 80.), at(right + 140.), at(first + 18.), grey);
+        assert!(short.len() == 1 && (short[0].1 - 1.).abs() <= 0.5, "one short line: {short:?}");
+        let short = short[0];
+        let x = at(right + 80. + short.0);
+        let tall = shot.rows_where(x, x + 1, at(first + 8.), at(first + 48.), grey);
+        let tall = shot.logical(tall[0].1 + 1 - tall[0].0);
+        assert!((tall - 24.).abs() <= 1., "24 px tall: {tall}");
+        let number = part(first, 80. + short.0 + 4., 120., &dark);
+        assert!((number.0 - 9.).abs() <= 3. && number.2 > 80., "then the number: {number:?}");
+        // The arrow is a triangle: more of its ink is in the top half when it points down, and in
+        // the bottom half when it points up.
+        let arrow = |y: f32| {
+            let x = 80. + short.0 - 32.;
+            let found = part(y, x, 28., &ink);
+            let (top, tall) = (at(y + 8.) + at(found.1), at(found.3));
+            let count = |from: u32, to: u32| {
+                let inked = |b: u32| {
+                    (at(right + x)..at(right + x + 28.)).filter(|&a| ink(a, b)).count() as f32
+                };
+                (from..to).map(inked).sum::<f32>()
+            };
+            let half = tall / 2;
+            count(top, top + half) / count(top + tall - half, top + tall).max(1.)
+        };
+        let (closed, opened) = (arrow(first), arrow(third));
+        assert!(closed > 1.3, "the arrow points down: {closed}");
+        assert!(opened < 0.77, "open, it points up: {opened}");
+        let open_line = shot.box_where(at(right - 8.), at(third - 2.), at(296.), at(58.), ink);
+        assert!((open_line.2 - field::MIN_WIDTH).abs() <= 1., "the open field has its ink line");
+        let list = third + field::MIN_HEIGHT + 4.;
+        let item = |i: f32| list + combobox::MENU_VERTICAL_PADDING + combobox::MENU_ITEM_HEIGHT * i;
+        let on = |hex: u32, y: f32| shot.is_colour(at(right + 180.), at(y), hex);
+        assert!(on(0xffffff, list + 3.) && on(FIELD_FILL, item(0.5)), "the first is chosen");
+        assert!(on(0xffffff, item(1.5)) && on(0xffffff, item(2.5)), "the others are not");
+        assert!(shot.is_colour(at(right + 4.), at(item(0.5)), 0xffffff), "its fill is inset 8 px");
+        for i in [0., 1., 2.] {
+            let name = shot.box_where(at(right + 8.), at(item(i) + 8.), at(140.), at(32.), ink);
+            assert!((name.0 - 8.).abs() <= 2. && name.2 > 30., "a country, 16 px in: {name:?}");
+        }
+
+        // The pointer brings the same line in grey, and nothing inside the field moves.
+        let over = point(px(left + 220.), px(first + 28.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "text-input-hover");
+        for (a, b) in [(140., 0.5), (140., 55.), (0.5, 28.), (279., 28.)] {
+            let grey = hover.is_colour(at(left + a), at(first + b), FIELD_HOVER_LINE);
+            assert!(grey, "a grey line under the pointer, {a}, {b}");
+        }
+        assert!(hover.is_colour(at(left + 220.), at(first + 28.), FIELD_FILL), "the fill stays");
+        let text = |shot: &Picture| {
+            shot.box_where(at(left + 8.), at(first + 8.), at(200.), at(40.), |a, b| {
+                shot.image.get_pixel(a, b).0[..3].iter().any(|&c| c < 200)
+            })
+        };
+        assert_eq!(text(&shot), text(&hover), "the placeholder does not move");
+
+        // The pointer on an eye draws a round tint behind it, inside the field's own line.
+        let over = point(px(left + 256.), px(second + 28.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let eye = picture(&mut cx, "text-input-eye-hover");
+        let plain = |a: f32, b: f32| eye.is_colour(at(left + a), at(second + b), FIELD_FILL);
+        assert!(!plain(256., 11.) && plain(256., 5.) && plain(239., 11.), "a 40 px round tint");
+
+        // The pointer on the country code tints it alone, 4 px inside the field.
+        let over = point(px(right + 30.), px(first + 28.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let code = picture(&mut cx, "text-input-code-hover");
+        let plain = |a: f32| code.is_colour(at(right + a), at(first + 12.), FIELD_FILL);
+        assert!(!plain(30.) && plain(3.) && plain(160.), "the code answers, not the number");
         cx.simulate_mouse_move(window, off, None, none);
     }
 

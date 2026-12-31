@@ -15,9 +15,9 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented, tabs,
+    search_bar as search, segmented_button as segmented, tabs, text_field as field,
 };
-use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
+use rustline_design::reference::{SPACE_50, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
@@ -222,6 +222,176 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The text field's fill, its placeholder's grey, which stays readable on the fill, its corner and
+/// its line under the pointer. The gallery's own: Material's fields start with a line.
+pub const FIELD_FILL: u32 = 0xe5e5ea;
+pub const FIELD_PLACEHOLDER: u32 = 0x5c5c61;
+pub const FIELD_CORNER: f32 = 12.;
+pub const FIELD_HOVER_LINE: u32 = 0x8e8e93;
+
+/// Whether a form can be sent without the field. The label says which.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Need {
+    Required,
+    Optional,
+}
+
+/// What is in the field.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Entry {
+    /// Nothing yet: an example, in grey.
+    Placeholder(&'static str),
+    /// A value being typed, with the caret after it and the line in ink.
+    Selected(&'static str),
+    /// A password as dots, with an eye that would show it.
+    Hidden(&'static str),
+    /// The same password readable, with a crossed-out eye that would hide it.
+    Shown(&'static str),
+}
+
+/// The label above a field, with a star or "(optional)" after it.
+fn field_label(label: &'static str, need: Need) -> Div {
+    typed(div(), typescale::LABEL_LARGE)
+        .flex()
+        .gap(px(SPACE_50))
+        .text_color(rgb(INK))
+        .child(label)
+        .child(match need {
+            Need::Required => div().child("*"),
+            Need::Optional => div().text_color(rgb(TAB_UNSELECTED)).child("(optional)"),
+        })
+}
+
+/// The field itself: the fill, and the line that is unseen at rest, grey under the pointer and
+/// ink when selected.
+fn field_box(selected: bool) -> Div {
+    typed(div(), field::INPUT_FONT)
+        .w(px(field::MIN_WIDTH))
+        .h(px(field::MIN_HEIGHT))
+        .rounded(px(FIELD_CORNER))
+        .bg(rgb(FIELD_FILL))
+        .border(px(field::FOCUSED_THICKNESS_DRAWN))
+        .border_color(rgb(if selected { INK } else { FIELD_FILL }))
+        .when(!selected, |field| field.hover(|style| style.border_color(rgb(FIELD_HOVER_LINE))))
+        .flex()
+        .items_center()
+}
+
+/// A text field 280 by 56 px under its label. At rest it is a soft fill with no line. The pointer
+/// brings a grey line round it and selecting it turns that line ink, so each state leads into the
+/// next. The line's 2 px are always there, in the fill's colour at rest, so nothing moves.
+pub fn text_field(label: &'static str, need: Need, entry: Entry) -> Div {
+    let selected = matches!(entry, Entry::Selected(_));
+    let (text, colour) = match entry {
+        Entry::Placeholder(text) => (text.to_string(), FIELD_PLACEHOLDER),
+        Entry::Selected(text) | Entry::Shown(text) => (text.to_string(), INK),
+        Entry::Hidden(text) => ("\u{2022}".repeat(text.chars().count()), INK),
+    };
+    let eye = match entry {
+        Entry::Hidden(_) => Some("icons/visibility.svg"),
+        Entry::Shown(_) => Some("icons/visibility_off.svg"),
+        _ => None,
+    };
+    let line = field::FOCUSED_THICKNESS_DRAWN;
+    let field = field_box(selected)
+        .pl(px(field::PADDING - line))
+        .text_color(rgb(colour))
+        .child(text)
+        .when(selected, |field| {
+            field.child(div().w(px(2.)).h(px(field::INPUT_FONT.line_height)).bg(rgb(INK)))
+        })
+        .children(eye.map(|path| {
+            // A 40 px round state layer; the 24 px eye sits 12 px from the field's end.
+            div()
+                .ml_auto()
+                .mr(px(SPACE_50 - line))
+                .size(px(radio::STATE_LAYER_SIZE))
+                .rounded_full()
+                .hover(|style| style.bg(layered(FIELD_FILL, INK, state::HOVER_OPACITY)))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(svg().path(path).size(px(field::TRAILING_ICON_SIZE)).text_color(rgb(INK)))
+        }));
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(field::ABOVE_LABEL_PADDING))
+        .child(field_label(label, need))
+        .child(field)
+}
+
+/// The countries in the phone field's list, the first one chosen.
+pub const COUNTRIES: [(&str, &str, &str); 3] =
+    [("GB", "United Kingdom", "+44"), ("US", "United States", "+1"), ("IN", "India", "+91")];
+
+/// The line between the country code and the number.
+pub const FIELD_DIVIDER: u32 = 0xb8b8bd;
+
+/// A phone field: a country code selector, a short line, then the number. Open, the field has its
+/// ink line, the arrow points up and the countries are listed below, the chosen one filled.
+pub fn phone_field(open: bool) -> Div {
+    let line = field::FOCUSED_THICKNESS_DRAWN;
+    let (country, _, code) = COUNTRIES[0];
+    // 4 px inside the field, so its corners are 4 px tighter, and its text is 16 px in like the
+    // other fields'.
+    let selector = div()
+        .ml(px(SPACE_50 - line))
+        .h(px(radio::STATE_LAYER_SIZE))
+        .pl(px(field::PADDING - SPACE_50))
+        .pr(px(SPACE_50))
+        .rounded(px(FIELD_CORNER - SPACE_50))
+        .hover(|style| style.bg(layered(FIELD_FILL, INK, state::HOVER_OPACITY)))
+        .flex()
+        .items_center()
+        .text_color(rgb(INK))
+        .child(format!("{country} {code}"))
+        .child(
+            svg()
+                .path(if open { "icons/arrow_drop_up.svg" } else { "icons/arrow_drop_down.svg" })
+                .size(px(field::TRAILING_ICON_SIZE))
+                .text_color(rgb(INK)),
+        );
+    let field = field_box(open)
+        .child(selector)
+        .child(div().ml(px(SPACE_50)).w(px(1.)).h(px(24.)).bg(rgb(FIELD_DIVIDER)))
+        .child(div().ml(px(12.)).text_color(rgb(FIELD_PLACEHOLDER)).child("20 7946 0000"));
+    // The rows stand 8 px inside the list all round, so their tints clear its round corners.
+    let items = COUNTRIES.iter().enumerate().map(|(i, (_, name, code))| {
+        let under = if i == 0 { FIELD_FILL } else { 0xffffff };
+        typed(div(), field::INPUT_FONT)
+            .h(px(combobox::MENU_ITEM_HEIGHT))
+            .px(px(combobox::MENU_ITEM_HORIZONTAL_PADDING - combobox::MENU_VERTICAL_PADDING))
+            .rounded(px(FIELD_CORNER - SPACE_50))
+            .bg(rgb(under))
+            .hover(move |style| style.bg(layered(under, INK, state::HOVER_OPACITY)))
+            .flex()
+            .items_center()
+            .justify_between()
+            .text_color(rgb(INK))
+            .child(*name)
+            .child(div().text_color(rgb(FIELD_PLACEHOLDER)).child(*code))
+    });
+    let menu = div()
+        .absolute()
+        .top(px(field::MIN_HEIGHT + SPACE_50))
+        .left_0()
+        .w(px(field::MIN_WIDTH))
+        .p(px(combobox::MENU_VERTICAL_PADDING))
+        .rounded(px(FIELD_CORNER))
+        .bg(rgb(0xffffff))
+        .shadow(shadows(combobox::MENU_CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .children(items);
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(field::ABOVE_LABEL_PADDING))
+        .child(field_label("Phone", Need::Optional))
+        .child(div().relative().child(field).when(open, |field| field.child(menu)))
 }
 
 /// The tabs, the row's width in the gallery, the unselected label's grey and the divider's.
@@ -1716,6 +1886,7 @@ pub fn has_page(name: &str) -> bool {
             | "Separator"
             | "Slider"
             | "Tabs"
+            | "Text input"
     )
 }
 
@@ -1727,6 +1898,12 @@ impl AssetSource for Assets {
         Ok(match path {
             "icons/arrow_drop_down.svg" => {
                 Some(include_bytes!("../assets/icons/arrow_drop_down.svg").as_slice().into())
+            }
+            "icons/visibility.svg" => {
+                Some(include_bytes!("../assets/icons/visibility.svg").as_slice().into())
+            }
+            "icons/visibility_off.svg" => {
+                Some(include_bytes!("../assets/icons/visibility_off.svg").as_slice().into())
             }
             "icons/arrow_drop_up.svg" => {
                 Some(include_bytes!("../assets/icons/arrow_drop_up.svg").as_slice().into())
@@ -1938,6 +2115,34 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Text input page: a required and an optional field, a password hidden and shown, a
+    /// field being typed in, and a phone field with its list of countries open.
+    fn text_input_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Text input", "* marks a field that must be filled in", cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(SPACE_300))
+                    .child(div().flex().gap(px(SPACE_400)).children([
+                        text_field("Email", Need::Required, Entry::Placeholder("name@example.com")),
+                        phone_field(false),
+                    ]))
+                    .child(div().flex().gap(px(SPACE_400)).children([
+                        text_field("Password", Need::Required, Entry::Hidden("bluekettle")),
+                        text_field("Password", Need::Required, Entry::Shown("bluekettle")),
+                    ]))
+                    .child(div().flex().gap(px(SPACE_400)).children([
+                        text_field("City", Need::Required, Entry::Selected("London")),
+                        phone_field(true),
+                    ])),
+            )
     }
 
     /// The Tabs page: a primary tab row and a secondary one, three tabs each, first selected.
@@ -2269,6 +2474,7 @@ impl Render for Gallery {
             Some("Separator") => self.separator_page(cx),
             Some("Slider") => self.slider_page(cx),
             Some("Tabs") => self.tabs_page(cx),
+            Some("Text input") => self.text_input_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
