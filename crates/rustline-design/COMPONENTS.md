@@ -45,7 +45,6 @@ These have been looked for in Google's token files and are not there. Each has a
 
 - Accordion: a Material 2 expansion panel, dropped in Material 3. See "Accordion: Material has no tokens, so there is no row".
 - Alert: a Material 2 banner, dropped in Material 3; Snackbar and Dialog are Toast and Modal in this list. See "Alert: Material has no tokens, so there is no row".
-- Avatar: a part of List, Chips, Search and App bars in Material 3, not a component. See "Avatar: a part of other components, so there is no row".
 - Breadcrumbs: never a Material component, in version 2 or 3. See "Breadcrumbs: Material has no tokens, so there is no row".
 - Carousel: a Material 3 component whose sizes are in code and on the site, with no token file; see the open question. See "Carousel: a Material component with no token file".
 - Color picker: no Material component; Material's pickers are for dates and times. See "Color picker: Material has no tokens, so there is no row".
@@ -73,6 +72,7 @@ These have been looked for in Google's token files and are not there. Each has a
 ## Checked, part of another component
 
 These are parts of other Material components, not components of their own. Their tokens come into the crate with the parent component's row. Each has an entry in [DECISIONS.md](../../DECISIONS.md).
+- Avatar: a part of List, Chips, Search and App bars in Material 3, not a component. See "Avatar: a part of other components, so there is no row".
 - Heading: the type scale's Display, Headline and Title roles, already in the system layer. See "Heading: the type scale, so there is no row".
 - Image: a picture inside cards and lists; List's file sizes it, so it is a part of that row. See "Image: a part of List and Card, so there is no row".
 - Label: a part of text fields, chips and buttons, each in its own file. See "Label: a part of other components, so there is no row".
