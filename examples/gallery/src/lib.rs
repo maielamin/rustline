@@ -15,7 +15,8 @@ use rustline_design::component::{
     combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
     dialog, divider, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
     menu, navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented, snackbar, tabs, text_field as field,
+    search_bar as search, segmented_button as segmented, snackbar, switch, tabs,
+    text_field as field,
 };
 use rustline_design::reference::{SPACE_50, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -222,6 +223,37 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The on handle's white, which is not the page's paper so the test can tell them apart.
+pub const SWITCH_HANDLE: u32 = 0xffffff;
+
+/// A switch: a 52 by 32 px pill track. On, the track is ink and a 24 px white handle sits
+/// 4 px from the end. Off, the track is a 2 px ink outline and a 16 px ink handle sits 8 px
+/// from the start.
+pub fn switch_(on: bool) -> Div {
+    let track = shaped(div(), switch::TRACK_SHAPE)
+        .w(px(switch::TRACK_WIDTH))
+        .h(px(switch::TRACK_HEIGHT))
+        .flex()
+        .items_center();
+    if on {
+        track.bg(rgb(INK)).justify_end().pr(px(switch::THUMB_PADDING)).child(
+            shaped(div(), switch::HANDLE_SHAPE)
+                .size(px(switch::SELECTED_HANDLE_SIZE))
+                .bg(rgb(SWITCH_HANDLE)),
+        )
+    } else {
+        track
+            .border(px(switch::TRACK_OUTLINE_WIDTH))
+            .border_color(rgb(INK))
+            .pl(px(switch::UNSELECTED_THUMB_PADDING - switch::TRACK_OUTLINE_WIDTH))
+            .child(
+                shaped(div(), switch::HANDLE_SHAPE)
+                    .size(px(switch::UNSELECTED_HANDLE_SIZE))
+                    .bg(rgb(INK)),
+            )
+    }
 }
 
 /// The text field's fill, its placeholder's grey, which stays readable on the fill, its corner and
@@ -1923,6 +1955,7 @@ pub fn has_page(name: &str) -> bool {
             | "Tabs"
             | "Text input"
             | "Toast"
+            | "Toggle"
     )
 }
 
@@ -2151,6 +2184,16 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Toggle page: Material's switch, on and off.
+    fn toggle_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Toggle", "Switch, on and off", cx))
+            .child(captioned([(switch_(true), "On"), (switch_(false), "Off")]))
     }
 
     /// The Toast page: Material's snackbar, one line with an action.
@@ -2522,6 +2565,7 @@ impl Render for Gallery {
             Some("Tabs") => self.tabs_page(cx),
             Some("Text input") => self.text_input_page(cx),
             Some("Toast") => self.toast_page(cx),
+            Some("Toggle") => self.toggle_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
