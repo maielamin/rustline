@@ -16,9 +16,9 @@ use rustline_design::component::{
     dialog, divider, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
     menu, navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
     search_bar as search, segmented_button as segmented, snackbar, switch, tabs,
-    text_field as field,
+    text_field as field, tooltip,
 };
-use rustline_design::reference::{SPACE_50, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
+use rustline_design::reference::{SPACE_50, SPACE_100, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
@@ -1138,6 +1138,78 @@ fn shadows(height: f32) -> Vec<BoxShadow> {
         .collect()
 }
 
+/// The plain tooltip's words, and the rich tooltip's subhead, paragraph, action, width and
+/// surface.
+pub const PLAIN_TOOLTIP_TEXT: &str = "Save";
+
+pub const RICH_TOOLTIP_SUBHEAD: &str = "Autosave";
+
+pub const RICH_TOOLTIP_TEXT: &str = "Drafts are saved as you type.";
+
+pub const RICH_TOOLTIP_ACTION: &str = "Learn more";
+
+pub const RICH_TOOLTIP_WIDTH: f32 = 240.;
+
+pub const RICH_TOOLTIP_SURFACE: u32 = 0xe5e5ea;
+
+/// A plain tooltip: one word of Body Small in paper on ink, 8 px either side and 4 px above
+/// and below, so 24 px tall with 4 px corners.
+pub fn plain_tooltip() -> Div {
+    shaped(div(), tooltip::PLAIN_CONTAINER_SHAPE)
+        .min_w(px(tooltip::PLAIN_MIN_WIDTH))
+        .h(px(tooltip::PLAIN_MIN_HEIGHT))
+        .bg(rgb(INK))
+        .px(px(tooltip::PLAIN_PADDING_HORIZONTAL))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            typed(div(), tooltip::PLAIN_SUPPORTING_TEXT_FONT)
+                .text_color(rgb(PAPER))
+                .child(PLAIN_TOOLTIP_TEXT),
+        )
+}
+
+/// A rich tooltip: a subhead, a paragraph and an action on a light surface, 240 px wide with
+/// 12 px corners at level 2, 16 px in at the sides. The code places the lines by baseline;
+/// here the subhead's line starts 8 px down so its baseline falls about 28 px from the top.
+pub fn rich_tooltip() -> Div {
+    shaped(div(), tooltip::RICH_CONTAINER_SHAPE)
+        .w(px(RICH_TOOLTIP_WIDTH))
+        .bg(rgb(RICH_TOOLTIP_SURFACE))
+        .shadow(shadows(tooltip::RICH_CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .px(px(tooltip::RICH_HORIZONTAL_PADDING))
+        .pt(px(SPACE_100))
+        .pb(px(tooltip::RICH_ACTION_LABEL_BOTTOM_PADDING))
+        .child(
+            typed(div(), tooltip::RICH_SUBHEAD_FONT)
+                .text_color(rgb(INK))
+                .child(RICH_TOOLTIP_SUBHEAD),
+        )
+        .child(
+            typed(div(), tooltip::RICH_SUPPORTING_TEXT_FONT)
+                .mt(px(SPACE_50))
+                .text_color(rgb(INK))
+                .child(RICH_TOOLTIP_TEXT),
+        )
+        .child(
+            div()
+                .mt(px(SPACE_100))
+                .ml(px(-button_text::HORIZONTAL_PADDING))
+                .h(px(tooltip::RICH_ACTION_LABEL_MIN_HEIGHT))
+                .px(px(button_text::HORIZONTAL_PADDING))
+                .flex()
+                .items_center()
+                .child(
+                    typed(div(), tooltip::RICH_ACTION_LABEL_TEXT_FONT)
+                        .text_color(rgb(INK))
+                        .child(RICH_TOOLTIP_ACTION),
+                ),
+        )
+}
+
 /// The snackbar's message and action, and its width in the gallery.
 pub const SNACKBAR_MESSAGE: &str = "Draft saved";
 
@@ -1956,6 +2028,7 @@ pub fn has_page(name: &str) -> bool {
             | "Text input"
             | "Toast"
             | "Toggle"
+            | "Tooltip"
     )
 }
 
@@ -2184,6 +2257,16 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Tooltip page: Material's plain tooltip and rich tooltip.
+    fn tooltip_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Tooltip", "Plain and rich", cx))
+            .child(captioned([(plain_tooltip(), "Plain"), (rich_tooltip(), "Rich")]))
     }
 
     /// The Toggle page: Material's switch, on and off.
@@ -2566,6 +2649,7 @@ impl Render for Gallery {
             Some("Text input") => self.text_input_page(cx),
             Some("Toast") => self.toast_page(cx),
             Some("Toggle") => self.toggle_page(cx),
+            Some("Tooltip") => self.tooltip_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
