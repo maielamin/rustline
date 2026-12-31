@@ -22,7 +22,7 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Modal | Dialog (basic) | container, icon, headline, supporting text, actions | `DialogTokens`, version 41.1.19; widths and paddings from `AlertDialog.kt` | The basic dialog at its 280 px minimum | |
 | Navigation | Navigation bar | container, item, active indicator, icon, label text | `NavigationBarTokens` and `NavigationBarVerticalItemTokens`, version 41.1.19; item padding and indicator offset from `NavigationBar.kt` | The tall bar across the page, one of four destinations active | |
 | Progress bar | Linear progress indicator | track, active indicator, stop indicator | `LinearProgressIndicatorTokens`, version 41.1.19; the 240 px width from `ProgressIndicator.kt` | Determinate at 60 per cent, 4 px and large 10 px | |
-| Progress indicator | Circular progress indicator, and the loading indicator | active indicator, track, loading indicator's shape and container | `CircularProgressIndicatorTokens` and `LoadingIndicatorTokens`, version 41.1.19; the shape from `MaterialShapes.kt` | Determinate at 60 per cent, 40 px and large 48 px; the loading indicator as an open line, 38 px | |
+| Progress indicator | Circular progress indicator, and the loading indicator | active indicator, track, loading indicator's shape and container | `CircularProgressIndicatorTokens` and `LoadingIndicatorTokens`, version 41.1.19; the shape from `MaterialShapes.kt` | Determinate at 60 per cent, 40 px and large 48 px; the loading indicator as an open line that fades, 38 px | |
 
 ## Still to map
 

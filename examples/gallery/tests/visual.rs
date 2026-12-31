@@ -1877,7 +1877,8 @@ fn main() {
     // Progress indicator: two rings, 40 and 48 px, bottoms level, each with 4 px arcs 2 px in
     // from the edge; the ink arc takes 216 degrees from the top and the track the rest less
     // a gap at each end, and every end is round, so it runs 2 px further along the ring. Then the loading
-    // indicator: a 38 px scalloped shape in the same 4 px line, open inside.
+    // indicator: a 38 px scalloped shape in the same 4 px line, open inside, fading
+    // clockwise from ink at the top to the track's grey, with a gap before the top.
     open(&mut cx, "Progress indicator");
     {
         let shot = picture(&mut cx, "progress-indicator");
@@ -1955,28 +1956,41 @@ fn main() {
             x0 as f32 + (shape.0 + shape.2 / 2.) * s,
             y0 as f32 + (shape.1 + loading::ACTIVE_SIZE / 2.) * s,
         );
+        // Along a ray from the centre: where the line starts, its thickness, and its darkest value.
+        // The edge is half way between the line's own grey and the paper.
         let line = |degrees: f32| {
             let a = degrees.to_radians();
-            let dark: Vec<f32> = (0..(22. * s) as u32)
-                .filter(|&r| {
+            let ray: Vec<u8> = (0..(22. * s) as u32)
+                .map(|r| {
                     let x = (centre.0 + r as f32 * a.cos()).round() as u32;
                     let y = (centre.1 + r as f32 * a.sin()).round() as u32;
-                    shot.image.get_pixel(x, y).0[..3].iter().all(|&c| c < 80)
+                    shot.image.get_pixel(x, y).0[0]
                 })
-                .map(|r| r as f32 / s)
                 .collect();
-            (dark[0], dark.len() as f32 / s)
+            let (paper, darkest) = (ray[0], *ray.iter().min().unwrap());
+            let edge = darkest.midpoint(paper).max(darkest);
+            let first = ray.iter().position(|&c| c <= edge).unwrap();
+            let thick = ray.iter().filter(|&&c| c <= edge).count();
+            (first as f32 / s, thick as f32 / s, darkest)
         };
         let step = 360. / loading::COOKIE_POINTS as f32;
         let count = loading::COOKIE_POINTS as f32;
         let (mut out, mut dip, mut thick) = (0., 0., 0.);
+        let mut greys = Vec::new();
         for i in 0..loading::COOKIE_POINTS {
             let (o, d) = (line(-90. + step * i as f32), line(-90. + step * (i as f32 + 0.5)));
             assert!(o.0 > 10. && d.0 > 10., "point {i}: open inside: {o:?}, {d:?}");
+            greys.push(o.2);
             out += o.0 / count;
             dip += d.0 / count;
             thick += (o.1 + d.1) / 2. / count;
         }
+        assert!(
+            greys.windows(2).all(|g| g[1] > g[0] + 5) && greys[0] < 60 && greys[8] > 150,
+            "the line fades from ink to grey, point by point: {greys:?}"
+        );
+        let gap = line(-90. - circular::gap_degrees(loading::ACTIVE_SIZE) / 2.);
+        assert!(gap.2 > 225, "a gap before the top: {gap:?}");
         // Averages, since one reading can be a whole pixel out at 1x.
         assert!((thick - circular::ACTIVE_THICKNESS).abs() <= 0.75, "a 4 px line: {thick}");
         assert!(out - dip >= 0.9, "the points stand out from the dips: {out} and {dip}");

@@ -2,6 +2,7 @@
 //! review each one on screen. Every size comes from `rustline_design`. The colours are our own.
 
 use std::borrow::Cow;
+use std::f32::consts::PI;
 
 use gpui::{
     AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, LineCap,
@@ -249,12 +250,7 @@ pub fn circular_indicator(diameter: f32) -> Div {
                     (-90. + active + gap, 270. - gap, circular::TRACK_THICKNESS, TRACK),
                 ];
                 for (from, to, thickness, colour) in arcs {
-                    let mut path =
-                        PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
-                            line_width: thickness,
-                            line_cap: LineCap::Round,
-                            ..Default::default()
-                        }));
+                    let mut path = round_stroke(thickness);
                     path.move_to(on_ring(from));
                     path.arc_to(
                         point(px(radius), px(radius)),
@@ -274,30 +270,42 @@ pub fn circular_indicator(diameter: f32) -> Div {
 }
 
 /// The loading indicator: Material's nine-pointed cookie, 38 px across its points, drawn as an
-/// open ink line as thick as the rings' arcs so the three read as one set.
+/// open line as thick as the rings' arcs. The line fades clockwise from ink at the top to the
+/// track's grey, with the rings' gap before the top, so the three read as one set.
 pub fn loading_indicator() -> Div {
-    let points = loading::COOKIE_POINTS * 2;
+    const STEPS: usize = 12;
+    let count = loading::COOKIE_POINTS * 2;
     let corner = |i: usize| {
-        let a = (360. * i as f32 / points as f32 - 90.).to_radians();
+        let a = (360. * i as f32 / count as f32 - 90.).to_radians();
         let r = if i.is_multiple_of(2) { 1. } else { loading::COOKIE_INNER_RADIUS };
         (r * a.cos(), r * a.sin())
     };
-    // Each corner as where its rounding starts, where it ends, and its radius.
-    let corners: Vec<_> = (0..points)
-        .map(|i| {
-            let ((x, y), a, b) = (corner(i), corner(i + points - 1), corner(i + 1));
-            let edge = (a.0 - x).hypot(a.1 - y);
-            let u = ((a.0 - x) / edge, (a.1 - y) / edge);
-            let v = ((b.0 - x) / edge, (b.1 - y) / edge);
-            let half = ((u.0 * v.0 + u.1 * v.1).acos() / 2.).tan();
-            let cut = (loading::COOKIE_ROUNDING / half).min(edge / 2.);
-            ((x + u.0 * cut, y + u.1 * cut), (x + v.0 * cut, y + v.1 * cut), cut * half)
-        })
-        .collect();
-    // The top point's rounding, a circle of radius r through its start, reaches this far out.
-    let ((x, y), _, r) = corners[0];
-    let reach = -y - (r * r - x * x).sqrt() + r;
-    let scale = (loading::ACTIVE_SIZE - circular::ACTIVE_THICKNESS) / 2. / reach.abs();
+    // The outline as short steps: each corner is an arc that starts where the last one ended.
+    let mut outline: Vec<(f32, f32)> = Vec::new();
+    for i in 0..count {
+        let ((x, y), a, b) = (corner(i), corner(i + count - 1), corner(i + 1));
+        let edge = (a.0 - x).hypot(a.1 - y);
+        let u = ((a.0 - x) / edge, (a.1 - y) / edge);
+        let v = ((b.0 - x) / edge, (b.1 - y) / edge);
+        let half = ((u.0 * v.0 + u.1 * v.1).acos() / 2.).tan();
+        let cut = (loading::COOKIE_ROUNDING / half).min(edge / 2.);
+        let radius = cut * half;
+        let (mx, my) = (u.0 + v.0, u.1 + v.1);
+        let out = cut.hypot(radius) / mx.hypot(my);
+        let (cx, cy) = (x + mx * out, y + my * out);
+        let from = (y + u.1 * cut - cy).atan2(x + u.0 * cut - cx);
+        let to = (y + v.1 * cut - cy).atan2(x + v.0 * cut - cx);
+        let turn = (to - from + PI).rem_euclid(2. * PI) - PI;
+        for step in 0..STEPS {
+            let a = from + turn * step as f32 / STEPS as f32;
+            outline.push((cx + radius * a.cos(), cy + radius * a.sin()));
+        }
+    }
+    // Start at the middle of the first corner, which is the top, and stop short by the gap.
+    outline.rotate_left(STEPS / 2);
+    let scale = (loading::ACTIVE_SIZE - circular::ACTIVE_THICKNESS) / 2. / -outline[0].1;
+    let drawn = 1. - circular::gap_degrees(loading::ACTIVE_SIZE) / 360.;
+    outline.truncate((outline.len() as f32 * drawn) as usize);
     div().size(px(loading::ACTIVE_SIZE)).child(
         canvas(
             |_, _, _| (),
@@ -305,21 +313,36 @@ pub fn loading_indicator() -> Div {
                 let centre = bounds.center();
                 let at =
                     |p: (f32, f32)| point(centre.x + px(p.0 * scale), centre.y + px(p.1 * scale));
-                let mut path = PathBuilder::stroke(px(circular::ACTIVE_THICKNESS));
-                path.move_to(at(corners[0].0));
-                for (i, &(from, to, r)) in corners.iter().enumerate() {
-                    let r = px(r * scale);
-                    path.line_to(at(from));
-                    path.arc_to(point(r, r), px(0.), false, i.is_multiple_of(2), at(to));
-                }
-                path.close();
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, rgb(INK));
+                let last = (outline.len() - 2) as f32;
+                for (i, ends) in outline.windows(2).enumerate() {
+                    let mut path = round_stroke(circular::ACTIVE_THICKNESS);
+                    path.move_to(at(ends[0]));
+                    path.line_to(at(ends[1]));
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, rgb(between(INK, TRACK, i as f32 / last)));
+                    }
                 }
             },
         )
         .size_full(),
     )
+}
+
+/// A line with round ends.
+fn round_stroke(thickness: f32) -> PathBuilder {
+    PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
+        line_width: thickness,
+        line_cap: LineCap::Round,
+        ..Default::default()
+    }))
+}
+
+/// The colour part of the way from one to another: 0 is the first, 1 the second.
+fn between(from: u32, to: u32, part: f32) -> u32 {
+    [16, 8, 0].iter().fold(0, |colour, shift| {
+        let (a, b) = ((from >> shift & 0xff) as f32, (to >> shift & 0xff) as f32);
+        colour | ((a + (b - a) * part).round() as u32) << shift
+    })
 }
 
 /// A linear progress indicator at the given height: the active part in ink, a 4 px gap, and the
