@@ -495,6 +495,16 @@ The Component Gallery's Progress bar is Material's linear progress indicator. Go
 - **Left as it is:** the track is the reference grey and the active part is ink. Material's colours are roles, which Rustline does not have.
 - **Left as it is:** the thin bar's own rows are found inside the large bar's, since the row is bottom-aligned. A top-aligned row would need the test to change.
 
+### Progress indicator: the ring, and the loading indicator beside it
+
+The Component Gallery's Progress indicator is the round one; the bar has its own row. Material has two round indicators now. `CircularProgressIndicatorTokens`, version 41.1.19, gives a ring 40 px across, or 48 px large, with an active arc and a track each 4 px thick and a 4 px gap between them along the ring, and the wavy form's amplitude and wavelength. `LoadingIndicatorTokens`, the same version, gives the newer indicator that morphs between shapes while something loads: a 38 px shape in a fully round 48 by 48 px container. Both come in under this row, as two modules, since the Component Gallery has no separate name for the second. The gallery draws the ring at 60 per cent in both sizes with GPUI's path builder, the first arcs in the gallery, and the loading indicator's container with its shape shown round at its size.
+
+- **Verified:** the gallery test finds each item by its drawn run, since a captioned item is centred over its caption; measures each ring at its diameter; samples the ring every degree and counts the degrees of ink, track and gap against 216 degrees plus the round ends; checks the arcs are 4 px thick along the centre row with paper between; and measures the loading container at 48 px, round, with the 38 px shape 5 px in. The unit tests check both files, the 32 px clear inside the ring, and that the large ring and the container are the minimum target.
+- **Left as it is:** the loading indicator's shape is a disc. Material's morphs through seven shapes; the gallery's pictures do not move, so it shows the size and leaves the shapes to a reader with motion.
+- **Left as it is:** the round ends run 2 px past each end of an arc, so 60 per cent looks slightly longer than 60. Google's `CircularProgressIndicator` does the same, and widens the space between the arcs by one thickness to keep a gap; `gap_degrees` is its sum.
+- **Left as it is:** the wavy and indeterminate forms are tokens only, as the bar's are.
+- **Left as it is:** the ring is ink and reference grey. Material's colours are roles, which Rustline does not have.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.

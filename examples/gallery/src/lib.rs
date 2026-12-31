@@ -4,14 +4,16 @@
 use std::borrow::Cow;
 
 use gpui::{
-    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, Rgba,
-    SharedString, Window, div, hsla, point, prelude::*, px, rgb, svg,
+    AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, LineCap,
+    PathBuilder, PathStyle, Rgba, SharedString, StrokeOptions, Window, canvas, div, hsla, point,
+    prelude::*, px, rgb, svg,
 };
 use rustline_design::component::{
     app_bar_small as app_bar, badge, button_filled, button_group_connected as connected,
     button_group_standard as standard, button_small, card_elevated, card_filled, card_outlined,
-    checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-    date_picker_modal as picker, dialog, icon, linear_progress_indicator as linear, list, menu,
+    checkbox, circular_progress_indicator as circular, combobox_outlined as combobox,
+    date_input_modal as date_input, date_picker_modal as picker, dialog, icon,
+    linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
@@ -225,6 +227,66 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
 pub const PROGRESS: f32 = 0.6;
 
 pub const TRACK: u32 = 0xc7c7cc;
+
+pub const LOADING_CONTAINER: u32 = 0xe5e5ea;
+
+/// A circular progress indicator of the given diameter: the active arc in ink from the top,
+/// clockwise, a gap, the track in grey, and a gap back to the top. Both arcs are 4 px thick with
+/// round ends, and run along the circle 2 px inside the edge.
+pub fn circular_indicator(diameter: f32) -> Div {
+    let radius = diameter / 2. - circular::ACTIVE_THICKNESS / 2.;
+    div().size(px(diameter)).child(
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let centre = bounds.center();
+                let on_ring = |degrees: f32| {
+                    let a = degrees.to_radians();
+                    point(centre.x + px(radius * a.cos()), centre.y + px(radius * a.sin()))
+                };
+                let gap = circular::gap_degrees(diameter);
+                let active = 360. * PROGRESS;
+                let arcs = [
+                    (-90., -90. + active, circular::ACTIVE_THICKNESS, INK),
+                    (-90. + active + gap, 270. - gap, circular::TRACK_THICKNESS, TRACK),
+                ];
+                for (from, to, thickness, colour) in arcs {
+                    let mut path =
+                        PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
+                            line_width: thickness,
+                            line_cap: LineCap::Round,
+                            ..Default::default()
+                        }));
+                    path.move_to(on_ring(from));
+                    path.arc_to(
+                        point(px(radius), px(radius)),
+                        px(0.),
+                        to - from > 180.,
+                        true,
+                        on_ring(to),
+                    );
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, rgb(colour));
+                    }
+                }
+            },
+        )
+        .size_full(),
+    )
+}
+
+/// The loading indicator in its container: a 48 px round container with the 38 px shape
+/// inside. The shape morphs in Material; the gallery shows it round, at its size.
+pub fn loading_indicator() -> Div {
+    shaped(div(), loading::CONTAINER_SHAPE)
+        .w(px(loading::CONTAINER_WIDTH))
+        .h(px(loading::CONTAINER_HEIGHT))
+        .bg(rgb(LOADING_CONTAINER))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(div().rounded_full().size(px(loading::ACTIVE_SIZE)).bg(rgb(INK)))
+}
 
 /// A linear progress indicator at the given height: the active part in ink, a 4 px gap, and the
 /// track in grey to the end, with the 4 px stop dot on top of it, all with round ends.
@@ -1317,6 +1379,7 @@ pub fn has_page(name: &str) -> bool {
             | "Modal"
             | "Navigation"
             | "Progress bar"
+            | "Progress indicator"
     )
 }
 
@@ -1539,6 +1602,25 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Progress indicator page: the circular indicator at 60 per cent in both sizes, and
+    /// the loading indicator in its container.
+    fn progress_indicator_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header(
+                "Progress indicator",
+                "Circular, determinate, 60 per cent, and the loading indicator",
+                cx,
+            ))
+            .child(captioned([
+                (circular_indicator(circular::SIZE), "40 px"),
+                (circular_indicator(circular::LARGE_SIZE), "Large, 48 px"),
+                (loading_indicator(), "Loading indicator"),
+            ]))
     }
 
     /// The Progress bar page: the linear indicator at 60 per cent, 4 px tall and then 10 px.
@@ -1776,6 +1858,7 @@ impl Render for Gallery {
             Some("Modal") => self.modal_page(cx),
             Some("Navigation") => self.navigation_page(cx),
             Some("Progress bar") => self.progress_bar_page(cx),
+            Some("Progress indicator") => self.progress_indicator_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
