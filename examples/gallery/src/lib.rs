@@ -226,19 +226,27 @@ pub const PROGRESS: f32 = 0.6;
 
 pub const TRACK: u32 = 0xc7c7cc;
 
-/// A linear progress indicator at the given height: the active part in ink, a 4 px gap, the
-/// track in grey, another gap, and the 4 px stop dot at the end, all with round ends.
+/// A linear progress indicator at the given height: the active part in ink, a 4 px gap, and the
+/// track in grey to the end, with the 4 px stop dot on top of it, all with round ends.
 pub fn linear_indicator(height: f32) -> Div {
     let (active, track) = linear::active_and_track(PROGRESS);
     div()
+        .relative()
         .w(px(linear::WIDTH))
         .h(px(height))
         .flex()
-        .items_center()
-        .gap(px(linear::TRACK_ACTIVE_SPACE))
+        .justify_between()
         .child(div().rounded_full().w(px(active)).h(px(height)).bg(rgb(INK)))
         .child(div().rounded_full().w(px(track)).h(px(height)).bg(rgb(TRACK)))
-        .child(div().rounded_full().size(px(linear::STOP_SIZE)).bg(rgb(INK)))
+        .child(
+            div()
+                .absolute()
+                .right(px(linear::stop_inset(height)))
+                .top(px((height - linear::STOP_SIZE) / 2.))
+                .rounded_full()
+                .size(px(linear::STOP_SIZE))
+                .bg(rgb(INK)),
+        )
 }
 
 /// The list's surface, its width on the page, and the grey of a picture that is not there.

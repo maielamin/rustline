@@ -69,18 +69,22 @@ pub mod linear_progress_indicator {
     /// `LinearIndicatorWidth` in `ProgressIndicator.kt`: the width when nothing else sets one.
     pub const WIDTH: f32 = 240.;
 
-    /// The active part's width and the track's for a progress from 0 to 1, across `WIDTH`:
-    /// the track is what is left after the active part, the gap, the stop dot and its gap, and
-    /// never less than nothing. At 0 the active part has no width; at 1 the track has none.
+    /// `StopIndicatorTrailingSpace` in `ProgressIndicator.kt`: the most the dot is set in.
+    pub const STOP_MAX_INSET: f32 = 6.;
+
+    /// The active part's width and the track's for a progress from 0 to 1, across `WIDTH`. The
+    /// track runs from the gap to the very end, under the stop dot. At 0 there is no gap and the
+    /// track is the whole width; at 1 the track has none.
     pub fn active_and_track(progress: f32) -> (f32, f32) {
         let active = progress.clamp(0., 1.) * WIDTH;
-        let track = WIDTH
-            - active
-            - TRACK_ACTIVE_SPACE
-            - STOP_SIZE
-            - TRACK_ACTIVE_SPACE
-            - STOP_TRAILING_SPACE;
+        let track = WIDTH - active - TRACK_ACTIVE_SPACE.min(active);
         (active, track.max(0.))
+    }
+
+    /// How far the stop dot sits in from the track's end, as `drawStopIndicator` places it: as far
+    /// as it is from the top and bottom, up to `STOP_MAX_INSET`.
+    pub fn stop_inset(height: f32) -> f32 {
+        ((height - STOP_SIZE) / 2.).clamp(0., STOP_MAX_INSET)
     }
 }
 

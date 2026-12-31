@@ -63,20 +63,23 @@ fn the_linear_progress_indicator_matches_googles_file() {
 }
 
 #[test]
-fn at_60_percent_the_active_part_is_144_px_and_the_track_88() {
-    assert_eq!(linear::active_and_track(0.6), (144., 84.));
+fn at_60_percent_the_active_part_is_144_px_and_the_track_92() {
+    assert_eq!(linear::active_and_track(0.6), (144., 92.));
 }
 
 #[test]
-fn at_0_percent_the_active_part_has_no_width_and_at_100_the_track_has_none() {
-    assert_eq!(
-        linear::active_and_track(0.),
-        (0., 228.),
-        "the track is 240 less two gaps and the dot"
-    );
+fn at_0_percent_the_track_is_the_whole_width_and_at_100_it_has_none() {
+    assert_eq!(linear::active_and_track(0.), (0., 240.));
     assert_eq!(linear::active_and_track(1.), (240., 0.));
     assert_eq!(linear::active_and_track(-1.), linear::active_and_track(0.), "progress is clamped");
     assert_eq!(linear::active_and_track(2.), linear::active_and_track(1.));
+}
+
+#[test]
+fn the_stop_dot_sits_inside_the_tracks_end() {
+    assert_eq!(linear::stop_inset(linear::HEIGHT), 0., "flush with the end of the 4 px bar");
+    assert_eq!(linear::stop_inset(linear::LARGE_HEIGHT), 3., "3 px from every edge of the 10 px");
+    assert_eq!(linear::stop_inset(40.), linear::STOP_MAX_INSET, "never more than 6 px");
 }
 
 #[test]
