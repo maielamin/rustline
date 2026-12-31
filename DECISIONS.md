@@ -471,6 +471,13 @@ The Component Gallery's Tree view is a list whose items open to show items insid
 - **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for tree view, which found nothing.
 - **Left as it is:** a tree in a Rustline app is List items indented by the reference spaces, with a chevron Icon that turns.
 
+### Video: a part of List, so there is no row
+
+The Component Gallery's Video is a moving picture with its controls. Material has no video component; it sizes a video only as a list item's leading content, and those values, 100 by 56 and 114 by 64 px, are in List's module. Google's Jetpack Compose token set has no video file; Material Web's token set has none; and the Material 3 site has no page for it. Those sizes come into the crate with List's row, so Rustline will not give it a row of its own.
+
+- **Verified:** the Compose token directory, 132 files at version 41.1.19, and Material Web's `tokens` directory listed through GitHub's API on 2026-12-26; a search of m3.material.io for video, which found only Lists.
+- **Left as it is:** playback controls in a Rustline app are icon buttons from Button's row and a Slider.
+
 ### Let a token change one element or all of them
 
 A real app does not write `16.` in a button. It writes a name, such as `button_small::LEADING_SPACE`, and every small button reads it. Until now Rustline refused a name, because changing it would move every button, and nobody had asked for that. Now the editor follows the name to its definition inside the project, and the panel shows the value and the name. Press Save and the panel asks: **This one only** writes the number in place of the name on that line, so one element changes. **All of them** writes the number into the token's own line, so everything that reads it changes. Reset returns either. Pass mark 7 in evals/README.md covers this; it was added after the first six passed, so it is logged here.
