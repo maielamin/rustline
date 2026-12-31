@@ -251,11 +251,9 @@ pub enum Entry {
     Shown(&'static str),
 }
 
-/// A text field 280 by 56 px under its label. At rest it is a soft fill with no line. The pointer
-/// brings a grey line round it and selecting it turns that line ink, so each state leads into the
-/// next. The line's 2 px are always there, in the fill's colour at rest, so nothing moves.
-pub fn text_field(label: &'static str, need: Need, entry: Entry) -> Div {
-    let label = typed(div(), typescale::LABEL_LARGE)
+/// The label above a field, with a star or "(optional)" after it.
+fn field_label(label: &'static str, need: Need) -> Div {
+    typed(div(), typescale::LABEL_LARGE)
         .flex()
         .gap(px(SPACE_50))
         .text_color(rgb(INK))
@@ -263,7 +261,28 @@ pub fn text_field(label: &'static str, need: Need, entry: Entry) -> Div {
         .child(match need {
             Need::Required => div().child("*"),
             Need::Optional => div().text_color(rgb(TAB_UNSELECTED)).child("(optional)"),
-        });
+        })
+}
+
+/// The field itself: the fill, and the line that is unseen at rest, grey under the pointer and
+/// ink when selected.
+fn field_box(selected: bool) -> Div {
+    typed(div(), field::INPUT_FONT)
+        .w(px(field::MIN_WIDTH))
+        .h(px(field::MIN_HEIGHT))
+        .rounded(px(FIELD_CORNER))
+        .bg(rgb(FIELD_FILL))
+        .border(px(field::FOCUSED_THICKNESS_DRAWN))
+        .border_color(rgb(if selected { INK } else { FIELD_FILL }))
+        .when(!selected, |field| field.hover(|style| style.border_color(rgb(FIELD_HOVER_LINE))))
+        .flex()
+        .items_center()
+}
+
+/// A text field 280 by 56 px under its label. At rest it is a soft fill with no line. The pointer
+/// brings a grey line round it and selecting it turns that line ink, so each state leads into the
+/// next. The line's 2 px are always there, in the fill's colour at rest, so nothing moves.
+pub fn text_field(label: &'static str, need: Need, entry: Entry) -> Div {
     let selected = matches!(entry, Entry::Selected(_));
     let (text, colour) = match entry {
         Entry::Placeholder(text) => (text.to_string(), FIELD_PLACEHOLDER),
@@ -276,16 +295,7 @@ pub fn text_field(label: &'static str, need: Need, entry: Entry) -> Div {
         _ => None,
     };
     let line = field::FOCUSED_THICKNESS_DRAWN;
-    let field = typed(div(), field::INPUT_FONT)
-        .w(px(field::MIN_WIDTH))
-        .h(px(field::MIN_HEIGHT))
-        .rounded(px(FIELD_CORNER))
-        .bg(rgb(FIELD_FILL))
-        .border(px(line))
-        .border_color(rgb(if selected { INK } else { FIELD_FILL }))
-        .when(!selected, |field| field.hover(|style| style.border_color(rgb(FIELD_HOVER_LINE))))
-        .flex()
-        .items_center()
+    let field = field_box(selected)
         .pl(px(field::PADDING - line))
         .text_color(rgb(colour))
         .child(text)
@@ -305,7 +315,83 @@ pub fn text_field(label: &'static str, need: Need, entry: Entry) -> Div {
                 .justify_center()
                 .child(svg().path(path).size(px(field::TRAILING_ICON_SIZE)).text_color(rgb(INK)))
         }));
-    div().flex().flex_col().gap(px(field::ABOVE_LABEL_PADDING)).child(label).child(field)
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(field::ABOVE_LABEL_PADDING))
+        .child(field_label(label, need))
+        .child(field)
+}
+
+/// The countries in the phone field's list, the first one chosen.
+pub const COUNTRIES: [(&str, &str, &str); 3] =
+    [("GB", "United Kingdom", "+44"), ("US", "United States", "+1"), ("IN", "India", "+91")];
+
+/// The line between the country code and the number.
+pub const FIELD_DIVIDER: u32 = 0xb8b8bd;
+
+/// A phone field: a country code selector, a short line, then the number. Open, the field has its
+/// ink line, the arrow points up and the countries are listed below, the chosen one filled.
+pub fn phone_field(open: bool) -> Div {
+    let line = field::FOCUSED_THICKNESS_DRAWN;
+    let (country, _, code) = COUNTRIES[0];
+    // 4 px inside the field, so its corners are 4 px tighter, and its text is 16 px in like the
+    // other fields'.
+    let selector = div()
+        .ml(px(SPACE_50 - line))
+        .h(px(radio::STATE_LAYER_SIZE))
+        .pl(px(field::PADDING - SPACE_50))
+        .pr(px(SPACE_50))
+        .rounded(px(FIELD_CORNER - SPACE_50))
+        .hover(|style| style.bg(layered(FIELD_FILL, INK, state::HOVER_OPACITY)))
+        .flex()
+        .items_center()
+        .text_color(rgb(INK))
+        .child(format!("{country} {code}"))
+        .child(
+            svg()
+                .path(if open { "icons/arrow_drop_up.svg" } else { "icons/arrow_drop_down.svg" })
+                .size(px(field::TRAILING_ICON_SIZE))
+                .text_color(rgb(INK)),
+        );
+    let field = field_box(open)
+        .child(selector)
+        .child(div().ml(px(SPACE_50)).w(px(1.)).h(px(24.)).bg(rgb(FIELD_DIVIDER)))
+        .child(div().ml(px(12.)).text_color(rgb(FIELD_PLACEHOLDER)).child("20 7946 0000"));
+    // The rows stand 8 px inside the list all round, so their tints clear its round corners.
+    let items = COUNTRIES.iter().enumerate().map(|(i, (_, name, code))| {
+        let under = if i == 0 { FIELD_FILL } else { 0xffffff };
+        typed(div(), field::INPUT_FONT)
+            .h(px(combobox::MENU_ITEM_HEIGHT))
+            .px(px(combobox::MENU_ITEM_HORIZONTAL_PADDING - combobox::MENU_VERTICAL_PADDING))
+            .rounded(px(FIELD_CORNER - SPACE_50))
+            .bg(rgb(under))
+            .hover(move |style| style.bg(layered(under, INK, state::HOVER_OPACITY)))
+            .flex()
+            .items_center()
+            .justify_between()
+            .text_color(rgb(INK))
+            .child(*name)
+            .child(div().text_color(rgb(FIELD_PLACEHOLDER)).child(*code))
+    });
+    let menu = div()
+        .absolute()
+        .top(px(field::MIN_HEIGHT + SPACE_50))
+        .left_0()
+        .w(px(field::MIN_WIDTH))
+        .p(px(combobox::MENU_VERTICAL_PADDING))
+        .rounded(px(FIELD_CORNER))
+        .bg(rgb(0xffffff))
+        .shadow(shadows(combobox::MENU_CONTAINER_ELEVATION))
+        .flex()
+        .flex_col()
+        .children(items);
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(field::ABOVE_LABEL_PADDING))
+        .child(field_label("Phone", Need::Optional))
+        .child(div().relative().child(field).when(open, |field| field.child(menu)))
 }
 
 /// The tabs, the row's width in the gallery, the unselected label's grey and the divider's.
@@ -2031,8 +2117,8 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
-    /// The Text input page: a required and an optional field, a password hidden and shown, and a
-    /// field being typed in.
+    /// The Text input page: a required and an optional field, a password hidden and shown, a
+    /// field being typed in, and a phone field with its list of countries open.
     fn text_input_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
@@ -2046,17 +2132,16 @@ impl Gallery {
                     .gap(px(SPACE_300))
                     .child(div().flex().gap(px(SPACE_400)).children([
                         text_field("Email", Need::Required, Entry::Placeholder("name@example.com")),
-                        text_field("Phone", Need::Optional, Entry::Placeholder("020 7946 0000")),
+                        phone_field(false),
                     ]))
                     .child(div().flex().gap(px(SPACE_400)).children([
                         text_field("Password", Need::Required, Entry::Hidden("bluekettle")),
                         text_field("Password", Need::Required, Entry::Shown("bluekettle")),
                     ]))
-                    .child(div().flex().child(text_field(
-                        "City",
-                        Need::Required,
-                        Entry::Selected("London"),
-                    ))),
+                    .child(div().flex().gap(px(SPACE_400)).children([
+                        text_field("City", Need::Required, Entry::Selected("London")),
+                        phone_field(true),
+                    ])),
             )
     }
 

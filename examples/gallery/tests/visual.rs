@@ -11,12 +11,12 @@ fn main() {
     use gallery::{
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
-        FIELD_FILL, FIELD_HOVER_LINE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX,
-        LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY,
-        SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED,
-        SEGMENT_TRACK, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER,
-        TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH,
-        has_page, picker_cell,
+        FIELD_DIVIDER, FIELD_FILL, FIELD_HOVER_LINE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
+        INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
+        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED,
+        SEGMENT_SELECTED, SEGMENT_TRACK, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH,
+        TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK,
+        WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -2834,7 +2834,7 @@ fn main() {
         cx.simulate_mouse_move(window, off, None, none);
     }
 
-    // Text input: five fields 280 by 56 px, each under its label. At rest a round fill with no
+    // Text input: six fields 280 by 56 px, each under its label. At rest a round fill with no
     // line; a grey line under the pointer; an ink one when selected. A star or "(optional)" after
     // the label, and a password as dots or as letters with an eye at the end.
     open(&mut cx, "Text input");
@@ -2921,6 +2921,55 @@ fn main() {
             "a caret as tall as the line: {caret:?}"
         );
 
+        // The phone fields: a country code 16 px in, an arrow, a short line, then the number. Open,
+        // the arrow turns, and three countries are listed below with the chosen one filled.
+        let part = |y: f32, x: f32, w: f32, test: &dyn Fn(u32, u32) -> bool| {
+            shot.box_where(at(right + x), at(y + 8.), at(w), at(40.), test)
+        };
+        let code = part(first, 8., 60., &ink);
+        assert!((code.0 - 8.).abs() <= 2. && code.2 > 40., "GB +44, 16 px in: {code:?}");
+        // Looked for above the digits, whose soft edges can be the line's own colour.
+        let grey = |a, b| shot.is_colour(a, b, FIELD_DIVIDER);
+        let short = shot.runs_across(at(right + 80.), at(right + 140.), at(first + 18.), grey);
+        assert!(short.len() == 1 && (short[0].1 - 1.).abs() <= 0.5, "one short line: {short:?}");
+        let short = short[0];
+        let x = at(right + 80. + short.0);
+        let tall = shot.rows_where(x, x + 1, at(first + 8.), at(first + 48.), grey);
+        let tall = shot.logical(tall[0].1 + 1 - tall[0].0);
+        assert!((tall - 24.).abs() <= 1., "24 px tall: {tall}");
+        let number = part(first, 80. + short.0 + 4., 120., &dark);
+        assert!((number.0 - 9.).abs() <= 3. && number.2 > 80., "then the number: {number:?}");
+        // The arrow is a triangle: more of its ink is in the top half when it points down, and in
+        // the bottom half when it points up.
+        let arrow = |y: f32| {
+            let x = 80. + short.0 - 32.;
+            let found = part(y, x, 28., &ink);
+            let (top, tall) = (at(y + 8.) + at(found.1), at(found.3));
+            let count = |from: u32, to: u32| {
+                let inked = |b: u32| {
+                    (at(right + x)..at(right + x + 28.)).filter(|&a| ink(a, b)).count() as f32
+                };
+                (from..to).map(inked).sum::<f32>()
+            };
+            let half = tall / 2;
+            count(top, top + half) / count(top + tall - half, top + tall).max(1.)
+        };
+        let (closed, opened) = (arrow(first), arrow(third));
+        assert!(closed > 1.3, "the arrow points down: {closed}");
+        assert!(opened < 0.77, "open, it points up: {opened}");
+        let open_line = shot.box_where(at(right - 8.), at(third - 2.), at(296.), at(58.), ink);
+        assert!((open_line.2 - field::MIN_WIDTH).abs() <= 1., "the open field has its ink line");
+        let list = third + field::MIN_HEIGHT + 4.;
+        let item = |i: f32| list + combobox::MENU_VERTICAL_PADDING + combobox::MENU_ITEM_HEIGHT * i;
+        let on = |hex: u32, y: f32| shot.is_colour(at(right + 180.), at(y), hex);
+        assert!(on(0xffffff, list + 3.) && on(FIELD_FILL, item(0.5)), "the first is chosen");
+        assert!(on(0xffffff, item(1.5)) && on(0xffffff, item(2.5)), "the others are not");
+        assert!(shot.is_colour(at(right + 4.), at(item(0.5)), 0xffffff), "its fill is inset 8 px");
+        for i in [0., 1., 2.] {
+            let name = shot.box_where(at(right + 8.), at(item(i) + 8.), at(140.), at(32.), ink);
+            assert!((name.0 - 8.).abs() <= 2. && name.2 > 30., "a country, 16 px in: {name:?}");
+        }
+
         // The pointer brings the same line in grey, and nothing inside the field moves.
         let over = point(px(left + 220.), px(first + 28.));
         cx.simulate_mouse_move(window, over, None, none);
@@ -2943,6 +2992,13 @@ fn main() {
         let eye = picture(&mut cx, "text-input-eye-hover");
         let plain = |a: f32, b: f32| eye.is_colour(at(left + a), at(second + b), FIELD_FILL);
         assert!(!plain(256., 11.) && plain(256., 5.) && plain(239., 11.), "a 40 px round tint");
+
+        // The pointer on the country code tints it alone, 4 px inside the field.
+        let over = point(px(right + 30.), px(first + 28.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let code = picture(&mut cx, "text-input-code-hover");
+        let plain = |a: f32| code.is_colour(at(right + a), at(first + 12.), FIELD_FILL);
+        assert!(!plain(30.) && plain(3.) && plain(160.), "the code answers, not the number");
         cx.simulate_mouse_move(window, off, None, none);
     }
 
