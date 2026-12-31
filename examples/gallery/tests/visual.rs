@@ -1905,14 +1905,15 @@ fn main() {
             let gap = circular::gap_degrees(diameter) - ends;
             let want_ink = 216. + ends;
             let want_track = 144. - 2. * circular::gap_degrees(diameter) + ends;
-            // At 1x the arcs' anti-aliased ends shift a few degrees, so 6 degrees of play: less
-            // than the 10 that square ends would lose.
+            // Soft edges cost each end of an arc up to one and a half device pixels: about 8 degrees
+            // in all at 1x and 4 at 2x. Square ends would lose more than 10.
+            let play = (3. / (radius * s)).to_degrees();
             assert!(
-                (ink as f32 - want_ink).abs() <= 6.,
+                (ink as f32 - want_ink).abs() <= play,
                 "{name}: {ink} degrees of ink, want about {want_ink}"
             );
             assert!(
-                (track as f32 - want_track).abs() <= 6.,
+                (track as f32 - want_track).abs() <= play,
                 "{name}: {track} degrees of track, want about {want_track:.0}"
             );
             assert!(
@@ -1967,17 +1968,18 @@ fn main() {
             (dark[0], dark.len() as f32 / s)
         };
         let step = 360. / loading::COOKIE_POINTS as f32;
+        let count = loading::COOKIE_POINTS as f32;
+        let (mut out, mut dip, mut thick) = (0., 0., 0.);
         for i in 0..loading::COOKIE_POINTS {
-            let out = line(-90. + step * i as f32);
-            let dip = line(-90. + step * (i as f32 + 0.5));
-            for (inside, thick) in [out, dip] {
-                assert!(
-                    inside > 10. && (thick - circular::ACTIVE_THICKNESS).abs() <= 1.1,
-                    "point {i}: open inside, with a 4 px line: {out:?}, {dip:?}"
-                );
-            }
-            assert!(out.0 - dip.0 >= 0.9, "point {i} stands out from the dip: {out:?}, {dip:?}");
+            let (o, d) = (line(-90. + step * i as f32), line(-90. + step * (i as f32 + 0.5)));
+            assert!(o.0 > 10. && d.0 > 10., "point {i}: open inside: {o:?}, {d:?}");
+            out += o.0 / count;
+            dip += d.0 / count;
+            thick += (o.1 + d.1) / 2. / count;
         }
+        // Averages, since one reading can be a whole pixel out at 1x.
+        assert!((thick - circular::ACTIVE_THICKNESS).abs() <= 0.75, "a 4 px line: {thick}");
+        assert!(out - dip >= 0.9, "the points stand out from the dips: {out} and {dip}");
     }
 
     // Button again, last, through the library.
