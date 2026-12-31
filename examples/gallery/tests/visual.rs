@@ -14,8 +14,9 @@ fn main() {
         GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE, LIST_SURFACE,
         LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY, SEARCH_AVATAR,
         SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED, SEGMENT_TRACK,
-        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER, TAB_ROW_WIDTH,
-        TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER, TAB_HOVER_LINE,
+        TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page,
+        picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -2755,26 +2756,47 @@ fn main() {
             }
         }
 
-        // The pointer on the second tab tints that tab edge to edge, and no other, with the
-        // divider whole beneath it.
-        let over = point(px(48. + tab * 1.5), px(170.));
-        cx.simulate_mouse_move(window, over, None, none);
-        let hover = picture(&mut cx, "tabs-hover");
-        let tinted = |x: f32, y: f32| !hover.is_paper(at(48. + x), at(y));
-        for x in [tab + 2., tab * 2. - 2.] {
-            assert!(tinted(x, 156.) && tinted(x, 196.), "the tint fills the tab at {x}");
+        // The pointer on the second tab: its label turns ink, the indicator it would have when
+        // selected appears in grey, and nothing is drawn behind the label.
+        for (name, left, primary) in
+            [("tabs-hover", 48., true), ("tabs-hover-secondary", 48. + TAB_ROW_WIDTH + 32., false)]
+        {
+            let over = point(px(left + tab * 1.5), px(160.));
+            cx.simulate_mouse_move(window, over, None, none);
+            let hover = picture(&mut cx, name);
+            let (x0, x1) = (at(left), at(left + TAB_ROW_WIDTH));
+            let label = hover.ink_box_tabs(
+                at(left + tab),
+                at(152.),
+                at(tab),
+                at(tabs::CONTAINER_HEIGHT - 4.),
+            );
+            assert!(label.2 > 20., "{name}: the label turns ink: {label:?}");
+            let line = hover.colour_runs_across(TAB_HOVER_LINE, x0, x1, at(199.));
+            let (start, width) = if primary { (tab + label.0, label.2) } else { (tab, tab) };
+            assert!(
+                line.len() == 1
+                    && (line[0].0 - start).abs() <= 2.
+                    && (line[0].1 - width).abs() <= 3.,
+                "{name}: one grey line where the selected one would be: {line:?}, want {start} {width}"
+            );
+            let want = if primary {
+                tabs::PRIMARY_ACTIVE_INDICATOR_HEIGHT
+            } else {
+                tabs::SECONDARY_ACTIVE_INDICATOR_HEIGHT
+            };
+            let mid = at(left + tab * 1.5);
+            let rows = hover.rows_where(mid, mid + 2, at(190.), at(204.), |x, y| {
+                hover.is_colour(x, y, TAB_HOVER_LINE)
+            });
+            assert!(
+                rows.len() == 1 && (hover.logical(rows[0].1 + 1 - rows[0].0) - want).abs() <= 0.5,
+                "{name}: as thick as the selected one, {want} px: {rows:?}"
+            );
+            for x in [tab + 4., tab * 2. - 4.] {
+                assert!(hover.is_paper(at(left + x), at(176.)), "{name}: no box behind the label");
+            }
         }
-        for x in [tab - 2., tab * 2. + 2.] {
-            assert!(!tinted(x, 156.) && !tinted(x, 190.), "the tint stays in its tab at {x}");
-        }
-        let line = hover.rows_where(
-            at(48. + tab + 10.),
-            at(48. + tab + 20.),
-            at(190.),
-            at(210.),
-            |x, y| hover.is_colour(x, y, TAB_DIVIDER),
-        );
-        assert_eq!(line.len(), 1, "the divider shows under the tint: {line:?}");
         cx.simulate_mouse_move(window, off, None, none);
     }
 

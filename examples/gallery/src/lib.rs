@@ -233,59 +233,65 @@ pub const TAB_UNSELECTED: u32 = 0x6e6e73;
 
 pub const TAB_DIVIDER: u32 = 0xc7c7cc;
 
+/// The line under a tab the pointer is on: between the divider's grey and the selected ink.
+pub const TAB_HOVER_LINE: u32 = 0x8e8e93;
+
 /// A tab row 360 px wide with three tabs sharing it and the first selected, over a 1 px
 /// divider. Primary: a 3 px indicator as wide as the label, its top corners rounded 3 px.
-/// Secondary: a 2 px indicator as wide as the tab. Under the pointer a tab gains Material's
-/// 8 per cent state layer, square like the tab.
+/// Secondary: a 2 px indicator as wide as the tab. The pointer on another tab shows a step towards
+/// selected: its label turns ink and the same indicator appears in grey.
 pub fn tab_row(primary: bool) -> Div {
     let tabs_ = TABS.iter().enumerate().map(|(i, label)| {
         let selected = i == 0;
-        let mut text = div().relative().h_full().flex().items_center().child(
-            typed(div(), tabs::LABEL_TEXT_FONT)
-                .text_color(rgb(if selected { INK } else { TAB_UNSELECTED }))
-                .child(*label),
-        );
-        if selected && primary {
-            text = text.child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(tabs::PRIMARY_ACTIVE_INDICATOR_HEIGHT))
-                    .rounded_t(px(tabs::PRIMARY_ACTIVE_INDICATOR_CORNER))
-                    .bg(rgb(INK)),
-            );
-        }
-        // The state layer fills the tab and stops above the divider, so the line stays whole.
-        let layer = div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
-            .bottom(px(1.))
-            .hover(|style| style.bg(tint(INK, state::HOVER_OPACITY)));
-        let mut tab = div()
+        let group = format!("tab-{primary}-{i}");
+        let line = div().absolute().bottom_0().left_0().right_0();
+        let line = if primary {
+            line.h(px(tabs::PRIMARY_ACTIVE_INDICATOR_HEIGHT))
+                .rounded_t(px(tabs::PRIMARY_ACTIVE_INDICATOR_CORNER))
+        } else {
+            line.h(px(tabs::SECONDARY_ACTIVE_INDICATOR_HEIGHT))
+        };
+        let line = if selected {
+            line.bg(rgb(INK))
+        } else {
+            line.group_hover(group.clone(), |style| style.bg(rgb(TAB_HOVER_LINE)))
+        };
+        // GPUI settles a text's colour before it knows where the pointer is, so a hover cannot
+        // change it. It can change what shows: an ink label lies over the grey one, unseen until
+        // then.
+        let typed_label =
+            |colour| typed(div(), tabs::LABEL_TEXT_FONT).text_color(rgb(colour)).child(*label);
+        let (text, ink_text) = if selected {
+            (typed_label(INK), None)
+        } else {
+            let ink = div().absolute().inset_0().flex().items_center().child(typed_label(INK));
+            (
+                typed_label(TAB_UNSELECTED).group_hover(group.clone(), |style| style.opacity(0.)),
+                Some(ink.opacity(0.).group_hover(group.clone(), |style| style.opacity(1.))),
+            )
+        };
+        // Primary's indicator is as wide as the label, secondary's as wide as the tab.
+        let (under_label, under_tab) =
+            if primary { (Some(line), None) } else { (None, Some(line)) };
+        div()
+            .group(group)
             .relative()
             .flex_1()
             .h(px(tabs::CONTAINER_HEIGHT))
             .px(px(tabs::HORIZONTAL_TEXT_PADDING))
             .flex()
             .justify_center()
-            .child(layer)
-            .child(text);
-        if selected && !primary {
-            tab = tab.child(
+            .child(
                 div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(tabs::SECONDARY_ACTIVE_INDICATOR_HEIGHT))
-                    .bg(rgb(INK)),
-            );
-        }
-        tab
+                    .relative()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .child(text)
+                    .children(ink_text)
+                    .children(under_label),
+            )
+            .children(under_tab)
     });
     shaped(div(), tabs::CONTAINER_SHAPE)
         .relative()
