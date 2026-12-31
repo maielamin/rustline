@@ -25,12 +25,12 @@ Each row maps a component from the [Component Gallery](https://component.gallery
 | Progress indicator | Circular progress indicator, and the loading indicator | active indicator, track, loading indicator's shape and container | `CircularProgressIndicatorTokens` and `LoadingIndicatorTokens`, version 41.1.19 | Determinate at 60 per cent, 40 px and large 48 px; the loading indicator as a ring that fades, 38 px | |
 | Radio button | Radio button | icon (ring and dot), state layer | `RadioButtonTokens`, version 41.1.19; the line, dot and padding from `RadioButton.kt` | Selected and unselected, the state layer under the pointer | |
 | Search input | Search bar | container, leading icon, input and supporting text, avatar, trailing actions | `SearchBarTokens`, version 41.1.19; widths, paddings and the default elevation from `SearchBar.kt` | The bar at rest at its minimum width, icon, hint and avatar | |
+| Segmented control | Segmented button (outlined) | container, outline, segment, label text, icon | `OutlinedSegmentedButtonTokens`, version 41.1.19; paddings and icon spacing from `SegmentedButton.kt` | Three segments, the first selected, outlined and underlined; no check | |
 
 ## Still to map
 
 The Component Gallery lists 60 components. Those below have not been checked against Material yet, so they carry no Material name and no parts. Some will turn out to have no Material tokens at all. Each gets its row, or a decision in DECISIONS.md, when it is checked.
 
-- Segmented control
 - Separator
 - Slider
 - Tabs
