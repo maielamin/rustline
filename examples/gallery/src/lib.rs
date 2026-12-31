@@ -15,7 +15,7 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, divider, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
-    search_bar as search, segmented_button as segmented, tabs,
+    search_bar as search, segmented_button as segmented, tabs, text_field as field,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -222,6 +222,52 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The field's label at rest, its grey, and the filled form's fill.
+pub const FIELD_LABEL: &str = "Email";
+
+pub const FIELD_LABEL_INK: u32 = 0x6e6e73;
+
+pub const FIELD_FILL: u32 = 0xe5e5ea;
+
+/// The label at rest: Body Large in grey, 16 px in, on the field's centre line.
+fn field_label() -> Div {
+    typed(div(), field::LABEL_FONT).text_color(rgb(FIELD_LABEL_INK)).child(FIELD_LABEL)
+}
+
+/// A filled text field at rest, at its minimum size: 280 by 56 px, the top corners 4 px, a
+/// light fill, and a 1 px ink indicator along the foot.
+pub fn filled_text_field() -> Div {
+    let corner = match field::FILLED_CONTAINER_TOP_CORNER {
+        Corner::Radius(r) => r,
+        Corner::Full => field::MIN_HEIGHT / 2.,
+    };
+    div()
+        .w(px(field::MIN_WIDTH))
+        .h(px(field::MIN_HEIGHT))
+        .rounded_t(px(corner))
+        .bg(rgb(FIELD_FILL))
+        .border_b(px(field::FILLED_ACTIVE_INDICATOR_HEIGHT))
+        .border_color(rgb(INK))
+        .flex()
+        .items_center()
+        .px(px(field::PADDING))
+        .child(field_label())
+}
+
+/// An outlined text field at rest, at its minimum size: 280 by 56 px, 4 px corners, a 1 px
+/// outline in ink.
+pub fn outlined_text_field() -> Div {
+    shaped(div(), field::OUTLINED_CONTAINER_SHAPE)
+        .w(px(field::MIN_WIDTH))
+        .h(px(field::MIN_HEIGHT))
+        .border(px(field::OUTLINED_OUTLINE_WIDTH))
+        .border_color(rgb(INK))
+        .flex()
+        .items_center()
+        .px(px(field::PADDING))
+        .child(field_label())
 }
 
 /// The tabs, the row's width in the gallery, the unselected label's grey and the divider's.
@@ -1716,6 +1762,7 @@ pub fn has_page(name: &str) -> bool {
             | "Separator"
             | "Slider"
             | "Tabs"
+            | "Text input"
     )
 }
 
@@ -1938,6 +1985,19 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Text input page: a filled text field and an outlined one, at rest.
+    fn text_input_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Text input", "Filled and outlined, at rest", cx))
+            .child(captioned([
+                (filled_text_field(), "Filled"),
+                (outlined_text_field(), "Outlined"),
+            ]))
     }
 
     /// The Tabs page: a primary tab row and a secondary one, three tabs each, first selected.
@@ -2269,6 +2329,7 @@ impl Render for Gallery {
             Some("Separator") => self.separator_page(cx),
             Some("Slider") => self.slider_page(cx),
             Some("Tabs") => self.tabs_page(cx),
+            Some("Text input") => self.text_input_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)
