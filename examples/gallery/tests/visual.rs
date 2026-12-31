@@ -21,9 +21,10 @@ fn main() {
     use image::RgbaImage;
     use rustline_design::component::{
         app_bar_small as app_bar, badge, button_group_connected as connected, button_small,
-        card_outlined, checkbox, combobox_outlined as combobox, date_input_modal as date_input,
-        date_picker_modal as picker, dialog, icon, linear_progress_indicator as linear, list, menu,
-        navigation_bar as bar, navigation_drawer as drawer,
+        card_outlined, checkbox, circular_progress_indicator as circular,
+        combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
+        dialog, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
+        menu, navigation_bar as bar, navigation_drawer as drawer,
     };
     use std::path::PathBuf;
 
@@ -341,6 +342,68 @@ fn main() {
                 self.logical(xs.1 + 1 - xs.0),
                 self.logical(ys.1 + 1 - ys.0),
             )
+        }
+
+        /// The box round everything that is neither paper nor nearly paper inside a rectangle,
+        /// in logical pixels from its corner.
+        fn drawn_box(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    let p = self.image.get_pixel(xx, yy).0;
+                    if p[..3].iter().any(|&c| c < 225) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
+        }
+
+        /// The runs of drawn pixels across the rows between `y0` and `y1`, as (start in device
+        /// pixels, width in logical pixels), breaks under 8 px ignored. Each item in a captioned
+        /// row is centred over its caption, so this finds where each one landed.
+        fn drawn_runs_across(&self, y0: u32, y1: u32) -> Vec<(u32, f32)> {
+            let gap = (8. * self.scale) as u32;
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for x in 0..self.width {
+                let drawn =
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().any(|&c| c < 225));
+                if !drawn {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(last) if x - last.1 <= gap => last.1 = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs.iter().map(|&(a, b)| (a, self.logical(b + 1 - a))).collect()
+        }
+
+        /// How many degrees of a ring are ink, track grey, and neither, sampled every degree
+        /// on the circle at `radius` logical pixels round a centre in device pixels.
+        fn ring_degrees(&self, cx: f32, cy: f32, radius: f32) -> (u32, u32, u32) {
+            let mut counts = (0, 0, 0);
+            for degrees in 0..360 {
+                let a = (degrees as f32).to_radians();
+                let x = (cx + radius * self.scale * a.cos()).round() as u32;
+                let y = (cy + radius * self.scale * a.sin()).round() as u32;
+                let p = self.image.get_pixel(x, y).0;
+                if p[..3].iter().all(|&c| c < 80) {
+                    counts.0 += 1;
+                } else if self.is_colour(x, y, TRACK) {
+                    counts.1 += 1;
+                } else {
+                    counts.2 += 1;
+                }
+            }
+            counts
         }
 
         /// The first row of ink below a row, inside two columns, in logical pixels from `y0`.
@@ -1809,6 +1872,125 @@ fn main() {
                 ink[1]
             );
         }
+    }
+
+    // Progress indicator: two rings, 40 and 48 px, bottoms level, each with 4 px arcs 2 px in
+    // from the edge; the ink arc takes 216 degrees from the top and the track the rest less
+    // a gap at each end, and every end is round, so it runs 2 px further along the ring. Then the loading
+    // indicator: a 38 px ring in the same 4 px line, open inside, fading clockwise from ink at the
+    // top to nothing.
+    open(&mut cx, "Progress indicator");
+    {
+        let shot = picture(&mut cx, "progress-indicator");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let runs = shot.drawn_runs_across(at(146.), at(210.));
+        assert_eq!(runs.len(), 3, "two rings and the loading indicator: {runs:?}");
+        assert_eq!(runs[0].0, at(48.), "the first ring starts at the margin");
+        for (name, run, diameter) in
+            [("40 px", runs[0], circular::SIZE), ("large", runs[1], circular::LARGE_SIZE)]
+        {
+            let region = (run.0 - at(4.), at(146.), at(diameter + 8.), at(64.));
+            let ring = shot.drawn_box(region.0, region.1, region.2, region.3);
+            assert!(
+                (ring.2 - diameter).abs() <= 1. && (ring.3 - diameter).abs() <= 1.,
+                "{name}: the ring is {} by {} px, want {diameter}",
+                ring.2,
+                ring.3
+            );
+            let cx_dev = region.0 as f32 + (ring.0 + ring.2 / 2.) * s;
+            let cy_dev = region.1 as f32 + (ring.1 + ring.3 / 2.) * s;
+            let radius = diameter / 2. - circular::ACTIVE_THICKNESS / 2.;
+            let (ink, track, other) = shot.ring_degrees(cx_dev, cy_dev, radius);
+            let ends = (circular::ACTIVE_THICKNESS / radius).to_degrees();
+            let gap = circular::gap_degrees(diameter) - ends;
+            let want_ink = 216. + ends;
+            let want_track = 144. - 2. * circular::gap_degrees(diameter) + ends;
+            // Soft edges cost each end of an arc up to one and a half device pixels: about 8 degrees
+            // in all at 1x and 4 at 2x. Square ends would lose more than 10.
+            let play = (3. / (radius * s)).to_degrees();
+            assert!(
+                (ink as f32 - want_ink).abs() <= play,
+                "{name}: {ink} degrees of ink, want about {want_ink}"
+            );
+            assert!(
+                (track as f32 - want_track).abs() <= play,
+                "{name}: {track} degrees of track, want about {want_track:.0}"
+            );
+            assert!(
+                (other as f32 - 2. * gap).abs() <= 8.,
+                "{name}: {other} degrees of gap, want about {:.0}",
+                2. * gap
+            );
+            // The ring's thickness: along the centre row, the ink on the right and the track on
+            // the left are each 4 px wide, and the middle is paper.
+            let row = cy_dev.round() as u32;
+            let ring_left = region.0 + at(ring.0);
+            let track_run = (ring_left..ring_left + at(diameter))
+                .filter(|&x| shot.is_colour(x, row, TRACK))
+                .count();
+            let ink_run = (ring_left..ring_left + at(diameter))
+                .filter(|&x| shot.image.get_pixel(x, row).0[..3].iter().all(|&c| c < 80))
+                .count();
+            assert!(
+                (shot.logical(track_run as u32) - circular::TRACK_THICKNESS).abs() <= 1.,
+                "{name}: the track is {} px thick",
+                shot.logical(track_run as u32)
+            );
+            assert!(
+                (shot.logical(ink_run as u32) - circular::ACTIVE_THICKNESS).abs() <= 1.,
+                "{name}: the active arc is {} px thick",
+                shot.logical(ink_run as u32)
+            );
+            assert!(shot.is_paper(cx_dev.round() as u32, row), "{name}: the ring is clear inside");
+        }
+        let (x0, y0) = (runs[2].0 - at(4.), at(146.));
+        let shape = shot.drawn_box(x0, y0, at(46.), at(64.));
+        assert!(
+            (shape.2 - loading::ACTIVE_SIZE).abs() <= 1.
+                && (shape.3 - loading::ACTIVE_SIZE).abs() <= 1.,
+            "the loading indicator is 38 px: {shape:?}"
+        );
+        let centre = (
+            x0 as f32 + (shape.0 + shape.2 / 2.) * s,
+            y0 as f32 + (shape.1 + loading::ACTIVE_SIZE / 2.) * s,
+        );
+        // Along a ray from the centre: where the line starts, its thickness, and its darkest value.
+        // The edge is half way between the line's own grey and the paper.
+        let line = |degrees: f32| {
+            let a = degrees.to_radians();
+            let ray: Vec<u8> = (0..(22. * s) as u32)
+                .map(|r| {
+                    let x = (centre.0 + r as f32 * a.cos()).round() as u32;
+                    let y = (centre.1 + r as f32 * a.sin()).round() as u32;
+                    shot.image.get_pixel(x, y).0[0]
+                })
+                .collect();
+            let (paper, darkest) = (ray[0], *ray.iter().min().unwrap());
+            let edge = darkest.midpoint(paper).max(darkest);
+            let first = ray.iter().position(|&c| c <= edge).unwrap();
+            let thick = ray.iter().filter(|&&c| c <= edge).count();
+            (first as f32 / s, thick as f32 / s, darkest)
+        };
+        let around: Vec<_> = (0..9).map(|i| line(-90. + 40. * i as f32)).collect();
+        assert!(
+            around.windows(2).all(|w| w[1].2 > w[0].2 + 10)
+                && around[0].2 < 60
+                && around[8].2 > 225,
+            "the ring fades from ink to nothing, step by step: {around:?}"
+        );
+        // The palest steps are too faint to measure. The rest are averaged, since one reading can
+        // be a whole pixel out at 1x.
+        let clear: Vec<_> = around.iter().filter(|l| l.2 < 200).collect();
+        assert!(clear.len() >= 6 && clear.iter().all(|l| l.0 > 10.), "open inside: {around:?}");
+        let thick = clear.iter().map(|l| l.1).sum::<f32>() / clear.len() as f32;
+        assert!((thick - circular::ACTIVE_THICKNESS).abs() <= 0.75, "a 4 px line: {thick}");
+        // Every 10 degrees over the darker part, so a wave cannot hide between readings.
+        let starts: Vec<f32> = (0..24).map(|i| line(-90. + 10. * i as f32).0).collect();
+        let spread = starts.iter().copied().fold(0., f32::max)
+            - starts.iter().copied().fold(f32::MAX, f32::min);
+        // A true circle reads up to 2 px at 1x, where each reading is a whole pixel.
+        assert!(spread <= 2.5, "a plain circle, not a wavy one: {spread} px");
     }
 
     // Button again, last, through the library.
