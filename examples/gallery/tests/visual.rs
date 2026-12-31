@@ -13,10 +13,11 @@ fn main() {
         DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
         FIELD_DIVIDER, FIELD_FILL, FIELD_HOVER_LINE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
-        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED,
-        SEGMENT_SELECTED, SEGMENT_TRACK, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH,
-        SNACKBAR_WIDTH, SWITCH_HANDLE, TAB_DIVIDER, TAB_HOVER_LINE, TAB_ROW_WIDTH,
-        TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        PICKER_TODAY, RICH_TOOLTIP_SURFACE, RICH_TOOLTIP_WIDTH, SEARCH_AVATAR, SEARCH_SURFACE,
+        SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED, SEGMENT_TRACK, SLIDER_KNOB,
+        SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, SNACKBAR_WIDTH, SWITCH_HANDLE, TAB_DIVIDER,
+        TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH,
+        has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -30,7 +31,7 @@ fn main() {
         dialog, divider, icon, linear_progress_indicator as linear, list,
         loading_indicator as loading, menu, navigation_bar as bar, navigation_drawer as drawer,
         radio_button as radio, search_bar as search, segmented_button as segmented, snackbar,
-        switch, tabs, text_field as field,
+        switch, tabs, text_field as field, tooltip,
     };
     use std::path::PathBuf;
 
@@ -3122,6 +3123,88 @@ fn main() {
             "the off handle is 16 px tall, 8 px down: {off_handle:?}"
         );
         assert!(paper(fx + at(36.), mid), "paper inside the off track");
+    }
+
+    // Tooltip. Plain: a small ink box 24 px tall at the margin with 4 px corners, at least
+    // 40 px wide, its light word 8 px in and on the centre line. Rich: a 240 px light surface
+    // with 12 px corners and a shadow under it, its ink text 16 px in, the subhead's top about
+    // 8 px down, and the two tooltips' bottoms level.
+    open(&mut cx, "Tooltip");
+    {
+        let shot = picture(&mut cx, "tooltip");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let ink = |x, y| shot.is_ink(x, y);
+        let light = |x, y| shot.is_light(x, y);
+        // The shadow fades through near greys, so the surface is matched exactly.
+        let surface_rgb = [
+            (RICH_TOOLTIP_SURFACE >> 16) as u8,
+            (RICH_TOOLTIP_SURFACE >> 8) as u8,
+            RICH_TOOLTIP_SURFACE as u8,
+        ];
+        let surface = |x, y| shot.image.get_pixel(x, y).0[..3] == surface_rgb;
+        let region_h = at(140.);
+        let plain = shot.box_where(at(40.), at(140.), at(80.), region_h, ink);
+        assert!(
+            (plain.3 - tooltip::PLAIN_MIN_HEIGHT).abs() <= 1.,
+            "the plain tooltip is 24 px tall: {plain:?}"
+        );
+        assert!(
+            plain.2 >= tooltip::PLAIN_MIN_WIDTH - 1. && plain.2 <= 80.,
+            "and at least 40 px wide: {plain:?}"
+        );
+        assert_eq!(at(40.) + at(plain.0), at(48.), "it starts at the margin");
+        let (px_, py) = (at(40.) + at(plain.0), at(140.) + at(plain.1));
+        assert!(shot.is_paper(px_, py) && ink(px_ + at(4.), py), "its corners are round");
+        let word =
+            shot.box_where(px_ + at(3.), py + at(3.), at(plain.2 - 6.), at(plain.3 - 6.), light);
+        assert!(
+            (word.0 + 3. - tooltip::PLAIN_PADDING_HORIZONTAL).abs() <= 2.,
+            "the word begins about 8 px in: {word:?}"
+        );
+        assert!(
+            (plain.2 - 3. - word.0 - word.2 - tooltip::PLAIN_PADDING_HORIZONTAL).abs() <= 2.,
+            "and ends about 8 px before the end: {word:?}"
+        );
+        assert!(
+            (word.1 + 3. + word.3 / 2. - tooltip::PLAIN_MIN_HEIGHT / 2.).abs() <= 2.5,
+            "and sits on the centre line: {word:?}"
+        );
+        let rich_left = px_ + at(plain.2 + 16.);
+        let rich = shot.box_where(rich_left, at(140.), at(280.), region_h, surface);
+        assert!(
+            (rich.2 - RICH_TOOLTIP_WIDTH).abs() <= 1.,
+            "the rich tooltip is 240 px wide: {rich:?}"
+        );
+        let (rx, ry) = (rich_left + at(rich.0), at(140.) + at(rich.1));
+        assert!(
+            !surface(rx, ry) && !surface(rx + at(3.), ry) && surface(rx + at(12.), ry),
+            "its corners are 12 px round"
+        );
+        assert!(
+            (shot.logical(ry + at(rich.3)) - shot.logical(py + at(plain.3))).abs() <= 1.,
+            "the two tooltips' bottoms are level"
+        );
+        let text = shot.box_where(
+            rx + at(2.),
+            ry + at(2.),
+            at(RICH_TOOLTIP_WIDTH - 4.),
+            at(rich.3 - 4.),
+            ink,
+        );
+        assert!(
+            (text.0 + 2. - tooltip::RICH_HORIZONTAL_PADDING).abs() <= 2.,
+            "the text begins about 16 px in: {text:?}"
+        );
+        assert!(
+            text.1 + 2. >= 8. && text.1 + 2. <= 16.,
+            "the subhead's ink starts 8 to 16 px down: {text:?}"
+        );
+        let below = ry + at(rich.3 + 3.);
+        assert!(
+            !shot.is_paper(rx + at(120.), below) && !surface(rx + at(120.), below),
+            "a shadow falls under the rich tooltip"
+        );
     }
 
     // Button again, last, through the library.
