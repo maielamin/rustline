@@ -11,8 +11,8 @@ fn main() {
     use gallery::{
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DIVIDER, DIVIDER_HEIGHT, DIVIDER_LENGTH, DRAWER_HEIGHT, DRAWER_SURFACE,
-        FIELD_FILL, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX, LIST_IMAGE,
-        LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY,
+        FIELD_FILL, FIELD_HOVER_LINE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON, INK as INK_HEX,
+        LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED, PICKER_TODAY,
         SEARCH_AVATAR, SEARCH_SURFACE, SEGMENT_INSET, SEGMENT_RAISED, SEGMENT_SELECTED,
         SEGMENT_TRACK, SLIDER_KNOB, SLIDER_THICKNESS, SLIDER_TRACK, SLIDER_WIDTH, TAB_DIVIDER,
         TAB_HOVER_LINE, TAB_ROW_WIDTH, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH,
@@ -2834,90 +2834,116 @@ fn main() {
         cx.simulate_mouse_move(window, off, None, none);
     }
 
-    // Text input: two fields 280 by 56 px side by side with their bottoms level, the label in
-    // grey 16 px in and centred. Filled: a light fill with round top corners and square
-    // bottom ones, 55 px of it over a 1 px ink line. Outlined: a 1 px ink outline with 4 px
-    // corners and paper inside.
+    // Text input: five fields 280 by 56 px, each under its label. At rest a round fill with no
+    // line; a grey line under the pointer; an ink one when selected. A star or "(optional)" after
+    // the label, and a password as dots or as letters with an eye at the end.
     open(&mut cx, "Text input");
     {
+        let off = point(px(WIDTH - 4.), px(HEIGHT - 4.));
+        cx.simulate_mouse_move(window, off, None, none);
         let shot = picture(&mut cx, "text-input");
         let s = shot.scale;
         let at = |v: f32| (v * s) as u32;
-        let ink = |x, y| shot.is_ink(x, y);
-        let fill = |x, y| shot.is_colour(x, y, FIELD_FILL);
-        let dark = |x, y| shot.image.get_pixel(x, y).0[..3].iter().any(|&c| c < 200);
-        let region_h = at(72.);
-        // Filled.
-        let left = at(40.);
-        let filled = shot.box_where(left, at(140.), at(300.), region_h, fill);
+        let (left, right) = (48., 48. + field::MIN_WIDTH + 32.);
+        let (first, second, third) = (176., 280., 384.);
+        let resting = [(left, first), (right, first), (left, second), (right, second)];
+        for (x, y) in resting {
+            let fill = |a, b| shot.is_colour(a, b, FIELD_FILL);
+            let found = shot.box_where(at(x - 8.), at(y - 2.), at(296.), at(60.), fill);
+            let near = |a: f32, b: f32| (a - b).abs() <= 1.;
+            assert!(
+                near(found.0, 8.)
+                    && near(found.1, 2.)
+                    && near(found.2, field::MIN_WIDTH)
+                    && near(found.3, field::MIN_HEIGHT),
+                "a 280 by 56 px fill at {x}, {y}: {found:?}"
+            );
+            assert!(shot.is_paper(at(x + 1.), at(y + 1.)), "round at the top");
+            assert!(shot.is_paper(at(x + 1.), at(y + 54.)), "and at the foot, with no line there");
+            for (a, b) in [(140., 0.5), (140., 55.), (0.5, 28.), (279., 28.)] {
+                assert!(fill(at(x + a), at(y + b)), "no line at rest, {a}, {b} into {x}, {y}");
+            }
+        }
+
+        // The labels: ink, then a star close by, or grey words that are not ink.
+        let dark = |a, b| shot.image.get_pixel(a, b).0[..3].iter().any(|&c| c < 200);
+        let ink_width =
+            |x: f32| shot.box_where(at(x), at(152.), at(200.), at(20.), |a, b| shot.is_ink(a, b)).2;
+        let label_width = |x: f32| shot.box_where(at(x), at(152.), at(200.), at(20.), dark).2;
+        assert!(label_width(left) - ink_width(left) <= 2., "Email and its star are one colour");
+        assert!(label_width(right) - ink_width(right) > 50., "(optional) is grey");
+        let star = shot.box_where(at(left + 36.), at(152.), at(20.), at(20.), dark);
+        assert!(star.2 > 3. && star.3 > 3. && star.3 < 8., "a star after Email: {star:?}");
+
+        // The passwords: ten dots apart from each other, or letters; an eye 12 px from the end.
+        let words = |x: f32| {
+            let columns = (at(x + 14.)..at(x + 200.))
+                .map(|a| (at(second + 8.)..at(second + 48.)).any(|b| dark(a, b)));
+            let columns = columns.collect::<Vec<bool>>();
+            columns.windows(2).filter(|c| !c[0] && c[1]).count()
+        };
+        assert_eq!(words(left), 10, "one dot for each letter");
+        let height =
+            |x: f32| shot.box_where(at(x + 14.), at(second + 8.), at(180.), at(40.), dark).3;
         assert!(
-            (filled.2 - field::MIN_WIDTH).abs() <= 1.
-                && (filled.3 - (field::MIN_HEIGHT - 1.)).abs() <= 1.,
-            "the filled field's fill is 280 by 55 px: {filled:?}"
+            height(left) < 8. && height(right) > 10.,
+            "dots, then letters: {} {}",
+            height(left),
+            height(right)
         );
-        assert_eq!(left + at(filled.0), at(48.), "the filled field starts at the margin");
-        let fx = left + at(filled.0);
-        let fy = at(140.) + at(filled.1);
-        assert!(!fill(fx, fy) && fill(fx + at(4.), fy), "the top corners are round");
-        assert!(fill(fx, fy + at(filled.3) - 1), "the bottom corners are square");
-        let indicator =
-            shot.runs_across(fx - at(2.), fx + at(field::MIN_WIDTH + 2.), fy + at(filled.3), ink);
-        assert_eq!(indicator.len(), 1, "one indicator line under the fill: {indicator:?}");
+        let mut eyes = Vec::new();
+        for x in [left, right] {
+            let eye = shot.box_where(at(x + 236.), at(second + 8.), at(40.), at(40.), dark);
+            let centre = (eye.0 + eye.2 / 2., eye.1 + eye.3 / 2.);
+            assert!(
+                (centre.0 - 20.).abs() <= 1.5 && (centre.1 - 20.).abs() <= 1.5 && eye.2 > 18.,
+                "an eye centred 24 px from the end: {eye:?}"
+            );
+            eyes.push(eye.3);
+        }
+        assert!(eyes[1] > eyes[0] + 2., "the second eye is crossed out: {eyes:?}");
+
+        // Selected: a 2 px ink line all round, and a caret after the value.
+        let ink = |a, b| shot.is_ink(a, b);
+        let line = shot.box_where(at(left - 8.), at(third - 2.), at(296.), at(60.), ink);
         assert!(
-            (indicator[0].0 - 2.).abs() <= 0.5 && (indicator[0].1 - field::MIN_WIDTH).abs() <= 1.,
-            "the indicator runs the field's 280 px: {indicator:?}"
+            (line.2 - field::MIN_WIDTH).abs() <= 1. && (line.3 - field::MIN_HEIGHT).abs() <= 1.
         );
-        let indicator_rows =
-            (fy + at(filled.3)..fy + at(filled.3 + 4.)).filter(|&y| ink(fx + at(100.), y)).count();
+        let across = shot.runs_across(at(left), at(left + 281.), at(third + 17.), ink);
+        let (start, end) = (across[0], across[across.len() - 1]);
+        for run in [start, end] {
+            assert!((run.1 - field::FOCUSED_THICKNESS_DRAWN).abs() <= 0.5, "2 px: {across:?}");
+        }
+        let caret =
+            shot.rows_where(at(left + 60.), at(left + 100.), at(third + 4.), at(third + 52.), ink);
         assert!(
-            (shot.logical(indicator_rows as u32) - field::FILLED_ACTIVE_INDICATOR_HEIGHT).abs()
-                <= 0.5,
-            "the indicator is 1 px tall"
+            caret.len() == 1 && shot.logical(caret[0].1 + 1 - caret[0].0) >= 23.,
+            "a caret as tall as the line: {caret:?}"
         );
-        let label = shot.box_where(fx + at(4.), fy + at(2.), at(120.), at(50.), dark);
-        assert!(
-            (label.0 + 4. - field::PADDING).abs() <= 3.,
-            "the label begins about 16 px in: {label:?}"
-        );
-        assert!(
-            (label.1 + 2. + label.3 / 2. - field::MIN_HEIGHT / 2.).abs() <= 3.,
-            "the label is centred: {label:?}"
-        );
-        // Outlined, with its ink box.
-        let oleft = fx + at(field::MIN_WIDTH + 16.);
-        let outlined = shot.box_where(oleft, at(140.), at(320.), region_h, ink);
-        assert!(
-            (outlined.2 - field::MIN_WIDTH).abs() <= 1.
-                && (outlined.3 - field::MIN_HEIGHT).abs() <= 1.,
-            "the outlined field is 280 by 56 px: {outlined:?}"
-        );
-        let ox = oleft + at(outlined.0);
-        let oy = at(140.) + at(outlined.1);
-        assert!(
-            (shot.logical(oy + at(field::MIN_HEIGHT)) - shot.logical(fy + at(field::MIN_HEIGHT)))
-                .abs()
-                <= 1.,
-            "the two fields' bottoms are level"
-        );
-        assert!(shot.is_paper(ox, oy) && ink(ox + at(4.), oy), "the outline's corners are round");
-        let mid = oy + at(field::MIN_HEIGHT / 2.);
-        let lines = shot.runs_across(ox - at(2.), ox + at(field::MIN_WIDTH + 2.), mid, ink);
-        assert_eq!(
-            lines.len(),
-            2,
-            "two 1 px lines across the middle, the label being grey: {lines:?}"
-        );
-        assert!(
-            (lines[0].1 - field::OUTLINED_OUTLINE_WIDTH).abs() <= 0.5
-                && (lines[1].1 - field::OUTLINED_OUTLINE_WIDTH).abs() <= 0.5,
-            "the outline is 1 px: {lines:?}"
-        );
-        assert!(shot.is_paper(ox + at(140.), oy + at(6.)), "paper inside the outline");
-        let olabel = shot.box_where(ox + at(4.), oy + at(4.), at(120.), at(48.), dark);
-        assert!(
-            (olabel.0 + 4. - field::PADDING).abs() <= 3.,
-            "the outlined label begins about 16 px in: {olabel:?}"
-        );
+
+        // The pointer brings the same line in grey, and nothing inside the field moves.
+        let over = point(px(left + 220.), px(first + 28.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let hover = picture(&mut cx, "text-input-hover");
+        for (a, b) in [(140., 0.5), (140., 55.), (0.5, 28.), (279., 28.)] {
+            let grey = hover.is_colour(at(left + a), at(first + b), FIELD_HOVER_LINE);
+            assert!(grey, "a grey line under the pointer, {a}, {b}");
+        }
+        assert!(hover.is_colour(at(left + 220.), at(first + 28.), FIELD_FILL), "the fill stays");
+        let text = |shot: &Picture| {
+            shot.box_where(at(left + 8.), at(first + 8.), at(200.), at(40.), |a, b| {
+                shot.image.get_pixel(a, b).0[..3].iter().any(|&c| c < 200)
+            })
+        };
+        assert_eq!(text(&shot), text(&hover), "the placeholder does not move");
+
+        // The pointer on an eye draws a round tint behind it, inside the field's own line.
+        let over = point(px(left + 256.), px(second + 28.));
+        cx.simulate_mouse_move(window, over, None, none);
+        let eye = picture(&mut cx, "text-input-eye-hover");
+        let plain = |a: f32, b: f32| eye.is_colour(at(left + a), at(second + b), FIELD_FILL);
+        assert!(!plain(256., 11.) && plain(256., 5.) && plain(239., 11.), "a 40 px round tint");
+        cx.simulate_mouse_move(window, off, None, none);
     }
 
     // Button again, last, through the library.

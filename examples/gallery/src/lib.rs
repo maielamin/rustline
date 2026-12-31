@@ -17,7 +17,7 @@ use rustline_design::component::{
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
     search_bar as search, segmented_button as segmented, tabs, text_field as field,
 };
-use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
+use rustline_design::reference::{SPACE_50, SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
 
 /// The gallery, in pixels. The Rustline panel sits beside it, as in the one-button app.
@@ -224,50 +224,88 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     div().flex().items_end().gap(px(SPACE_400)).children(items)
 }
 
-/// The field's label at rest, its grey, and the filled form's fill.
-pub const FIELD_LABEL: &str = "Email";
-
-pub const FIELD_LABEL_INK: u32 = 0x6e6e73;
-
+/// The text field's fill, its placeholder's grey, which stays readable on the fill, its corner and
+/// its line under the pointer. The gallery's own: Material's fields start with a line.
 pub const FIELD_FILL: u32 = 0xe5e5ea;
+pub const FIELD_PLACEHOLDER: u32 = 0x5c5c61;
+pub const FIELD_CORNER: f32 = 12.;
+pub const FIELD_HOVER_LINE: u32 = 0x8e8e93;
 
-/// The label at rest: Body Large in grey, 16 px in, on the field's centre line.
-fn field_label() -> Div {
-    typed(div(), field::LABEL_FONT).text_color(rgb(FIELD_LABEL_INK)).child(FIELD_LABEL)
+/// Whether a form can be sent without the field. The label says which.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Need {
+    Required,
+    Optional,
 }
 
-/// A filled text field at rest, at its minimum size: 280 by 56 px, the top corners 4 px, a
-/// light fill, and a 1 px ink indicator along the foot.
-pub fn filled_text_field() -> Div {
-    let corner = match field::FILLED_CONTAINER_TOP_CORNER {
-        Corner::Radius(r) => r,
-        Corner::Full => field::MIN_HEIGHT / 2.,
+/// What is in the field.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Entry {
+    /// Nothing yet: an example, in grey.
+    Placeholder(&'static str),
+    /// A value being typed, with the caret after it and the line in ink.
+    Selected(&'static str),
+    /// A password as dots, with an eye that would show it.
+    Hidden(&'static str),
+    /// The same password readable, with a crossed-out eye that would hide it.
+    Shown(&'static str),
+}
+
+/// A text field 280 by 56 px under its label. At rest it is a soft fill with no line. The pointer
+/// brings a grey line round it and selecting it turns that line ink, so each state leads into the
+/// next. The line's 2 px are always there, in the fill's colour at rest, so nothing moves.
+pub fn text_field(label: &'static str, need: Need, entry: Entry) -> Div {
+    let label = typed(div(), typescale::LABEL_LARGE)
+        .flex()
+        .gap(px(SPACE_50))
+        .text_color(rgb(INK))
+        .child(label)
+        .child(match need {
+            Need::Required => div().child("*"),
+            Need::Optional => div().text_color(rgb(TAB_UNSELECTED)).child("(optional)"),
+        });
+    let selected = matches!(entry, Entry::Selected(_));
+    let (text, colour) = match entry {
+        Entry::Placeholder(text) => (text.to_string(), FIELD_PLACEHOLDER),
+        Entry::Selected(text) | Entry::Shown(text) => (text.to_string(), INK),
+        Entry::Hidden(text) => ("\u{2022}".repeat(text.chars().count()), INK),
     };
-    div()
+    let eye = match entry {
+        Entry::Hidden(_) => Some("icons/visibility.svg"),
+        Entry::Shown(_) => Some("icons/visibility_off.svg"),
+        _ => None,
+    };
+    let line = field::FOCUSED_THICKNESS_DRAWN;
+    let field = typed(div(), field::INPUT_FONT)
         .w(px(field::MIN_WIDTH))
         .h(px(field::MIN_HEIGHT))
-        .rounded_t(px(corner))
+        .rounded(px(FIELD_CORNER))
         .bg(rgb(FIELD_FILL))
-        .border_b(px(field::FILLED_ACTIVE_INDICATOR_HEIGHT))
-        .border_color(rgb(INK))
+        .border(px(line))
+        .border_color(rgb(if selected { INK } else { FIELD_FILL }))
+        .when(!selected, |field| field.hover(|style| style.border_color(rgb(FIELD_HOVER_LINE))))
         .flex()
         .items_center()
-        .px(px(field::PADDING))
-        .child(field_label())
-}
-
-/// An outlined text field at rest, at its minimum size: 280 by 56 px, 4 px corners, a 1 px
-/// outline in ink.
-pub fn outlined_text_field() -> Div {
-    shaped(div(), field::OUTLINED_CONTAINER_SHAPE)
-        .w(px(field::MIN_WIDTH))
-        .h(px(field::MIN_HEIGHT))
-        .border(px(field::OUTLINED_OUTLINE_WIDTH))
-        .border_color(rgb(INK))
-        .flex()
-        .items_center()
-        .px(px(field::PADDING))
-        .child(field_label())
+        .pl(px(field::PADDING - line))
+        .text_color(rgb(colour))
+        .child(text)
+        .when(selected, |field| {
+            field.child(div().w(px(2.)).h(px(field::INPUT_FONT.line_height)).bg(rgb(INK)))
+        })
+        .children(eye.map(|path| {
+            // A 40 px round state layer; the 24 px eye sits 12 px from the field's end.
+            div()
+                .ml_auto()
+                .mr(px(SPACE_50 - line))
+                .size(px(radio::STATE_LAYER_SIZE))
+                .rounded_full()
+                .hover(|style| style.bg(layered(FIELD_FILL, INK, state::HOVER_OPACITY)))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(svg().path(path).size(px(field::TRAILING_ICON_SIZE)).text_color(rgb(INK)))
+        }));
+    div().flex().flex_col().gap(px(field::ABOVE_LABEL_PADDING)).child(label).child(field)
 }
 
 /// The tabs, the row's width in the gallery, the unselected label's grey and the divider's.
@@ -1775,6 +1813,12 @@ impl AssetSource for Assets {
             "icons/arrow_drop_down.svg" => {
                 Some(include_bytes!("../assets/icons/arrow_drop_down.svg").as_slice().into())
             }
+            "icons/visibility.svg" => {
+                Some(include_bytes!("../assets/icons/visibility.svg").as_slice().into())
+            }
+            "icons/visibility_off.svg" => {
+                Some(include_bytes!("../assets/icons/visibility_off.svg").as_slice().into())
+            }
             "icons/arrow_drop_up.svg" => {
                 Some(include_bytes!("../assets/icons/arrow_drop_up.svg").as_slice().into())
             }
@@ -1987,17 +2031,33 @@ impl Gallery {
             .child(section("Playground").child(self.playground(cx)))
     }
 
-    /// The Text input page: a filled text field and an outlined one, at rest.
+    /// The Text input page: a required and an optional field, a password hidden and shown, and a
+    /// field being typed in.
     fn text_input_page(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
             .gap(px(SPACE_600))
-            .child(self.header("Text input", "Filled and outlined, at rest", cx))
-            .child(captioned([
-                (filled_text_field(), "Filled"),
-                (outlined_text_field(), "Outlined"),
-            ]))
+            .child(self.header("Text input", "* marks a field that must be filled in", cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(SPACE_300))
+                    .child(div().flex().gap(px(SPACE_400)).children([
+                        text_field("Email", Need::Required, Entry::Placeholder("name@example.com")),
+                        text_field("Phone", Need::Optional, Entry::Placeholder("020 7946 0000")),
+                    ]))
+                    .child(div().flex().gap(px(SPACE_400)).children([
+                        text_field("Password", Need::Required, Entry::Hidden("bluekettle")),
+                        text_field("Password", Need::Required, Entry::Shown("bluekettle")),
+                    ]))
+                    .child(div().flex().child(text_field(
+                        "City",
+                        Need::Required,
+                        Entry::Selected("London"),
+                    ))),
+            )
     }
 
     /// The Tabs page: a primary tab row and a secondary one, three tabs each, first selected.
