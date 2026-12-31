@@ -15,6 +15,7 @@ use rustline_design::component::{
     date_input_modal as date_input, date_picker_modal as picker, dialog, icon,
     linear_progress_indicator as linear, list, loading_indicator as loading, menu,
     navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
+    search_bar as search,
 };
 use rustline_design::reference::{SPACE_150, SPACE_300, SPACE_400, SPACE_600};
 use rustline_design::system::{Corner, TypeStyle, elevation, state, target, typescale};
@@ -221,6 +222,43 @@ fn captioned(items: impl IntoIterator<Item = (Div, &'static str)>) -> Div {
     });
     // Bottoms level, so a badge standing proud of its icon does not push the others down.
     div().flex().items_end().gap(px(SPACE_400)).children(items)
+}
+
+/// The search bar's surface, its hint, and the avatar's grey.
+pub const SEARCH_SURFACE: u32 = 0xffffff;
+
+pub const SEARCH_HINT: &str = "Search";
+
+pub const SEARCH_HINT_INK: u32 = 0x6e6e73;
+
+pub const SEARCH_AVATAR: u32 = 0xc7c7cc;
+
+/// The search bar at rest, at its minimum width: a round 360 by 56 px field with the search
+/// icon 16 px in, the hint 16 px after it, and a 30 px avatar 16 px from the end. The code
+/// draws it at level 0 by default, so there is no shadow.
+pub fn search_bar() -> Div {
+    shaped(div(), search::CONTAINER_SHAPE)
+        .w(px(search::MIN_WIDTH))
+        .h(px(search::CONTAINER_HEIGHT))
+        .bg(rgb(SEARCH_SURFACE))
+        .flex()
+        .items_center()
+        .pl(px(search::LEADING_SPACE))
+        .pr(px(search::TRAILING_SPACE))
+        .child(svg().path("icons/search.svg").size(px(search::ICON_SIZE)).text_color(rgb(INK)))
+        .child(
+            typed(div(), search::SUPPORTING_TEXT_FONT)
+                .flex_1()
+                .ml(px(search::LEADING_ICON_LABEL_SPACE))
+                .mr(px(search::LABEL_TRAILING_ICON_SPACE))
+                .text_color(rgb(SEARCH_HINT_INK))
+                .child(SEARCH_HINT),
+        )
+        .child(
+            shaped(div(), search::AVATAR_SHAPE)
+                .size(px(search::AVATAR_SIZE))
+                .bg(rgb(SEARCH_AVATAR)),
+        )
 }
 
 /// A radio button in its 40 px state layer: a 20 px ring with a 2 px line, and a 10 px dot
@@ -1433,6 +1471,7 @@ pub fn has_page(name: &str) -> bool {
             | "Progress bar"
             | "Progress indicator"
             | "Radio button"
+            | "Search input"
     )
 }
 
@@ -1655,6 +1694,16 @@ impl Gallery {
             .child(self.header("Button", "Small, filled", cx))
             .child(states(|state| small_button(FIRST_LABEL, state)))
             .child(section("Playground").child(self.playground(cx)))
+    }
+
+    /// The Search input page: Material's search bar at rest, at its minimum width.
+    fn search_input_page(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(SPACE_600))
+            .child(self.header("Search input", "Search bar at rest, 360 px", cx))
+            .child(search_bar())
     }
 
     /// The Radio button page: one chosen, one not, each in its state layer.
@@ -1926,6 +1975,7 @@ impl Render for Gallery {
             Some("Progress bar") => self.progress_bar_page(cx),
             Some("Progress indicator") => self.progress_indicator_page(cx),
             Some("Radio button") => self.radio_button_page(cx),
+            Some("Search input") => self.search_input_page(cx),
             _ => self.library(cx),
         };
         div().size_full().p(px(SPACE_600)).bg(rgb(PAPER)).child(page)

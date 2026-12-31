@@ -12,7 +12,8 @@ fn main() {
         Assets, BAR_SURFACE, CARD_FILLED, CARD_HEIGHT, CARD_WIDTH, COMBOBOX_WIDTH, COMPONENTS,
         DIALOG_SURFACE, DRAWER_HEIGHT, DRAWER_SURFACE, GROUP_BUTTON_WIDTH, Gallery, HEIGHT, ICON,
         INK as INK_HEX, LIST_IMAGE, LIST_SURFACE, LIST_WIDTH, MENU_SURFACE, PAPER, PICKER_SELECTED,
-        PICKER_TODAY, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING, TRACK, WIDTH, has_page, picker_cell,
+        PICKER_TODAY, SEARCH_AVATAR, SEARCH_SURFACE, TEXT_BUTTON_HEIGHT, TEXT_BUTTON_PADDING,
+        TRACK, WIDTH, has_page, picker_cell,
     };
     use gpui::{
         AnyWindowHandle, Modifiers, MouseButton, ScrollDelta, ScrollEvent, ScrollSource,
@@ -25,6 +26,7 @@ fn main() {
         combobox_outlined as combobox, date_input_modal as date_input, date_picker_modal as picker,
         dialog, icon, linear_progress_indicator as linear, list, loading_indicator as loading,
         menu, navigation_bar as bar, navigation_drawer as drawer, radio_button as radio,
+        search_bar as search,
     };
     use std::path::PathBuf;
 
@@ -201,6 +203,11 @@ fn main() {
             (0..3).all(|i| p[i].abs_diff(s[i]) <= 2)
         }
 
+        /// Whether a pixel is the search bar's white, within a shade.
+        fn is_surface_search_input(&self, x: u32, y: u32) -> bool {
+            self.is_colour(x, y, SEARCH_SURFACE)
+        }
+
         /// The runs of a colour along one row, as (start, width) in logical pixels from `x0`,
         /// ignoring breaks under 1 px.
         fn colour_runs_across(&self, hex: u32, x0: u32, x1: u32, y: u32) -> Vec<(f32, f32)> {
@@ -353,6 +360,26 @@ fn main() {
             (y + 1 - up, self.logical(up + down))
         }
 
+        /// The box round the ink inside a rectangle, in logical pixels from its corner.
+        fn ink_box_search_input(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
+            let mut xs = (u32::MAX, 0);
+            let mut ys = (u32::MAX, 0);
+            for yy in y..y + h {
+                for xx in x..x + w {
+                    if self.image.get_pixel(xx, yy).0[..3].iter().all(|&c| c < 80) {
+                        xs = (xs.0.min(xx), xs.1.max(xx));
+                        ys = (ys.0.min(yy), ys.1.max(yy));
+                    }
+                }
+            }
+            (
+                self.logical(xs.0 - x),
+                self.logical(ys.0 - y),
+                self.logical(xs.1 + 1 - xs.0),
+                self.logical(ys.1 + 1 - ys.0),
+            )
+        }
+
         /// The box round all ink inside a rectangle, in logical pixels from its corner.
         fn ink_box_modal(&self, x: u32, y: u32, w: u32, h: u32) -> (f32, f32, f32, f32) {
             let mut xs = (u32::MAX, 0);
@@ -399,6 +426,17 @@ fn main() {
                 self.logical(xs.1 + 1 - xs.0),
                 self.logical(ys.1 + 1 - ys.0),
             )
+        }
+
+        /// The first column from `x0` with anything darker than the surface between two rows,
+        /// in logical pixels from `x0`.
+        fn first_dark_column(&self, x0: u32, x1: u32, y0: u32, y1: u32) -> f32 {
+            let x = (x0..x1)
+                .find(|&x| {
+                    (y0..y1).any(|y| self.image.get_pixel(x, y).0[..3].iter().any(|&c| c < 200))
+                })
+                .unwrap();
+            self.logical(x - x0)
         }
 
         /// The box round everything that is neither paper nor nearly paper inside a rectangle,
@@ -2132,6 +2170,73 @@ fn main() {
             "the layer is round"
         );
         cx.simulate_mouse_move(window, point(px(WIDTH / 2.), px(HEIGHT - 20.)), None, none);
+    }
+
+    // Search input: one white bar, 360 by 56 px with round ends, at the margin. The search
+    // icon's ink starts about 16 px in and is 24 px tall at most; the hint starts 56 px in;
+    // the 30 px avatar ends 16 px before the bar's end, 13 px from top and bottom.
+    open(&mut cx, "Search input");
+    {
+        let shot = picture(&mut cx, "search-input");
+        let s = shot.scale;
+        let at = |v: f32| (v * s) as u32;
+        let (top, height) = shot.surface_run_down(at(48. + 200.), at(180.));
+        assert!(
+            (height - search::CONTAINER_HEIGHT).abs() <= 1.,
+            "the bar is {height} px tall, want 56"
+        );
+        // Its width from the box round its white, since the hint and the avatar break any one
+        // row across the middle.
+        let bar = shot.colour_box(SEARCH_SURFACE, at(40.), top - at(4.), at(380.), at(64.));
+        let width = bar.2;
+        assert!((width - search::MIN_WIDTH).abs() <= 1., "the bar is {width} px wide, want 360");
+        let left = at(40.) + at(bar.0);
+        assert_eq!(left, at(48.), "the bar starts at the margin");
+        assert!(!shot.is_surface_search_input(left + at(2.), top + at(2.)), "the ends are round");
+        let icon = shot.ink_box_search_input(left, top, at(56.), at(search::CONTAINER_HEIGHT));
+        assert!(
+            (16. ..=20.).contains(&icon.0)
+                && icon.2 <= search::ICON_SIZE
+                && icon.3 <= search::ICON_SIZE,
+            "the icon's ink starts near 16 px in and fits 24 px: {icon:?}"
+        );
+        let icon_right = left + at(search::LEADING_SPACE + search::ICON_SIZE);
+        let hint =
+            shot.first_dark_column(icon_right, left + at(200.), top + at(16.), top + at(40.));
+        assert!(
+            (hint - search::LEADING_ICON_LABEL_SPACE).abs() <= 4.,
+            "the hint's ink begins {hint} px after the icon, want about 16"
+        );
+        let avatar = shot.colour_box(
+            SEARCH_AVATAR,
+            left + at(300.),
+            top,
+            at(60.),
+            at(search::CONTAINER_HEIGHT),
+        );
+        assert!(
+            (avatar.2 - search::AVATAR_SIZE).abs() <= 1.
+                && (avatar.3 - search::AVATAR_SIZE).abs() <= 1.,
+            "the avatar is 30 px: {avatar:?}"
+        );
+        assert!((avatar.1 - 13.).abs() <= 1., "the avatar is 13 px from the top: {avatar:?}");
+        let avatar_end = 300. + avatar.0 + avatar.2;
+        assert!(
+            (search::MIN_WIDTH - avatar_end - search::TRAILING_SPACE).abs() <= 1.,
+            "the avatar ends 16 px before the bar's end: {avatar_end}"
+        );
+        assert!(
+            !shot.is_colour(
+                left + at(300. + avatar.0 + 1.),
+                top + at(avatar.1 + 1.),
+                SEARCH_AVATAR
+            ),
+            "the avatar is round"
+        );
+        assert!(
+            shot.is_paper(left + at(100.), top + at(search::CONTAINER_HEIGHT + 3.)),
+            "no shadow under the bar: the code draws level 0"
+        );
     }
 
     // Button again, last, through the library.
