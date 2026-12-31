@@ -1877,8 +1877,8 @@ fn main() {
     // Progress indicator: two rings, 40 and 48 px, bottoms level, each with 4 px arcs 2 px in
     // from the edge; the ink arc takes 216 degrees from the top and the track the rest less
     // a gap at each end, and every end is round, so it runs 2 px further along the ring. Then the loading
-    // indicator: a 38 px scalloped shape in the same 4 px line, open inside, fading
-    // clockwise from ink at the top to the track's grey, with a gap before the top.
+    // indicator: a 38 px ring in the same 4 px line, open inside, fading clockwise from ink at the
+    // top to nothing.
     open(&mut cx, "Progress indicator");
     {
         let shot = picture(&mut cx, "progress-indicator");
@@ -1946,12 +1946,11 @@ fn main() {
         }
         let (x0, y0) = (runs[2].0 - at(4.), at(146.));
         let shape = shot.drawn_box(x0, y0, at(46.), at(64.));
-        // Nine points do not face each other, so the box is a little under the 38 px circle.
         assert!(
-            (36. ..=38.5).contains(&shape.2) && (36. ..=38.5).contains(&shape.3),
-            "the loading indicator's points are on a 38 px circle: {shape:?}"
+            (shape.2 - loading::ACTIVE_SIZE).abs() <= 1.
+                && (shape.3 - loading::ACTIVE_SIZE).abs() <= 1.,
+            "the loading indicator is 38 px: {shape:?}"
         );
-        // Its top point is on that circle, so the centre is 19 px below it.
         let centre = (
             x0 as f32 + (shape.0 + shape.2 / 2.) * s,
             y0 as f32 + (shape.1 + loading::ACTIVE_SIZE / 2.) * s,
@@ -1973,27 +1972,25 @@ fn main() {
             let thick = ray.iter().filter(|&&c| c <= edge).count();
             (first as f32 / s, thick as f32 / s, darkest)
         };
-        let step = 360. / loading::COOKIE_POINTS as f32;
-        let count = loading::COOKIE_POINTS as f32;
-        let (mut out, mut dip, mut thick) = (0., 0., 0.);
-        let mut greys = Vec::new();
-        for i in 0..loading::COOKIE_POINTS {
-            let (o, d) = (line(-90. + step * i as f32), line(-90. + step * (i as f32 + 0.5)));
-            assert!(o.0 > 10. && d.0 > 10., "point {i}: open inside: {o:?}, {d:?}");
-            greys.push(o.2);
-            out += o.0 / count;
-            dip += d.0 / count;
-            thick += (o.1 + d.1) / 2. / count;
-        }
+        let around: Vec<_> = (0..9).map(|i| line(-90. + 40. * i as f32)).collect();
         assert!(
-            greys.windows(2).all(|g| g[1] > g[0] + 5) && greys[0] < 60 && greys[8] > 150,
-            "the line fades from ink to grey, point by point: {greys:?}"
+            around.windows(2).all(|w| w[1].2 > w[0].2 + 10)
+                && around[0].2 < 60
+                && around[8].2 > 225,
+            "the ring fades from ink to nothing, step by step: {around:?}"
         );
-        let gap = line(-90. - circular::gap_degrees(loading::ACTIVE_SIZE) / 2.);
-        assert!(gap.2 > 225, "a gap before the top: {gap:?}");
-        // Averages, since one reading can be a whole pixel out at 1x.
+        // The palest steps are too faint to measure. The rest are averaged, since one reading can
+        // be a whole pixel out at 1x.
+        let clear: Vec<_> = around.iter().filter(|l| l.2 < 200).collect();
+        assert!(clear.len() >= 6 && clear.iter().all(|l| l.0 > 10.), "open inside: {around:?}");
+        let thick = clear.iter().map(|l| l.1).sum::<f32>() / clear.len() as f32;
         assert!((thick - circular::ACTIVE_THICKNESS).abs() <= 0.75, "a 4 px line: {thick}");
-        assert!(out - dip >= 0.9, "the points stand out from the dips: {out} and {dip}");
+        // Every 10 degrees over the darker part, so a wave cannot hide between readings.
+        let starts: Vec<f32> = (0..24).map(|i| line(-90. + 10. * i as f32).0).collect();
+        let spread = starts.iter().copied().fold(0., f32::max)
+            - starts.iter().copied().fold(f32::MAX, f32::min);
+        // A true circle reads up to 2 px at 1x, where each reading is a whole pixel.
+        assert!(spread <= 2.5, "a plain circle, not a wavy one: {spread} px");
     }
 
     // Button again, last, through the library.

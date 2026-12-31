@@ -70,9 +70,6 @@ fn the_loading_indicator_matches_googles_file() {
     assert_eq!(loading::CONTAINER_WIDTH, 48.);
     assert_eq!(loading::CONTAINER_HEIGHT, 48.);
     assert_eq!(loading::ACTIVE_SIZE, 38.);
-    assert_eq!(loading::COOKIE_POINTS, 9);
-    assert_eq!(loading::COOKIE_INNER_RADIUS, 0.8);
-    assert_eq!(loading::COOKIE_ROUNDING, 0.5);
     // The shape sits 5 px in from the container on every side, and the container is the target.
     assert_eq!((loading::CONTAINER_WIDTH - loading::ACTIVE_SIZE) / 2., 5.);
     assert_eq!(loading::CONTAINER_HEIGHT - target::MINIMUM, 0.);

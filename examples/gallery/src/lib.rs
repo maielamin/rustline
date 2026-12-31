@@ -2,7 +2,6 @@
 //! review each one on screen. Every size comes from `rustline_design`. The colours are our own.
 
 use std::borrow::Cow;
-use std::f32::consts::PI;
 
 use gpui::{
     AssetSource, BoxShadow, Context, Div, FocusHandle, FontWeight, Hsla, KeyDownEvent, LineCap,
@@ -269,57 +268,29 @@ pub fn circular_indicator(diameter: f32) -> Div {
     )
 }
 
-/// The loading indicator: Material's nine-pointed cookie, 38 px across its points, drawn as an
-/// open line as thick as the rings' arcs. The line fades clockwise from ink at the top to the
-/// track's grey, with the rings' gap before the top, so the three read as one set.
+/// The loading indicator: a 38 px ring as thick as the others. It has no value to show, so its
+/// line fades clockwise from ink at the top to nothing.
 pub fn loading_indicator() -> Div {
-    const STEPS: usize = 12;
-    let count = loading::COOKIE_POINTS * 2;
-    let corner = |i: usize| {
-        let a = (360. * i as f32 / count as f32 - 90.).to_radians();
-        let r = if i.is_multiple_of(2) { 1. } else { loading::COOKIE_INNER_RADIUS };
-        (r * a.cos(), r * a.sin())
-    };
-    // The outline as short steps: each corner is an arc that starts where the last one ended.
-    let mut outline: Vec<(f32, f32)> = Vec::new();
-    for i in 0..count {
-        let ((x, y), a, b) = (corner(i), corner(i + count - 1), corner(i + 1));
-        let edge = (a.0 - x).hypot(a.1 - y);
-        let u = ((a.0 - x) / edge, (a.1 - y) / edge);
-        let v = ((b.0 - x) / edge, (b.1 - y) / edge);
-        let half = ((u.0 * v.0 + u.1 * v.1).acos() / 2.).tan();
-        let cut = (loading::COOKIE_ROUNDING / half).min(edge / 2.);
-        let radius = cut * half;
-        let (mx, my) = (u.0 + v.0, u.1 + v.1);
-        let out = cut.hypot(radius) / mx.hypot(my);
-        let (cx, cy) = (x + mx * out, y + my * out);
-        let from = (y + u.1 * cut - cy).atan2(x + u.0 * cut - cx);
-        let to = (y + v.1 * cut - cy).atan2(x + v.0 * cut - cx);
-        let turn = (to - from + PI).rem_euclid(2. * PI) - PI;
-        for step in 0..STEPS {
-            let a = from + turn * step as f32 / STEPS as f32;
-            outline.push((cx + radius * a.cos(), cy + radius * a.sin()));
-        }
-    }
-    // Start at the middle of the first corner, which is the top, and stop short by the gap.
-    outline.rotate_left(STEPS / 2);
-    let scale = (loading::ACTIVE_SIZE - circular::ACTIVE_THICKNESS) / 2. / -outline[0].1;
-    let drawn = 1. - circular::gap_degrees(loading::ACTIVE_SIZE) / 360.;
-    outline.truncate((outline.len() as f32 * drawn) as usize);
+    const STEPS: usize = 120;
+    let radius = (loading::ACTIVE_SIZE - circular::ACTIVE_THICKNESS) / 2.;
+    let turn = 360. - circular::gap_degrees(loading::ACTIVE_SIZE);
     div().size(px(loading::ACTIVE_SIZE)).child(
         canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
                 let centre = bounds.center();
-                let at =
-                    |p: (f32, f32)| point(centre.x + px(p.0 * scale), centre.y + px(p.1 * scale));
-                let last = (outline.len() - 2) as f32;
-                for (i, ends) in outline.windows(2).enumerate() {
+                let on_ring = |step: usize| {
+                    let a = (turn * step as f32 / STEPS as f32 - 90.).to_radians();
+                    point(centre.x + px(radius * a.cos()), centre.y + px(radius * a.sin()))
+                };
+                // Palest first, so each darker step lies over the end of the one after it.
+                for step in (0..STEPS).rev() {
                     let mut path = round_stroke(circular::ACTIVE_THICKNESS);
-                    path.move_to(at(ends[0]));
-                    path.line_to(at(ends[1]));
+                    path.move_to(on_ring(step));
+                    path.line_to(on_ring(step + 1));
                     if let Ok(path) = path.build() {
-                        window.paint_path(path, rgb(between(INK, TRACK, i as f32 / last)));
+                        let part = step as f32 / (STEPS - 1) as f32;
+                        window.paint_path(path, rgb(between(INK, PAPER, part)));
                     }
                 }
             },
